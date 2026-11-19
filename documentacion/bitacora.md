@@ -1332,6 +1332,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre código, datos o contratos. Propone para el frontend la numeración BIT-100 / ERR-060 en adelante, para no chocar con los rangos 071–079, 080–089 y 090–099; hay que confirmarla.
 - **Sin verificar:** nada del plan se ejecutó. Los cuerpos exactos de las peticiones de inventario y la respuesta de saldos y kárdex no se leyeron campo por campo (el plan manda a leerlos del OpenAPI); no se comprobó qué rutas de movimiento aceptan `Idempotency-Key`; el frontend se leyó en una rama que tiene dos archivos sin seguimiento (`preview-auth.*`) que no se examinaron.
 
+### BIT-092 · Inventario lista las ubicaciones de un almacén (`GET /warehouses/{id}/locations`)
+
+- **Qué se hizo:** inventario ahora responde `GET /api/v1/warehouses/{warehouseId}/locations` con las ubicaciones del almacén, ordenadas por código. Antes solo se podían crear (`POST`), y entradas, salidas y ajustes exigen `locationId`, así que ninguna pantalla podía ofrecer dónde guardar la mercancía. Cierra H1 de `plan-frontend-operacion-comercial.md` (BIT-091).
+- **Cómo se hizo:** misma rama `feat/company-accesses-logo`.
+  - `WarehouseApplicationService.listLocations(warehouseId)` (solo lectura, ordena por `code`) usa el puerto que ya existía (`findByWarehouseId`). `WarehouseController.listLocations`: 404 si el almacén no existe, 403 si el token no alcanza ese almacén (`canAccessWarehouse`) o no trae `inventory.warehouses.read` ni `inventory.warehouses.manage`, 200 con la lista en otro caso. Misma regla que `GET /warehouses/{id}`; el `POST` de ubicaciones no cambió.
+  - Contrato: `GET` y el esquema `WarehouseLocation` en `documentacion/openapi-inventory-v1.yaml`. `OpenApiContractTest` exige que toda operación implementada esté documentada.
+  - Plan de frontend: H1 marcado como resuelto.
+  - **RED:** `WarehouseLocationListIntegrationTest` nueva (7 pruebas: lista y orden sin ubicaciones de otro almacén; lista vacía; la ubicación listada sirve para una entrada de mercancía; lectura y administración la ven; con solo `inventory.stock.read` o `inventory.reservations.write` responde 403; token de otra empresa o de otra sucursal, 403; almacén inexistente, 404). Con `mvn -pl inventory/inventory-infra -am test -Dtest=WarehouseLocationListIntegrationTest`: `Tests run: 7, Failures: 6, Errors: 1`, las siete por `405 METHOD_NOT_ALLOWED` (la ruta `GET` no existía; el error fue la lectura de la lista en el JSON de ese 405).
+  - **GREEN:** misma orden tras el cambio: `tests="7" errors="0" failures="0"`.
+  - **Suites completas** sobre esta rama: `mvn -B -ntp test` y `mvn -B -ntp -Ppostgres,rabbitmq test`, ambas BUILD SUCCESS. inventory-infra **116** (antes 109, las 7 nuevas); company-management-infra 216 (las 3 de BIT-090); el resto igual: company application 8 y domain 8, inventory-domain 27, core 16, sales 44 / 37 / 77. Con `-Ppostgres,rabbitmq` sin pruebas omitidas. El punto de comparación es la medición de `origin/main` (`c0d9f26`) de BIT-090, no se volvió a correr. Ningún conteo bajó.
+- **Afectaciones:** ruta nueva y aditiva; ningún cliente existente cambia. La respuesta es el registro de dominio tal cual (`id`, `publicLocationId`, `warehouseId`, `parentLocationId`, `code`, `name`, `type`, `status`, `capacity`, `capacityUnitCode`), igual que la del `POST`. Sin cambios en datos, eventos ni permisos de los roles (los roles que ya leen almacenes la ven).
+- **Sin verificar:** contra la aplicación empaquetada y PostgreSQL (solo la suite); el frontend; sin paginación (un almacén real puede tener muchas ubicaciones; hoy se devuelven todas).
+
 ---
 
 ## Errores

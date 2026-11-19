@@ -180,6 +180,20 @@ public class WarehouseController {
         return ResponseEntity.created(URI.create("/api/v1/locations/" + location.publicLocationId())).body(location);
     }
 
+    @GetMapping("/warehouses/{warehouseId}/locations")
+    public ResponseEntity<?> listLocations(@PathVariable UUID warehouseId, Authentication authentication) {
+        log.info("Consulta ubicaciones warehouseId={} actor={}", warehouseId, actor(authentication));
+        var warehouse = warehouses.findById(warehouseId).orElse(null);
+        if (warehouse == null) {
+            return ResponseEntity.notFound().build();
+        }
+        if (!authorization.canAccessWarehouse(authentication, warehouse)
+                || !authorization.hasAnyPermission(authentication, "inventory.warehouses.read", "inventory.warehouses.manage")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return ResponseEntity.ok(service.listLocations(warehouseId));
+    }
+
     public record CreateWarehouseRequest(
             @NotNull WarehouseScope scope,
             String branchId,

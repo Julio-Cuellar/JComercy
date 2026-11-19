@@ -39,9 +39,11 @@ Consecuencia: el trabajo es **montar la sesión en la aplicación, ampliar la ca
 
 ## 3. Huecos del backend que hay que decidir antes (los resuelve quien dirige, no Codex)
 
+H1 ya está resuelto en la rama `feat/company-accesses-logo`; falta fusionarla.
+
 | # | Hueco | Efecto en el frontend | Propuesta |
 |---|---|---|---|
-| H1 | **No hay forma de listar las ubicaciones de un almacén.** `POST /warehouses/{id}/locations` existe, `GET` no, y entradas, salidas y ajustes **exigen** `locationId`. | Sin él, la pantalla «Recibir mercancía» no puede ofrecer dónde guardarla. | Agregar `GET /api/v1/warehouses/{warehouseId}/locations` en inventario (permiso `inventory.warehouses.read`), con su prueba y su contrato. Alternativa: que crear un almacén cree una ubicación «Principal» y que `locationId` sea opcional. Recomendado lo primero: es aditivo. |
+| H1 | ~~No hay forma de listar las ubicaciones de un almacén.~~ **Resuelto (BIT-092):** inventario ya expone `GET /api/v1/warehouses/{warehouseId}/locations` (permiso `inventory.warehouses.read` o `.manage`), con el `id` que entradas, salidas y ajustes piden como `locationId`. | Ninguno una vez que la rama con BIT-092 esté fusionada. | Fusionar esa rama antes de F2. |
 | H2 | **El rol `STAFF` no tiene `branches.read`**, así que no puede pedir los nombres de sucursal. | El selector de sucursal no podría mostrar «Centro» o «Norte» para esa persona. | Usar el nombre del almacén propio de la sucursal (`branchLabel` ya lo hace) como respaldo, y dar `branches.read` a `STAFF` solo si se quiere nombre real. Decisión de producto. |
 | H3 | **No se sabe cómo se llama la persona**: ni el login ni el token traen su nombre. | La maqueta saluda a «Mariana»; la pantalla real no puede. | Mostrar el nombre comercial de la empresa y la relación («Dueña» / «Tu acceso»); saludar sin nombre. Si se quiere nombre, es un campo nuevo en el perfil de la cuenta. |
 | H4 | `logoUrl` en `company-accesses` está en la rama `feat/company-accesses-logo` (BIT-090), **sin fusionar**. | El selector de empresas muestra iniciales hasta que se fusione. | Fusionar esa rama antes de la etapa F0 y borrar el comentario «todavía no lo incluye» de `src/api/types.ts`. |
@@ -82,7 +84,7 @@ Trabajo: *«digo dónde guardo la mercancía»*.
 - Lista de almacenes de la empresa con su alcance (de la empresa o de una sucursal), sucursal a la que sirven y estado.
 - «Agregar almacén» (empresa o sucursal), activarlo (`POST …/activate`), ver y crear **ubicaciones** del almacén (pasillo, estante), que dependen de H1.
 - Almacén compartido: autorizar sucursales (`POST /warehouses/{id}/branches`) detrás de «Más opciones».
-- API nueva: `createWarehouse`, `createBranchWarehouse`, `activateWarehouse`, `createLocation`, `listLocations` (H1), `authorizeBranch`.
+- API nueva: `createWarehouse`, `createBranchWarehouse`, `activateWarehouse`, `createLocation`, `listLocations`, `authorizeBranch`.
 
 Permisos: ver `inventory.warehouses.read`; crear, activar y ubicaciones `inventory.warehouses.manage`.
 Texto: en la pantalla se dice «almacén», «sucursal», «ubicación»; nunca `scope`, `BRANCH_OWNED` ni `type`.
@@ -97,7 +99,7 @@ Trabajo: *«qué tengo, dónde, y qué le pasó»*.
 - API nueva: `getBalances`, `getMovements`, `receiveStock`, `issueStock`, `adjustStock`.
 
 Permisos: ver `inventory.stock.read`; recibir y dar salida `inventory.stock.write`; ajustar `inventory.stock.adjust` (el encargado de sucursal **no** la tiene, V024: la acción no aparece).
-Depende de H1 para elegir la ubicación. Antes de escribir los formularios, leer en el OpenAPI qué rutas de movimiento aceptan `Idempotency-Key`.
+Para elegir la ubicación usa `listLocations` (F2). Antes de escribir los formularios, leer en el OpenAPI qué rutas de movimiento aceptan `Idempotency-Key`.
 
 ### F4 · Punto de venta
 
@@ -150,7 +152,7 @@ Clientes, devoluciones parciales, descuentos, crédito, turnos de caja, facturac
 
 ## 7. Preguntas abiertas para quien dirige
 
-1. **H1**: ¿se agrega `GET …/locations` en inventario (recomendado) o se cambia la regla de `locationId`? Bloquea F2 y F3.
+1. ~~**H1**~~: resuelto con BIT-092. Falta fusionar la rama antes de F2.
 2. **H2 y H3**: ¿se da `branches.read` a `STAFF` y se agrega el nombre de la persona al perfil, o se vive con el respaldo?
 3. Las pantallas de **Empresas** y **Permisos** de la maqueta: ¿«Muy pronto», o fuera del menú hasta que tengan servicio?
 4. ¿Se fusiona `feat/company-accesses-logo` (H4) antes de F0? Se recomienda que sí.
