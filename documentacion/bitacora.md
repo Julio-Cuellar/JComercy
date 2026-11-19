@@ -1321,6 +1321,18 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** este commit deja el repositorio en rojo a propósito, hasta el commit de E2 (así lo pide el plan: RED antes de GREEN); ninguna otra pieza cambia. Ni inventario ni ventas usan el módulo todavía.
 - **Sin verificar:** nada fuera del módulo nuevo; la suite completa no se corrió en esta etapa (E2 la corre).
 
+### BIT-082 · Seguridad compartida, etapa E2: el módulo compartido, en verde
+
+- **Qué se hizo:** se escriben las clases del módulo `jcomercy-resource-security` copiando la versión de ventas, la más limpia: `JwtTokenService`, `JwtContext`, `JwtAuthenticationFilter`, `JwtAuthorizationService` (base) y `ResourceSecurityConfiguration`. Todavía nadie las usa.
+- **Cómo se hizo:** archivos en `jcomercy-resource-security/src/main/java/com/jcode/jcomercy/resourcesecurity/`.
+  - Las tres primeras son la copia de ventas con otro paquete y **sin `@Component`**: el módulo está fuera del paquete que escanea cada aplicación, y registrar por escaneo habría dependido de dónde viva cada `@SpringBootApplication`.
+  - `JwtAuthorizationService` queda como clase base **sin `@Component`**, sin constructor propio y con `hasPermission` sin `final` para que inventario la amplíe. No se registra en la configuración compartida: cada aplicación declara la suya (ventas, la base; inventario, su subclase), para que **nunca haya dos beans de ese tipo**.
+  - `ResourceSecurityConfiguration` (`@Configuration`, `proxyBeanMethods = false`) declara dos `@Bean`, `JwtTokenService` y `JwtAuthenticationFilter`, con `security.jwt.secret` y `security.jwt.issuer`; los nombres y el significado de esas propiedades no cambian. Cada aplicación la importa con `@Import`.
+  - **GREEN real:** `mvn -B -ntp -pl jcomercy-resource-security -am test`, BUILD SUCCESS: núcleo 16 y módulo nuevo 25 (6 + 5 + 7 + 5 + 2), 0 fallos, 0 omitidas. Las 25 pasaron a la primera, sin tocar las pruebas de E1.
+  - **El repositorio sigue compilando:** `mvn -B -ntp test-compile` desde la raíz, BUILD SUCCESS, 15 módulos.
+- **Afectaciones:** ninguna sobre inventario, ventas ni company-management; todavía conservan sus copias y no dependen del módulo nuevo.
+- **Sin verificar:** que una aplicación real arranque con la configuración importada y autentique con un token real; eso se comprueba en E3a y E3b, que es donde se usa por primera vez. La suite completa no se corrió en esta etapa porque ningún otro módulo cambió.
+
 ---
 
 ## Errores
