@@ -89,6 +89,10 @@ export function createLocation(
   })
 }
 
+export function listLocations(fetcher: Fetcher, warehouseId: string, token: string): Promise<JsonResponse<WarehouseLocation[]>> {
+  return requestJson(fetcher, 'inv', `/api/v1/warehouses/${encodeURIComponent(warehouseId)}/locations`, { token })
+}
+
 export function listBranchWarehouses(fetcher: Fetcher, branchId: string, token: string): Promise<JsonResponse<Warehouse[]>> {
   return requestJson(fetcher, 'inv', `/api/v1/branches/${encodeURIComponent(branchId)}/warehouses`, { token })
 }

@@ -13,6 +13,7 @@ import {
   issueStock,
   listBranchWarehouses,
   listCompanyWarehouses,
+  listLocations,
   listProducts,
   listUnits,
   receiveStock,
@@ -159,6 +160,19 @@ describe('inventory endpoints', () => {
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(headers(init).get('idempotency-key')).toBe('key-location')
     expect(JSON.parse(String(init?.body))).toEqual(request)
+  })
+
+  it('lists locations for a warehouse with the company token', async () => {
+    const locations = [{ id: 'loc-1', publicLocationId: 'public-loc-1', warehouseId: 'wh-1', parentLocationId: null, code: 'PASILLO-A', name: 'Pasillo A', type: 'INTERNAL', status: 'ACTIVE' }]
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(locations))
+
+    const result = await listLocations(fetcher, 'wh-1', 'company-jwt')
+
+    expect(result.data).toEqual(locations)
+    const [url, init] = fetcher.mock.calls[0]
+    expect(url).toBe('/api/inv/api/v1/warehouses/wh-1/locations')
+    expect(init?.method).toBe('GET')
+    expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
   })
 
   it('creates a product with an idempotency key and the company token', async () => {

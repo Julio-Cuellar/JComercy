@@ -1462,15 +1462,15 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** agrega solicitudes de escritura a inventario y ventas. Alta de producto usa una llave de idempotencia nueva por envío. Fijar precio interpreta el campo en centavos y lo convierte al número decimal requerido por el contrato únicamente al enviar. El inventario y los precios se consultan solo con sus permisos; si falla la disponibilidad, los productos siguen visibles y la existencia se marca como no cargada. Ningún cambio de backend.
 - **Sin verificar:** contra servicios reales, con códigos de unidad propios de empresas, diferentes monedas y en navegador móvil; la pantalla no pudo servirse desde otro puerto local (ERR-061).
 
-### BIT-102 · Frontend: almacenes (F2, pendiente de ubicaciones)
+### BIT-102 · Frontend: almacenes (F2)
 
-- **Qué se hizo:** la pantalla Almacenes lista, agrega almacenes de empresa o sucursal, activa almacenes y deja autorizar una sucursal en un almacén compartido desde «Más opciones». Lee y escribe usando el token de empresa y permisos de lectura/gestión.
-- **Cómo se hizo:** se ampliaron `src/api/inventory.ts` y `types.ts` con alta de almacén, alta por sucursal, activación, acceso compartido y creación de ubicación; cada escritura usa `Idempotency-Key`. Se conectó `WarehousesView` a la ruta y al reingreso de sesión existentes, con estados de carga, error, vacío, éxito, solo lectura y adaptación móvil. No se agregó biblioteca.
+- **Qué se hizo:** la pantalla Almacenes lista, agrega almacenes de empresa o sucursal, activa almacenes, consulta y crea ubicaciones, y autoriza una sucursal en un almacén compartido desde «Más opciones». Lee y escribe usando el token de empresa y permisos de lectura/gestión.
+- **Cómo se hizo:** se ampliaron `src/api/inventory.ts` y `types.ts` con las operaciones de almacén y ubicaciones; cada escritura usa `Idempotency-Key`. Se conectó `WarehousesView` a la ruta y al reingreso de sesión existentes, con estados de carga, error, vacío, éxito, solo lectura y adaptación móvil. No se agregó biblioteca.
   - **RED/GREEN de API:** cuatro pruebas fallaron por la ausencia de los métodos de almacén; cinco nuevas pruebas de almacenes y una de ubicación pasaron al implementarlos.
-  - **RED/GREEN de pantalla:** las pruebas fallaron porque `WarehousesView` aún no existía y detectaron consultas ambiguas de botones en los casos de prueba. Se ajustaron los selectores; **GREEN:** tres pruebas de pantalla para alta, activación, permisos y acceso compartido.
-  - **Verificación:** suite completa en Docker: 19 archivos y 262 pruebas pasan; build correcto. El lint no tiene errores y conserva dos advertencias en `src/preview-auth.tsx`, archivo sin seguimiento previo.
-- **Afectaciones:** quedan disponibles altas y activación respaldadas por API para la operación de almacenes. La vista de ubicaciones y el flujo de movimientos están detenidos por ERR-063; no se modificó el backend.
-- **Sin verificar:** ubicaciones, servicios reales, nombres de sucursales y navegador móvil físico.
+  - **RED/GREEN de pantalla:** las pruebas fallaron porque `WarehousesView` aún no existía y detectaron consultas ambiguas de botones en los casos de prueba. Se ajustaron los selectores; **GREEN:** cuatro pruebas de pantalla para alta, activación, permisos, acceso compartido y ubicaciones.
+  - **Verificación:** pruebas focalizadas de inventario/almacenes: 23 pruebas pasan en Docker; build correcto. El lint no tiene errores y conserva dos advertencias en `src/preview-auth.tsx`, archivo sin seguimiento previo.
+- **Afectaciones:** la vista usa el GET de ubicaciones incorporado por H1 (BIT-104). No requiere cambio de datos ni otra dependencia.
+- **Sin verificar:** servicios reales, nombres de sucursales y navegador móvil físico.
 
 ### BIT-103 · Frontend: capa API de saldos, kárdex y movimientos (F3, parcial)
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/http'
-import { activateWarehouse, authorizeBranch, createBranchWarehouse, createWarehouse, listCompanyWarehouses } from '../api/inventory'
-import type { CreateBranchWarehouseRequest, CreateWarehouseRequest, Warehouse, WarehouseType } from '../api/types'
+import { activateWarehouse, authorizeBranch, createBranchWarehouse, createLocation, createWarehouse, listCompanyWarehouses, listLocations } from '../api/inventory'
+import type { CreateBranchWarehouseRequest, CreateLocationRequest, CreateWarehouseRequest, Warehouse, WarehouseLocation, WarehouseType } from '../api/types'
 import type { CompanySession } from '../auth/session'
 import './warehouses.css'
 
@@ -9,6 +9,7 @@ type Props = {
   session: CompanySession
   runCompany: <T>(request: (session: CompanySession) => Promise<T>) => Promise<T>
   canManage: boolean
+  canRead: boolean
 }
 
 const warehouseTypes: { value: WarehouseType; label: string }[] = [
@@ -16,7 +17,11 @@ const warehouseTypes: { value: WarehouseType; label: string }[] = [
   { value: 'DISPATCH', label: 'Salida' }, { value: 'TRANSIT', label: 'Tránsito' }, { value: 'VIRTUAL', label: 'Virtual' },
 ]
 
-export function WarehousesView({ session, runCompany, canManage }: Props) {
+function locationTypeLabel(type: string): string {
+  return ({ INTERNAL: 'Almacenamiento', RECEIVING: 'Recepción', PICKING: 'Preparación', DISPATCH: 'Salida', TRANSIT: 'Tránsito', SUPPLIER: 'Proveedor', CUSTOMER: 'Cliente', INVENTORY_LOSS: 'Merma', QUARANTINE: 'Cuarentena', CUSTOM: 'Otra' } as Record<string, string>)[type] ?? 'Otra'
+}
+
+export function WarehousesView({ session, runCompany, canManage, canRead }: Props) {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -32,6 +37,14 @@ export function WarehousesView({ session, runCompany, canManage }: Props) {
   const [type, setType] = useState<WarehouseType>('GENERAL')
   const [grantingWarehouseId, setGrantingWarehouseId] = useState('')
   const [grantBranchId, setGrantBranchId] = useState(session.branchIds[0] ?? '')
+  const [locationsWarehouseId, setLocationsWarehouseId] = useState('')
+  const [locations, setLocations] = useState<WarehouseLocation[]>([])
+  const [locationsLoading, setLocationsLoading] = useState(false)
+  const [locationsError, setLocationsError] = useState(false)
+  const [locationFormOpen, setLocationFormOpen] = useState(false)
+  const [savingLocation, setSavingLocation] = useState(false)
+  const [locationCode, setLocationCode] = useState('')
+  const [locationName, setLocationName] = useState('')
 
   const loadWarehouses = useCallback(async () => {
     try {
@@ -108,6 +121,51 @@ export function WarehousesView({ session, runCompany, canManage }: Props) {
     }
   }
 
+  async function showLocations(warehouse: Warehouse) {
+    if (locationsWarehouseId === warehouse.id) {
+      setLocationsWarehouseId('')
+      setLocationFormOpen(false)
+      return
+    }
+    setLocationsWarehouseId(warehouse.id)
+    setLocations([])
+    setLocationsLoading(true)
+    setLocationsError(false)
+    setLocationFormOpen(false)
+    try {
+      const rows = await runCompany(async (current) => (await listLocations(window.fetch.bind(window), warehouse.id, current.companyToken)).data)
+      setLocations(rows)
+    } catch {
+      setLocationsError(true)
+    } finally {
+      setLocationsLoading(false)
+    }
+  }
+
+  async function saveLocation(event: FormEvent<HTMLFormElement>, warehouse: Warehouse) {
+    event.preventDefault()
+    if (savingLocation) return
+    setSavingLocation(true)
+    setFeedback('')
+    setErrorMessage('')
+    const request: CreateLocationRequest = { code: locationCode.trim(), name: locationName.trim(), type: 'INTERNAL' }
+    try {
+      await runCompany((current) => createLocation(window.fetch.bind(window), warehouse.id, current.companyToken, crypto.randomUUID(), request))
+      setFeedback(`Listo, ubicación agregada a ${warehouse.name}.`)
+      setLocationCode('')
+      setLocationName('')
+      setLocationFormOpen(false)
+      const rows = await runCompany(async (current) => (await listLocations(window.fetch.bind(window), warehouse.id, current.companyToken)).data)
+      setLocations(rows)
+    } catch (error) {
+      setErrorMessage(error instanceof ApiError && error.status === 409
+        ? 'Ya existe una ubicación con ese código. Prueba con otro.'
+        : 'No pudimos guardar la ubicación. Revisa el código y el estado del almacén, e inténtalo de nuevo.')
+    } finally {
+      setSavingLocation(false)
+    }
+  }
+
   return <section aria-labelledby="warehouses-title" className="warehouses-view">
     <header className="warehouses-header"><div><p className="eyebrow">Tu operación</p><h1 id="warehouses-title">Almacenes</h1><p className="warehouses-intro">Indica dónde guardas la mercancía de tu empresa y tus sucursales.</p></div>{canManage && <button className="button button-primary" onClick={() => { setErrorMessage(''); setFeedback(''); setFormOpen(true) }} type="button">Agregar almacén</button>}</header>
     {!canManage && <span className="status-pill read-only">Solo lectura</span>}
@@ -128,7 +186,13 @@ export function WarehousesView({ session, runCompany, canManage }: Props) {
     {loading && <p className="warehouses-state" role="status">Cargando almacenes…</p>}
     {loadError && <div className="warehouses-error" role="alert"><p>No pudimos cargar los almacenes. Revisa tu conexión e inténtalo de nuevo.</p><button className="text-button" onClick={() => { setLoadError(false); setLoading(true); void loadWarehouses() }} type="button">Reintentar</button></div>}
     {!loading && !loadError && warehouses.length === 0 && <div className="warehouses-empty"><h2>Aún no tienes almacenes registrados.</h2><p>Agrega el lugar donde guardas la mercancía.</p>{canManage && <button className="button button-primary" onClick={() => setFormOpen(true)} type="button">Agregar almacén</button>}</div>}
-    {!loading && !loadError && warehouses.length > 0 && <section aria-label="Almacenes registrados" className="warehouse-list">{warehouses.map((warehouse) => <article className="warehouse-row" key={warehouse.id}><div className="warehouse-main"><h2>{warehouse.name}</h2><code>{warehouse.code}</code></div><div className="warehouse-data"><span className="warehouse-data-label">Servicio</span><strong>{warehouse.scope === 'COMPANY_SHARED' ? 'Toda la empresa' : warehouse.branchId ? `Sucursal ${Math.max(1, session.branchIds.indexOf(warehouse.branchId) + 1)}` : 'Sucursal'}</strong></div><div className="warehouse-state"><span className={`status-pill ${warehouse.status === 'ACTIVE' ? 'active' : 'inactive'}`}>{warehouse.status === 'ACTIVE' ? 'Activo' : 'Inactivo'}</span>{canManage && warehouse.status !== 'ACTIVE' && <button aria-label={`Activar ${warehouse.name}`} className="text-button" disabled={activatingId === warehouse.id} onClick={() => void activate(warehouse)} type="button">{activatingId === warehouse.id ? 'Activando…' : `Activar ${warehouse.name}`}</button>}{canManage && warehouse.scope === 'COMPANY_SHARED' && <details className="warehouse-options"><summary>Más opciones</summary><form onSubmit={(event) => void grantBranch(event, warehouse)}><label><span>Sucursal</span><select aria-label={`Sucursal para ${warehouse.name}`} onChange={(event) => setGrantBranchId(event.target.value)} value={grantBranchId}>{session.branchIds.map((id, index) => <option key={id} value={id}>Sucursal {index + 1}</option>)}</select></label><button className="text-button" disabled={grantingWarehouseId === warehouse.id} type="submit">{grantingWarehouseId === warehouse.id ? 'Dando acceso…' : 'Dar acceso a sucursal'}</button></form></details>}</div></article>)}</section>}
-    <p className="warehouses-note">La creación y activación de ubicaciones se habilitará al conectar el catálogo de ubicaciones del almacén.</p>
+    {!loading && !loadError && warehouses.length > 0 && <section aria-label="Almacenes registrados" className="warehouse-list">{warehouses.map((warehouse) => <div className="warehouse-entry" key={warehouse.id}><article className="warehouse-row"><div className="warehouse-main"><h2>{warehouse.name}</h2><code>{warehouse.code}</code></div><div className="warehouse-data"><span className="warehouse-data-label">Servicio</span><strong>{warehouse.scope === 'COMPANY_SHARED' ? 'Toda la empresa' : warehouse.branchId ? `Sucursal ${Math.max(1, session.branchIds.indexOf(warehouse.branchId) + 1)}` : 'Sucursal'}</strong></div><div className="warehouse-state"><span className={`status-pill ${warehouse.status === 'ACTIVE' ? 'active' : warehouse.status === 'DRAFT' ? 'pending' : warehouse.status === 'BLOCKED' ? 'blocked' : 'inactive'}`}>{warehouse.status === 'ACTIVE' ? 'Activo' : warehouse.status === 'DRAFT' ? 'Pendiente' : warehouse.status === 'BLOCKED' ? 'Bloqueado' : 'Inactivo'}</span>{canManage && warehouse.status !== 'ACTIVE' && <button aria-label={`Activar ${warehouse.name}`} className="text-button" disabled={activatingId === warehouse.id} onClick={() => void activate(warehouse)} type="button">{activatingId === warehouse.id ? 'Activando…' : `Activar ${warehouse.name}`}</button>}{canRead && <button aria-expanded={locationsWarehouseId === warehouse.id} className="text-button" onClick={() => void showLocations(warehouse)} type="button">{locationsWarehouseId === warehouse.id ? 'Ocultar ubicaciones' : 'Ver ubicaciones'}</button>}{canManage && warehouse.scope === 'COMPANY_SHARED' && <details className="warehouse-options"><summary>Más opciones</summary><form onSubmit={(event) => void grantBranch(event, warehouse)}><label><span>Sucursal</span><select aria-label={`Sucursal para ${warehouse.name}`} onChange={(event) => setGrantBranchId(event.target.value)} value={grantBranchId}>{session.branchIds.map((id, index) => <option key={id} value={id}>Sucursal {index + 1}</option>)}</select></label><button className="text-button" disabled={grantingWarehouseId === warehouse.id} type="submit">{grantingWarehouseId === warehouse.id ? 'Dando acceso…' : 'Dar acceso a sucursal'}</button></form></details>}</div></article>
+      {locationsWarehouseId === warehouse.id && <section aria-label={`Ubicaciones de ${warehouse.name}`} className="locations-panel"><div className="locations-heading"><h3>Ubicaciones</h3>{canManage && <button className="text-button" onClick={() => setLocationFormOpen((open) => !open)} type="button">{locationFormOpen ? 'Cerrar formulario' : 'Agregar ubicación'}</button>}</div>
+        {locationsLoading && <p role="status">Cargando ubicaciones…</p>}
+        {locationsError && <div className="warehouses-error" role="alert"><p>No pudimos cargar las ubicaciones de este almacén.</p><button className="text-button" onClick={() => void showLocations(warehouse)} type="button">Reintentar</button></div>}
+        {!locationsLoading && !locationsError && locations.length === 0 && <p className="locations-empty">Aún no hay ubicaciones. Agrega pasillos, estantes u otros lugares de guardado.</p>}
+        {!locationsLoading && !locationsError && locations.length > 0 && <ul className="locations-list">{locations.map((location) => <li key={location.id}><span>{location.name || location.code}</span><code>{location.code}</code><small>{locationTypeLabel(location.type)}</small></li>)}</ul>}
+        {locationFormOpen && canManage && <form className="location-form" onSubmit={(event) => void saveLocation(event, warehouse)}><label><span>Nombre de la ubicación</span><input onChange={(event) => setLocationName(event.target.value)} required value={locationName} /></label><label><span>Código</span><input onChange={(event) => setLocationCode(event.target.value)} required value={locationCode} /></label><div className="warehouse-form-actions"><button className="button button-primary" disabled={savingLocation} type="submit">{savingLocation ? 'Guardando ubicación…' : 'Guardar ubicación'}</button></div></form>}
+      </section>}</div>)}</section>}
   </section>
 }

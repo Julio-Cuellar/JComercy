@@ -122,11 +122,15 @@ export interface CreateLocationRequest {
 
 export interface WarehouseLocation {
   id: string
+  publicLocationId?: string
   warehouseId: string
   parentLocationId: string | null
   code: string
   name: string | null
   type: string
+  status?: string
+  capacity?: number | null
+  capacityUnitCode?: string | null
 }
 
 export interface StockAvailability {
