@@ -1346,6 +1346,20 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** `jcomercy-resource-security` pasa a ser dependencia de ventas. Ni los contratos (`openapi-sales-v1.yaml`, `asyncapi-sales-v1.yaml`) ni la base de datos ni los eventos cambian. Inventario y company-management no se tocaron.
 - **Sin verificar:** con servicios reales (`-Ppostgres,rabbitmq`) ventas se corre en E3c junto con el resto; en esta etapa solo se corrió la suite por defecto (H2) del subárbol de ventas.
 
+### BIT-084 · Seguridad compartida, etapa E3b: inventario usa el módulo compartido
+
+- **Qué se hizo:** inventario deja de tener copias de `JwtTokenService`, `JwtContext` y `JwtAuthenticationFilter` y usa las del módulo compartido. Conserva su `JwtAuthorizationService`, ahora como **subclase `@Component`** de la base compartida, con el acceso por almacén y los permisos heredados `PERM_INVENTORY_*`. Mismas rutas, mismos códigos de estado, mismos permisos y mismos mensajes.
+- **Cómo se hizo:**
+  - **RED real:** primero se apuntó `JwtContextTest` de inventario al `JwtContext` compartido y se añadió `SecurityWiringIntegrationTest` (arranca la aplicación entera: un solo lector del token, un solo filtro, y **un solo bean** de autorización, que además es el de inventario). `mvn -B -ntp -pl inventory/inventory-infra -am test -Dtest='JwtContextTest,SecurityWiringIntegrationTest'` terminó en `BUILD FAILURE`: error de compilación de pruebas, `package com.jcode.jcomercy.resourcesecurity does not exist` (4 errores).
+  - `inventory/inventory-infra/pom.xml`: dependencia nueva de `jcomercy-resource-security`; los `jjwt-*` se dejan como estaban.
+  - `SecurityConfig`: `@Import(ResourceSecurityConfiguration.class)` y el `import` del filtro compartido.
+  - `JwtAuthorizationService` de inventario conserva nombre, paquete y nombre de bean (`jwtAuthorizationService`), por lo que **ningún controlador cambió**: siguen inyectándola por tipo. `extends` la base compartida, que no es bean, así que no hay dos del mismo tipo. `hasPermission` es `super.hasPermission(...)` (comodines con `Permissions.matches`) y, si no basta, el permiso normalizado (`inventory.stock.write` ↔ `PERM_INVENTORY_STOCK_WRITE`) y la tabla heredada, que es lo que hacía antes en un solo método; `hasAnyPermission`, `canAccessWarehouse` y el constructor sin argumentos (para las pruebas sin Spring) quedan igual.
+  - Se borran `JwtTokenService`, `JwtContext` y `JwtAuthenticationFilter` de `inventory/.../infra/security/`.
+  - **Un cambio de configuración que se encontró al mover el filtro:** `application.yml` de inventario fijaba el nivel de log `INFO` para el logger `com.jcode.jcomercy.inventory.infra.security.JwtAuthenticationFilter`; esa clase ya no existe, así que se apunta a `com.jcode.jcomercy.resourcesecurity.JwtAuthenticationFilter`. El nivel efectivo no cambia (el raíz ya es `INFO`), pero así la línea no queda muerta. Ventas no tenía una línea equivalente (solo fija `com.jcode.jcomercy.sales: INFO`; el filtro compartido cae bajo el nivel raíz, `INFO`).
+  - **GREEN real:** `mvn -B -ntp -pl inventory/inventory-infra -am test`, BUILD SUCCESS: núcleo 16, módulo compartido 25, inventario dominio 27 e infraestructura **111 (7 omitidas)**, es decir las 109 de E0 con las mismas 7 omitidas más las 2 pruebas nuevas de cableado. Entre ellas están `WildcardTokenIntegrationTest` y `ReservationNarrowPermissionIntegrationTest` (tokens reales con comodines y permisos acotados) y las de permisos heredados de `JwtAuthorizationServiceTest`, que pasan sin cambios.
+- **Afectaciones:** `jcomercy-resource-security` pasa a ser dependencia de inventario. Ni `openapi-inventory-v1.yaml` ni `asyncapi-inventory-v1.yaml`, ni la base, ni los eventos cambian. Company-management no se tocó.
+- **Sin verificar:** con servicios reales (`-Ppostgres,rabbitmq`) se corre en E3c con toda la suite; aquí solo corrió la suite por defecto (H2) del subárbol de inventario.
+
 ---
 
 ## Errores

@@ -4,6 +4,7 @@ import com.jcode.jcomercy.inventory.domain.model.warehouse.Warehouse;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.WarehouseScope;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.WarehouseStatus;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.WarehouseType;
+import com.jcode.jcomercy.resourcesecurity.JwtContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 
