@@ -59,6 +59,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-060 | Una ruta directa se perdía antes de revisar los permisos al entrar a una empresa | RESUELTO (BIT-100) |
 | ERR-061 | El puerto 5173 ya está ocupado y no se pudo iniciar otra vista local | ABIERTO |
 | ERR-062 | El campo para fijar precio no estaba asociado a su etiqueta | RESUELTO (BIT-101) |
+| ERR-063 | El backend no permite consultar las ubicaciones de un almacén | ABIERTO |
 
 ---
 
@@ -1461,6 +1462,24 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** agrega solicitudes de escritura a inventario y ventas. Alta de producto usa una llave de idempotencia nueva por envío. Fijar precio interpreta el campo en centavos y lo convierte al número decimal requerido por el contrato únicamente al enviar. El inventario y los precios se consultan solo con sus permisos; si falla la disponibilidad, los productos siguen visibles y la existencia se marca como no cargada. Ningún cambio de backend.
 - **Sin verificar:** contra servicios reales, con códigos de unidad propios de empresas, diferentes monedas y en navegador móvil; la pantalla no pudo servirse desde otro puerto local (ERR-061).
 
+### BIT-102 · Frontend: almacenes (F2, pendiente de ubicaciones)
+
+- **Qué se hizo:** la pantalla Almacenes lista, agrega almacenes de empresa o sucursal, activa almacenes y deja autorizar una sucursal en un almacén compartido desde «Más opciones». Lee y escribe usando el token de empresa y permisos de lectura/gestión.
+- **Cómo se hizo:** se ampliaron `src/api/inventory.ts` y `types.ts` con alta de almacén, alta por sucursal, activación, acceso compartido y creación de ubicación; cada escritura usa `Idempotency-Key`. Se conectó `WarehousesView` a la ruta y al reingreso de sesión existentes, con estados de carga, error, vacío, éxito, solo lectura y adaptación móvil. No se agregó biblioteca.
+  - **RED/GREEN de API:** cuatro pruebas fallaron por la ausencia de los métodos de almacén; cinco nuevas pruebas de almacenes y una de ubicación pasaron al implementarlos.
+  - **RED/GREEN de pantalla:** las pruebas fallaron porque `WarehousesView` aún no existía y detectaron consultas ambiguas de botones en los casos de prueba. Se ajustaron los selectores; **GREEN:** tres pruebas de pantalla para alta, activación, permisos y acceso compartido.
+  - **Verificación:** suite completa en Docker: 19 archivos y 262 pruebas pasan; build correcto. El lint no tiene errores y conserva dos advertencias en `src/preview-auth.tsx`, archivo sin seguimiento previo.
+- **Afectaciones:** quedan disponibles altas y activación respaldadas por API para la operación de almacenes. La vista de ubicaciones y el flujo de movimientos están detenidos por ERR-063; no se modificó el backend.
+- **Sin verificar:** ubicaciones, servicios reales, nombres de sucursales y navegador móvil físico.
+
+### BIT-103 · Frontend: capa API de saldos, kárdex y movimientos (F3, parcial)
+
+- **Qué se hizo:** se tiparon saldos y movimientos, y se añadieron las llamadas para consultar saldos/kárdex y para recibir mercancía, dar salida y ajustar existencias.
+- **Cómo se hizo:** se leyeron `StockController`, los modelos de dominio y `openapi-inventory-v1.yaml` para confirmar rutas, campos requeridos y encabezado de idempotencia. Las solicitudes de escritura usan una llave nueva por operación; recibir y dar salida requieren ubicación, por eso no se montaron formularios mientras siga abierto ERR-063.
+  - **RED/GREEN:** cinco pruebas de la API fallaron al principio porque no existían los métodos. **GREEN:** las 16 pruebas focalizadas de `src/api/inventory.test.ts` pasan en Docker.
+- **Afectaciones:** amplía la capa tipada del frontend; no cambia backend, almacenamiento ni contratos. La capa todavía no está conectada a una pantalla.
+- **Sin verificar:** respuestas contra servicios reales y formas de movimiento en pantalla.
+
 ---
 
 ## Errores
@@ -1774,3 +1793,11 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cuándo se manifiesta:** al abrir «Fijar precio» y consultar el campo por su etiqueta, especialmente con lector de pantalla o pruebas accesibles.
 - **Cómo mitigarlo:** mientras estaba abierto, usar el único campo de precio visible en el panel.
 - **Cómo se resolvió:** se separó la etiqueta del símbolo de moneda, se enlazó explícitamente con `htmlFor`/`id` y se añadió una prueba que consulta el campo por su nombre.
+
+### ERR-063 · El backend no permite consultar las ubicaciones de un almacén
+
+- **Estado:** ABIERTO. Bloquea terminar F2 y los formularios de movimientos de F3.
+- **De qué trata:** existe `POST /api/v1/warehouses/{warehouseId}/locations`, pero no `GET` para listar las ubicaciones; entradas, salidas y ajustes exigen `locationId`.
+- **Cuándo se manifiesta:** al mostrar las ubicaciones ya creadas de un almacén o al intentar recibir, retirar o ajustar mercancía sin una forma de conocer/seleccionar un `locationId` válido.
+- **Cómo mitigarlo:** completar únicamente la administración de almacenes y dejar sin presentar los formularios que exigen ubicación; no inventar IDs ni seleccionar ubicaciones inexistentes.
+- **Cómo resolverlo:** decisión pendiente de quien dirige el proyecto: añadir `GET /api/v1/warehouses/{warehouseId}/locations` con permiso de lectura y actualizar prueba/contrato, o cambiar el backend para crear una ubicación principal y aceptar omitir `locationId`.

@@ -88,6 +88,47 @@ export interface Warehouse {
   status: string
 }
 
+export type WarehouseType = 'GENERAL' | 'RECEIVING' | 'DISPATCH' | 'TRANSIT' | 'VIRTUAL'
+
+export interface CreateWarehouseRequest {
+  scope: 'BRANCH_OWNED' | 'COMPANY_SHARED'
+  branchId?: string
+  code: string
+  name: string
+  type: WarehouseType
+  defaultWarehouse?: boolean
+  address?: string
+  phone?: string
+  email?: string
+  timezone: string
+  currency: string
+}
+
+export interface CreateBranchWarehouseRequest extends Omit<CreateWarehouseRequest, 'scope' | 'branchId'> {}
+
+export interface GrantBranchAccessRequest {
+  branchId: string
+  assignedBy: string
+}
+
+export interface CreateLocationRequest {
+  parentLocationId?: string | null
+  code: string
+  name?: string
+  type: 'INTERNAL' | 'RECEIVING' | 'PICKING' | 'DISPATCH' | 'TRANSIT' | 'SUPPLIER' | 'CUSTOMER' | 'INVENTORY_LOSS' | 'QUARANTINE' | 'CUSTOM'
+  capacity?: number
+  capacityUnitCode?: string
+}
+
+export interface WarehouseLocation {
+  id: string
+  warehouseId: string
+  parentLocationId: string | null
+  code: string
+  name: string | null
+  type: string
+}
+
 export interface StockAvailability {
   warehouseId: string
   productId: string
@@ -98,6 +139,75 @@ export interface StockAvailability {
 
 export interface StockAvailabilityQuery {
   productId?: string
+}
+
+export interface StockBalance {
+  id: string
+  companyId: string
+  branchId: string
+  warehouseId: string
+  locationId: string
+  productId: string
+  lotId: string | null
+  serialNumber: string | null
+  expirationDate: string | null
+  inventoryStatus: 'AVAILABLE' | 'QUARANTINED' | 'DAMAGED'
+  onHand: number
+  reserved: number
+  available: number
+  unitCost: number | null
+  costingMethod: string
+  version: number
+}
+
+export interface InventoryMovement {
+  id: string
+  publicMovementId: string
+  companyId: string
+  branchId: string
+  warehouseId: string
+  locationId: string
+  productId: string
+  type: 'RECEIPT' | 'ISSUE' | 'ADJUSTMENT_IN' | 'ADJUSTMENT_OUT' | 'TRANSFER_OUT' | 'TRANSFER_IN' | 'RETURN' | 'KIT_BREAKDOWN_OUT' | 'KIT_BREAKDOWN_IN'
+  quantity: number
+  unitCode: string
+  unitCost: number | null
+  totalCost: number | null
+  lotId: string | null
+  serialNumber: string | null
+  expirationDate: string | null
+  referenceType: string | null
+  referenceId: string | null
+  reason: string | null
+  occurredAt: string
+  actorUserId: string
+  correlationId: string
+  createdAt: string
+}
+
+export interface StockOperationRequest {
+  warehouseId: string
+  locationId: string
+  productId: string
+  quantity: number
+  unitCode: string
+  unitCost?: number
+  lotId?: string
+  serialNumber?: string
+  expirationDate?: string
+  inventoryStatus?: 'AVAILABLE' | 'QUARANTINED' | 'DAMAGED'
+  referenceType?: string
+  referenceId?: string
+}
+
+export interface AdjustStockRequest extends StockOperationRequest {
+  reason: string
+  direction: 'IN' | 'OUT'
+}
+
+export interface StockOperationResult {
+  movement: InventoryMovement
+  balance: StockBalance
 }
 
 export interface Price {
