@@ -1310,6 +1310,17 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre el código ni los contratos.
 - **Sin verificar:** el CI de GitHub (no hay pull request).
 
+### BIT-081 · Seguridad compartida, etapa E1: módulo nuevo y pruebas de caracterización (RED)
+
+- **Qué se hizo:** se crea el módulo `jcomercy-resource-security`, hermano de `jcomercy-core`, y sus pruebas de caracterización: describen lo que hoy hacen el lector del token, el contexto, el filtro y la autorización en ventas e inventario, antes de que exista el código compartido.
+- **Cómo se hizo:**
+  - **Por qué un módulo nuevo y no `jcomercy-core`:** el núcleo es Java puro (solo JUnit) y los módulos `*-domain` y `*-application` dependen de él; meterle Spring Security, `jjwt` y servlet los heredaría y rompería la arquitectura hexagonal. El módulo nuevo lo usarán solo los `*-infra`.
+  - `jcomercy-resource-security/pom.xml`: depende de `jcomercy-core`, `spring-boot-starter-security`, `jjwt-api` (compile) y `jakarta.servlet-api` (`provided`: cada aplicación ya trae el servlet con `spring-boot-starter-web`). `jjwt-impl` y `jjwt-jackson` solo en `test`; en ejecución los sigue poniendo cada aplicación como `runtime`. Entrada nueva en `<modules>` del `pom.xml` raíz, después de `jcomercy-core`.
+  - **25 pruebas** en `com.jcode.jcomercy.resourcesecurity`: `JwtTokenServiceTest` (6: token válido, firma de otra llave, otro emisor, vencido, texto que no es token, llave de menos de 32 bytes), `JwtContextTest` (5: sin sesión, contexto guardado, acceso a empresa y sucursal, `claimValues` depura la lista, `claimValues` ignora lo que no es lista), `JwtAuthenticationFilterTest` (7: sin cabecera, cabecera que no es Bearer, token inválido limpia el contexto, token de otra llave, token válido deja `PERM_*` y el contexto en `details`, token sin permisos, token sin sujeto), `JwtAuthorizationServiceTest` (5: permiso exacto, comodines `sales.*` y `*`, sin permisos o sin sesión, solo autoridades `PERM_`, acceso por empresa y sucursal) y `ResourceSecurityConfigurationTest` (2: la configuración registra el lector y el filtro y **no** la autorización; una llave corta impide arrancar).
+  - **RED real:** `mvn -B -ntp -pl jcomercy-resource-security -am test` termina en `BUILD FAILURE`: el núcleo pasa (16 pruebas) y el módulo nuevo falla al compilar las pruebas con 26 errores `cannot find symbol` por las cinco clases que aún no existen (`JwtTokenService`, `JwtContext`, `JwtAuthenticationFilter`, `JwtAuthorizationService`, `ResourceSecurityConfiguration`). Las dependencias sí se resuelven: el módulo falla por faltar el código, no por el `pom.xml`.
+- **Afectaciones:** este commit deja el repositorio en rojo a propósito, hasta el commit de E2 (así lo pide el plan: RED antes de GREEN); ninguna otra pieza cambia. Ni inventario ni ventas usan el módulo todavía.
+- **Sin verificar:** nada fuera del módulo nuevo; la suite completa no se corrió en esta etapa (E2 la corre).
+
 ---
 
 ## Errores
