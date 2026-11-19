@@ -19,6 +19,8 @@ export interface CompanyAccess {
   relationship: string
   roles: string[]
   passwordProtected: boolean
+  /** Logo del negocio. company-management lo guarda en `company.logo_url`, pero todavía no lo incluye en esta lista. */
+  logoUrl?: string | null
 }
 
 export interface LoginRequest {

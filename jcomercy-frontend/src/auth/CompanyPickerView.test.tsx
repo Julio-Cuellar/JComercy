@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../api/http'
@@ -121,6 +121,58 @@ describe('CompanyPickerView', () => {
     expect(screen.getByText('Inactiva')).toBeVisible()
   })
 
+  it('muestra cada empresa como un círculo con su logo y el nombre debajo', async () => {
+    renderPicker([
+      company({ logoUrl: 'https://cdn.ejemplo.mx/laurel.png' }),
+      company({ publicCompanyId: 'empresa-2', tradeName: 'Pan del Centro' }),
+    ])
+
+    const laurel = await screen.findByRole('button', { name: 'Entrar a Café Laurel' })
+    expect(within(laurel).getByRole('img', { name: 'Logo de Café Laurel' })).toHaveAttribute('src', 'https://cdn.ejemplo.mx/laurel.png')
+    expect(within(laurel).getByText('Café Laurel')).toBeVisible()
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('sin logo, el círculo lleva las iniciales del negocio y nunca una imagen rota', async () => {
+    renderPicker([
+      company({ publicCompanyId: 'e-1', tradeName: 'Café Laurel' }),
+      company({ publicCompanyId: 'e-2', tradeName: 'Pan del Centro', logoUrl: null }),
+      company({ publicCompanyId: 'e-3', tradeName: 'Álamo', logoUrl: '' }),
+    ])
+
+    expect(await screen.findByText('CL')).toBeVisible()
+    expect(screen.getByText('PC')).toBeVisible()
+    expect(screen.getByText('Á')).toBeVisible()
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('si la imagen del logo no carga, muestra las iniciales', async () => {
+    renderPicker([company({ logoUrl: 'https://cdn.ejemplo.mx/roto.png' })])
+
+    fireEvent.error(await screen.findByRole('img', { name: 'Logo de Café Laurel' }))
+
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getByText('CL')).toBeVisible()
+  })
+
+  it('al elegir una empresa con contraseña, su círculo queda marcado y elegir otra cambia la elección', async () => {
+    const user = userEvent.setup()
+    renderPicker([
+      company({ passwordProtected: true }),
+      company({ publicCompanyId: 'e-2', tradeName: 'Pan del Centro', passwordProtected: true }),
+    ])
+    const first = await screen.findByRole('button', { name: 'Entrar a Café Laurel' })
+    expect(first).toHaveAttribute('aria-expanded', 'false')
+
+    await user.click(first)
+    expect(first).toHaveAttribute('aria-expanded', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Entrar a Pan del Centro' }))
+    expect(first).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('Contraseña de acceso a Café Laurel')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Contraseña de acceso a Pan del Centro')).toHaveFocus()
+  })
+
   it('no vuelve a cargar las empresas cuando el padre le pasa otra función equivalente', async () => {
     const first = vi.fn().mockResolvedValue([company()])
     const { rerender } = render(<CompanyPickerView enter={vi.fn()} loadCompanies={first} signOut={vi.fn()} />)
@@ -182,7 +234,7 @@ describe('CompanyPickerView', () => {
     expect(enter).not.toHaveBeenCalled()
 
     // El error sale solo si se intenta entrar con el campo vacío, y el foco vuelve al campo.
-    await user.click(screen.getByRole('button', { name: 'Entrar a Café Laurel' }))
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
     expect(password).toHaveAttribute('aria-invalid', 'true')
     const passwordError = screen.getByText('Escribe la contraseña de acceso.')
     expect(passwordError).toBeVisible()
@@ -198,7 +250,7 @@ describe('CompanyPickerView', () => {
     await user.click(await screen.findByRole('button', { name: 'Entrar a Café Laurel' }))
     const password = screen.getByLabelText('Contraseña de acceso a Café Laurel')
     await user.type(password, 'clave-empresa')
-    await user.click(screen.getByRole('button', { name: 'Entrar a Café Laurel' }))
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
     await waitFor(() => expect(enter).toHaveBeenCalledWith('empresa-1', 'clave-empresa'))
     expect(document.body).not.toHaveTextContent('clave-empresa')
@@ -212,7 +264,7 @@ describe('CompanyPickerView', () => {
     const enterButton = await screen.findByRole('button', { name: 'Entrar a Café Laurel' })
     await user.click(enterButton)
 
-    const loadingButton = await screen.findByRole('button', { name: 'Entrando…' })
+    const loadingButton = await screen.findByRole('button', { name: 'Entrando a Café Laurel…' })
     expect(loadingButton).toBeDisabled()
     await user.keyboard('{Enter}')
     expect(enter).toHaveBeenCalledTimes(1)
@@ -232,7 +284,7 @@ describe('CompanyPickerView', () => {
     await user.click(await screen.findByRole('button', { name: 'Entrar a Café Laurel' }))
     const password = screen.getByLabelText('Contraseña de acceso a Café Laurel')
     await user.type(password, 'clave-incorrecta')
-    await user.click(screen.getByRole('button', { name: 'Entrar a Café Laurel' }))
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(expectedMessage)

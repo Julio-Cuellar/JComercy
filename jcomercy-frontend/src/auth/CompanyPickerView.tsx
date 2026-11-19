@@ -9,16 +9,6 @@ export interface CompanyPickerViewProps {
   signOut: () => void | Promise<void>
 }
 
-type CompanyRowProps = {
-  company: CompanyAccess
-  isPrimary: boolean
-  isEntering: boolean
-  anotherEntryIsLoading: boolean
-  onStart: (companyId: string) => void
-  onFinish: () => void
-  enter: CompanyPickerViewProps['enter']
-}
-
 const roleLabels: Record<string, string> = {
   STAFF: 'Personal',
   BRANCH_MANAGER: 'Encargado de sucursal',
@@ -43,6 +33,16 @@ function relationshipLabel(company: CompanyAccess): string {
   return roles.length > 0 ? roles.join(' · ') : 'Personal'
 }
 
+const joiningWords = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e'])
+
+/** Las iniciales del negocio para el círculo cuando no hay logo: «Pan del Centro» → «PC». */
+function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/).filter((word) => word !== '')
+  const meaningful = words.filter((word) => !joiningWords.has(word.toLowerCase()))
+  const source = meaningful.length > 0 ? meaningful : words
+  return source.slice(0, 2).map((word) => Array.from(word)[0] ?? '').join('').toLocaleUpperCase('es')
+}
+
 function entryErrorMessage(failure: unknown): string {
   if (failure instanceof ApiError) {
     if (failure.code === 'COMPANY_PASSWORD_INVALID' || failure.code === 'COMPANY_PASSWORD_REQUIRED') return failure.message
@@ -57,107 +57,45 @@ function entryErrorMessage(failure: unknown): string {
   return 'No pudimos entrar a la empresa. Inténtalo de nuevo en un momento.'
 }
 
-function CompanyRow({ company, isPrimary, isEntering, anotherEntryIsLoading, onStart, onFinish, enter }: CompanyRowProps) {
-  const id = useId()
-  const passwordId = `${id}-password`
-  const passwordErrorId = `${id}-password-error`
-  const passwordRef = useRef<HTMLInputElement>(null)
-  const [showPassword, setShowPassword] = useState(false)
-  const [password, setPassword] = useState('')
-  const [passwordError, setPasswordError] = useState(false)
-  const [entryError, setEntryError] = useState('')
+type CompanyTileProps = {
+  company: CompanyAccess
+  selected: boolean
+  entering: boolean
+  blocked: boolean
+  onPick: (company: CompanyAccess) => void
+}
+
+/** Un negocio: el círculo con su logo (o sus iniciales) y debajo el nombre. */
+function CompanyTile({ company, selected, entering, blocked, onPick }: CompanyTileProps) {
+  const [logoFailed, setLogoFailed] = useState(false)
   const isActive = company.status === 'ACTIVE'
-
-  // Al aparecer, el campo recibe el foco para que se pueda escribir enseguida.
-  useEffect(() => {
-    if (showPassword) passwordRef.current?.focus()
-  }, [showPassword])
-
-  const buttonClass = isPrimary ? 'button button-primary auth-company-action' : 'small-secondary auth-company-action'
-
-  async function attemptEntry(event?: FormEvent<HTMLFormElement>) {
-    event?.preventDefault()
-    if (!isActive || anotherEntryIsLoading) return
-    setEntryError('')
-
-    if (company.passwordProtected && !showPassword) {
-      // Primero se muestra el campo, sin error: todavía no hay nada mal hecho.
-      setShowPassword(true)
-      return
-    }
-    if (company.passwordProtected && !password) {
-      setPasswordError(true)
-      passwordRef.current?.focus()
-      return
-    }
-
-    setPasswordError(false)
-    onStart(company.publicCompanyId)
-    try {
-      if (company.passwordProtected) await enter(company.publicCompanyId, password)
-      else await enter(company.publicCompanyId)
-    } catch (failure) {
-      setEntryError(entryErrorMessage(failure))
-      if (company.passwordProtected) {
-        setPassword('')
-        passwordRef.current?.focus()
-      }
-    } finally {
-      onFinish()
-    }
-  }
+  const showLogo = Boolean(company.logoUrl) && !logoFailed
+  const label = entering ? `Entrando a ${company.tradeName}…` : `Entrar a ${company.tradeName}`
 
   return (
-    <li className="company-choice">
-      <div className="company-choice-main">
-        <div className="company-choice-copy">
-          <h2>{company.tradeName}</h2>
-          <p>{relationshipLabel(company)}</p>
-        </div>
+    <li className="company-tile">
+      <button
+        aria-busy={entering || undefined}
+        aria-expanded={company.passwordProtected ? selected : undefined}
+        aria-label={label}
+        className="company-pick"
+        disabled={!isActive || blocked}
+        onClick={() => onPick(company)}
+        type="button"
+      >
+        <span className="company-logo">
+          {showLogo ? (
+            <img alt={`Logo de ${company.tradeName}`} onError={() => setLogoFailed(true)} src={company.logoUrl ?? undefined} />
+          ) : (
+            <span aria-hidden="true" className="company-initials">{initialsOf(company.tradeName)}</span>
+          )}
+          {entering && <span aria-hidden="true" className="company-logo-busy"><span className="inline-loader" /></span>}
+        </span>
+        <span className="company-name">{company.tradeName}</span>
+        <span className="company-role">{entering ? 'Entrando…' : relationshipLabel(company)}</span>
         {!isActive && <span className="status-pill inactive">Inactiva</span>}
-        {company.passwordProtected ? (
-          <form className="company-entry-form" onSubmit={attemptEntry}>
-            {showPassword && (
-              <div className="auth-field company-password-field">
-                <label htmlFor={passwordId}>Contraseña de acceso a {company.tradeName}</label>
-                <input
-                  ref={passwordRef}
-                  aria-describedby={passwordError ? passwordErrorId : undefined}
-                  aria-invalid={passwordError ? 'true' : undefined}
-                  autoComplete="current-password"
-                  id={passwordId}
-                  onChange={(event) => {
-                    setPassword(event.target.value)
-                    setPasswordError(false)
-                    setEntryError('')
-                  }}
-                  type="password"
-                  value={password}
-                />
-                {passwordError && <span className="auth-field-error" id={passwordErrorId} role="alert">Escribe la contraseña de acceso.</span>}
-              </div>
-            )}
-            <button
-              className={buttonClass}
-              disabled={!isActive || anotherEntryIsLoading}
-              type="submit"
-            >
-              {isEntering ? <><span aria-hidden="true" className="loading-dot" />Entrando…</> : `Entrar a ${company.tradeName}`}
-            </button>
-          </form>
-        ) : (
-          <button
-            className={buttonClass}
-            disabled={!isActive || anotherEntryIsLoading}
-            onClick={() => void attemptEntry()}
-            type="button"
-          >
-            {isEntering ? <><span aria-hidden="true" className="loading-dot" />Entrando…</> : `Entrar a ${company.tradeName}`}
-          </button>
-        )}
-      </div>
+      </button>
       {!isActive && <p className="company-inactive-note">Esta empresa no está activa. Pide a tu administrador que revise el acceso.</p>}
-      {entryError && <p className="inline-error company-entry-error" role="alert">{entryError}</p>}
     </li>
   )
 }
@@ -166,8 +104,14 @@ export function CompanyPickerView({ loadCompanies, enter, signOut }: CompanyPick
   const [companies, setCompanies] = useState<CompanyAccess[] | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [enteringId, setEnteringId] = useState('')
   const [loadAttempt, setLoadAttempt] = useState(0)
+  const [enteringId, setEnteringId] = useState('')
+  const [selectedId, setSelectedId] = useState('')
+  const [password, setPassword] = useState('')
+  const [passwordError, setPasswordError] = useState(false)
+  const [entryError, setEntryError] = useState('')
+  const panelId = useId()
+  const passwordRef = useRef<HTMLInputElement>(null)
 
   // Se usa la última función recibida sin depender de su identidad: si el padre la crea de nuevo en cada
   // repintado, la lista no se recarga ni parpadea. Solo «Reintentar» vuelve a cargar.
@@ -194,7 +138,60 @@ export function CompanyPickerView({ loadCompanies, enter, signOut }: CompanyPick
     }
   }, [loadAttempt])
 
-  const primaryCompanyId = companies?.find((company) => company.status === 'ACTIVE')?.publicCompanyId
+  // Al elegir otra empresa con contraseña, el campo recibe el foco para escribir enseguida.
+  useEffect(() => {
+    if (selectedId) passwordRef.current?.focus()
+  }, [selectedId])
+
+  const selected = companies?.find((company) => (
+    company.publicCompanyId === selectedId && company.passwordProtected && company.status === 'ACTIVE'
+  ))
+
+  async function runEnter(company: CompanyAccess, typedPassword?: string) {
+    setEntryError('')
+    setEnteringId(company.publicCompanyId)
+    try {
+      if (typedPassword === undefined) await enter(company.publicCompanyId)
+      else await enter(company.publicCompanyId, typedPassword)
+    } catch (failure) {
+      setEntryError(entryErrorMessage(failure))
+      if (typedPassword !== undefined) {
+        setPassword('')
+        passwordRef.current?.focus()
+      }
+    } finally {
+      setEnteringId('')
+    }
+  }
+
+  function pick(company: CompanyAccess) {
+    if (company.status !== 'ACTIVE' || enteringId) return
+    setEntryError('')
+    if (company.passwordProtected) {
+      // Primero se muestra el campo, sin error: todavía no hay nada mal hecho.
+      if (selectedId === company.publicCompanyId) passwordRef.current?.focus()
+      setSelectedId(company.publicCompanyId)
+      setPassword('')
+      setPasswordError(false)
+      return
+    }
+    setSelectedId('')
+    void runEnter(company)
+  }
+
+  function submitPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selected || enteringId) return
+    if (!password) {
+      setPasswordError(true)
+      passwordRef.current?.focus()
+      return
+    }
+    void runEnter(selected, password)
+  }
+
+  const passwordErrorId = `${panelId}-password-error`
+  const passwordFieldId = `${panelId}-password`
 
   return (
     <main className="auth-page">
@@ -204,20 +201,27 @@ export function CompanyPickerView({ loadCompanies, enter, signOut }: CompanyPick
         <p className="auth-intro">Selecciona el negocio que quieres atender.</p>
 
         {loading && (
-          <div aria-label="Buscando tus empresas…" className="auth-company-loading" role="status">
-            <div aria-hidden="true" className="skeleton-row"><span /><span /><span /></div>
-            <div aria-hidden="true" className="skeleton-row"><span /><span /><span /></div>
+          <div aria-label="Buscando tus empresas…" className="company-grid" role="status">
+            {[1, 2, 3].map((slot) => (
+              <div aria-hidden="true" className="company-skeleton" key={slot}><span /><span /></div>
+            ))}
           </div>
         )}
 
         {loadError && (
           <div className="inline-error auth-load-error" role="alert">
             <p>No pudimos cargar tus empresas. Revisa tu conexión e inténtalo de nuevo.</p>
-            <button className="small-secondary" onClick={() => {
-              setLoadError(false)
-              setLoading(true)
-              setLoadAttempt((attempt) => attempt + 1)
-            }} type="button">Reintentar</button>
+            <button
+              className="small-secondary"
+              onClick={() => {
+                setLoadError(false)
+                setLoading(true)
+                setLoadAttempt((attempt) => attempt + 1)
+              }}
+              type="button"
+            >
+              Reintentar
+            </button>
           </div>
         )}
 
@@ -229,21 +233,48 @@ export function CompanyPickerView({ loadCompanies, enter, signOut }: CompanyPick
         )}
 
         {!loading && !loadError && companies && companies.length > 0 && (
-          <ul aria-label="Empresas disponibles" className="company-choice-list">
+          <ul aria-label="Empresas disponibles" className="company-grid">
             {companies.map((company) => (
-              <CompanyRow
-                anotherEntryIsLoading={Boolean(enteringId)}
+              <CompanyTile
+                blocked={Boolean(enteringId)}
                 company={company}
-                enter={enter}
-                isEntering={enteringId === company.publicCompanyId}
-                isPrimary={company.publicCompanyId === primaryCompanyId}
+                entering={enteringId === company.publicCompanyId}
                 key={company.publicCompanyId}
-                onFinish={() => setEnteringId('')}
-                onStart={(companyId) => setEnteringId(companyId)}
+                onPick={pick}
+                selected={company.publicCompanyId === selected?.publicCompanyId}
               />
             ))}
           </ul>
         )}
+
+        {selected && (
+          <form className="company-password-panel" onSubmit={submitPassword}>
+            <div className="auth-field company-password-field">
+              <label htmlFor={passwordFieldId}>Contraseña de acceso a {selected.tradeName}</label>
+              <input
+                ref={passwordRef}
+                aria-describedby={passwordError ? passwordErrorId : undefined}
+                aria-invalid={passwordError ? 'true' : undefined}
+                autoComplete="current-password"
+                id={passwordFieldId}
+                onChange={(event) => {
+                  setPassword(event.target.value)
+                  setPasswordError(false)
+                  setEntryError('')
+                }}
+                type="password"
+                value={password}
+              />
+              {passwordError && <span className="auth-field-error" id={passwordErrorId} role="alert">Escribe la contraseña de acceso.</span>}
+            </div>
+            {entryError && <p className="inline-error company-entry-error" role="alert">{entryError}</p>}
+            <button className="button button-primary auth-submit" disabled={Boolean(enteringId)} type="submit">
+              {enteringId === selected.publicCompanyId ? <><span aria-hidden="true" className="loading-dot" />Entrando…</> : 'Entrar'}
+            </button>
+          </form>
+        )}
+
+        {!selected && entryError && <p className="inline-error company-entry-error" role="alert">{entryError}</p>}
 
         <div className="auth-footer">
           <button className="small-secondary auth-sign-out" onClick={() => void signOut()} type="button">Cerrar sesión</button>
