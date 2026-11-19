@@ -24,10 +24,11 @@ public class CompanyAccessService {
 
     /**
      * Una empresa a la que la cuenta puede entrar, como dueña ("OWNER") o por una membresía activa ("MEMBER").
-     * {@code passwordProtected} dice si la persona le puso contraseña a su acceso.
+     * {@code passwordProtected} dice si la persona le puso contraseña a su acceso. {@code logoUrl} es el logo de la
+     * empresa; viene vacío si no tiene.
      */
-    public record CompanyAccess(String publicCompanyId, String tradeName, String status, String relationship,
-                                List<String> roles, boolean passwordProtected) { }
+    public record CompanyAccess(String publicCompanyId, String tradeName, String logoUrl, String status,
+                                String relationship, List<String> roles, boolean passwordProtected) { }
 
     public record CompanySession(String accessToken, String tokenType, long expiresIn, String publicCompanyId) { }
 
@@ -55,7 +56,7 @@ public class CompanyAccessService {
         Set<String> protectedCompanies = passwords.protectedCompanyIds(accountId);
         for (Company company : companies.findByPublicAccountId(accountId)) {
             owned.add(company.getPublicCompanyId());
-            accesses.add(new CompanyAccess(company.getPublicCompanyId(), company.getTradeName(),
+            accesses.add(new CompanyAccess(company.getPublicCompanyId(), company.getTradeName(), company.getLogoUrl(),
                 company.getStatus().name(), "OWNER", List.of(), protectedCompanies.contains(company.getPublicCompanyId())));
         }
         for (String companyId : permissions.activeMembershipCompanyIds(accountId)) {
@@ -63,8 +64,8 @@ public class CompanyAccessService {
                 continue;
             }
             companies.findByPublicCompanyId(companyId).ifPresent(company -> accesses.add(new CompanyAccess(
-                company.getPublicCompanyId(), company.getTradeName(), company.getStatus().name(), "MEMBER",
-                permissions.rolesInCompany(accountId, companyId), protectedCompanies.contains(companyId))));
+                company.getPublicCompanyId(), company.getTradeName(), company.getLogoUrl(), company.getStatus().name(),
+                "MEMBER", permissions.rolesInCompany(accountId, companyId), protectedCompanies.contains(companyId))));
         }
         return accesses;
     }
