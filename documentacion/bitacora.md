@@ -56,6 +56,8 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-029 | La recuperación de contraseña genera su código pero no lo entrega por ningún medio | RESUELTO (BIT-053) |
 | ERR-030 | Con PostgreSQL real, la suite de company-management se queda sin conexiones («too many clients already») | RESUELTO (BIT-057) |
 | ERR-050 | La entidad de empresa declara `logo_url` como no nulo, pero la columna de la migración V015 admite nulos | ABIERTO |
+| ERR-060 | Una ruta directa se perdía antes de revisar los permisos al entrar a una empresa | RESUELTO (BIT-100) |
+| ERR-061 | El puerto 5173 ya está ocupado y no se pudo iniciar otra vista local | ABIERTO |
 
 ---
 
@@ -1436,6 +1438,18 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre código, datos o contratos. Propone para el frontend la numeración BIT-100 / ERR-060 en adelante, para no chocar con los rangos 071–079, 080–089 y 090–099; hay que confirmarla.
 - **Sin verificar:** nada del plan se ejecutó. Los cuerpos exactos de las peticiones de inventario y la respuesta de saldos y kárdex no se leyeron campo por campo (el plan manda a leerlos del OpenAPI); no se comprobó qué rutas de movimiento aceptan `Idempotency-Key`; el frontend se leyó en una rama que tiene dos archivos sin seguimiento (`preview-auth.*`) que no se examinaron.
 
+### BIT-100 · Frontend: sesión real, contexto y navegación por permisos (F0)
+
+- **Qué se hizo:** `App.tsx` ahora monta entrar → elegir empresa → operación. Retiré la maqueta con Café Laurel, Mariana, montos y movimientos inventados; añadí Inicio con accesos según permisos, Productos, Almacenes, Inventario, Punto de venta y Ventas. Empresas y Permisos salen del menú hasta que tengan datos reales. El menú activo y las rutas directas consultan `can(session, permiso)`, y las rutas sin acceso muestran el mensaje acordado. La sucursal asignada se conserva como preferencia de pantalla en `localStorage`, nunca se guarda ahí un token; cerrar sesión limpia sesión, empresa y preferencia.
+- **Cómo se hizo:** se reutilizaron `SignInView`, `CompanyPickerView` y `session.ts`; se añadieron `app/routes.ts` y `auth/companyRequest.ts`. No se agregó ninguna biblioteca. Para el selector de sucursal apliqué el respaldo de H2: etiquetas ordinales («Sucursal 1») basadas solo en `branchIds`, sin llamar a una ruta que `STAFF` no puede consultar. No se muestran nombres de personas, que el login no proporciona. El botón de empresa permite volver al selector y cambiar de empresa.
+  - **RED/GREEN de permisos:** `routes.test.ts` primero falló porque faltaba `routes.ts`; luego pasó con dueña (`*`), personal, permisos de inventario y encargada con permisos de venta/consulta. Incluye intento de ruta directa sin permiso.
+  - **RED/GREEN de sesión expirada:** `companyRequest.test.ts` primero falló porque faltaba el ayudante; después pasó: si el token venció vuelve a entrar y hace una petición, y ante un 401 reentra y reintenta solo una vez.
+  - **RED/GREEN de flujo integrado:** `App.test.tsx` encontró que una ruta directa se reemplazaba por Inicio durante el acceso; se conservó la ruta hasta tener la sesión y se muestra la pantalla de acceso denegado al validar permisos (ERR-060). También prueba entrar, ocultar Almacenes a quien no tiene permiso y cerrar sesión.
+  - **Suite completa:** `./docker-node.sh npm test` → 17 archivos, 243 pruebas, todas pasan. `npm run build` pasa. `npm run lint` no tiene errores; quedan dos advertencias en `src/preview-auth.tsx`, archivo sin seguimiento previo que no modifiqué.
+  - **Vista estrecha:** revisé el inicio de sesión a 375 px y no observé desborde horizontal. No pude iniciar un servidor propio para ver la aplicación conectada porque el puerto 5173 ya estaba ocupado (ERR-061); la vista del navegador disponible no tiene backend conectado.
+- **Afectaciones:** cambia el punto de entrada y el menú del frontend, ya no hay datos de demostración presentados como reales. Los destinos de F1–F5 muestran que estarán disponibles en una siguiente etapa. El acceso a la lista de empresas ahora puede consumir el `logoUrl` incorporado al fusionar `feat/company-accesses-logo` (BIT-090); el merge también trae este plan (BIT-091). No se cambió backend en F0. No se levantaron ni probaron los servicios reales.
+- **Sin verificar:** recorrido contra company-management real, renovación de un token real, sucursales con nombres visibles, revisión con lector de pantalla y menú autenticado en un navegador físico estrecho. La preferencia de sucursal usa el ID asignado sin exponerlo en pantalla.
+
 ---
 
 ## Errores
@@ -1725,3 +1739,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cuándo se manifiesta:** solo si una fila queda con `logo_url` nulo (empresas anteriores a V015 o SQL directo). Medido: esa fila se lee y se lista bien, con `logoUrl` vacío, porque el dominio la normaliza al leerla. **No se probó** qué hace Hibernate si se intenta persistir una entidad con `logoUrl` nulo directamente, saltándose el dominio.
 - **Cómo mitigarlo:** nada que hacer mientras todo pase por el dominio. Si se necesita, `UPDATE company_management.company SET logo_url='' WHERE logo_url IS NULL`.
 - **Para resolverlo (decisión):** rellenar los nulos y poner `NOT NULL DEFAULT ''` en una migración nueva, o quitar `nullable = false` de la entidad. Ninguno es imprescindible para BIT-090.
+
+### ERR-060 · Una ruta directa se perdía antes de revisar los permisos al entrar a una empresa
+
+- **Estado:** RESUELTO (BIT-100).
+- **De qué trata:** el flujo de acceso mandaba a Inicio si la app arrancaba en una ruta como `/almacenes`, por lo que el destino solicitado no llegaba a la validación de permisos.
+- **Cuándo se manifiesta:** al abrir una ruta interna sin sesión, entrar a la empresa y no tener el permiso de esa pantalla.
+- **Cómo mitigarlo:** mientras estaba abierto, navegar manualmente a la dirección después de entrar.
+- **Cómo se resolvió:** se conserva la ruta desde la carga inicial y se revisa con `allowedRoute` cuando el token de empresa está disponible; se agregó una prueba integrada que verifica el mensaje de acceso denegado.
+
+### ERR-061 · El puerto 5173 ya está ocupado y no se pudo iniciar otra vista local
+
+- **Estado:** ABIERTO (BIT-100). Es una condición de esta máquina durante la revisión, no un fallo de compilación.
+- **De qué trata:** `docker-node.sh` no pudo publicar otra instancia de Vite en `127.0.0.1:5173` porque ya había un proceso usando el puerto.
+- **Cuándo se manifiesta:** al intentar abrir un servidor local adicional del frontend en el puerto predeterminado.
+- **Cómo mitigarlo:** cerrar la instancia que ocupa el puerto o configurar un puerto alternativo y publicarlo desde Docker.
+- **Cómo resolverlo:** identificar y coordinar con quien inició la instancia actual antes de detenerla; o adaptar el script para aceptar un puerto de publicación configurable.
