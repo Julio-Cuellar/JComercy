@@ -1345,6 +1345,16 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ruta nueva y aditiva; ningún cliente existente cambia. La respuesta es el registro de dominio tal cual (`id`, `publicLocationId`, `warehouseId`, `parentLocationId`, `code`, `name`, `type`, `status`, `capacity`, `capacityUnitCode`), igual que la del `POST`. Sin cambios en datos, eventos ni permisos de los roles (los roles que ya leen almacenes la ven).
 - **Sin verificar:** contra la aplicación empaquetada y PostgreSQL (solo la suite); el frontend; sin paginación (un almacén real puede tener muchas ubicaciones; hoy se devuelven todas).
 
+### BIT-093 · Plan de correcciones tras revisar el frontend F0 a F6 de Codex
+
+- **Qué se hizo:** se revisó `codex/pantalla-venta` (`58c3717`) y se escribió `documentacion/plan-correcciones-frontend.md`, una orden de nueve tareas (T0 a T9) para que Codex las ejecute. Solo documentación: no se tocó código ni `jcomercy-frontend/**`.
+- **Cómo se hizo:** lectura y mediciones, sin cambiar nada de esa rama.
+  - En Docker, sobre esa rama: `npm test` 22 archivos y 273 pruebas en verde; `npm run lint` 0 errores y 2 advertencias (los archivos sin seguimiento `preview-auth.*`); `npm run build` correcto.
+  - **ERR-064** (que Codex dejó abierto en su rama sin causa): se reprodujo el rechazo con el jar de inventario en `:18081`. `POST` sin `Origin` → 401; con `Origin: http://localhost:8081` → 401; con `Origin: http://localhost:5173` → **403 «Invalid CORS request»**. Inventario y ventas solo aceptan unos orígenes fijos (`SecurityConfig`) y el navegador manda `Origin` en los POST aunque el proxy de Vite haga que parezcan del mismo origen. Se comprobó en el servidor; **no** se comprobó en el navegador que sea la única causa.
+  - **Fusión**: `git merge-tree` entre `codex/pantalla-venta` y `feat/company-accesses-logo` da conflicto de texto en `bitacora.md` y `openapi-inventory-v1.yaml`, y **sin** conflicto en `WarehouseController.java` y `WarehouseApplicationService.java`, pero con dos `listLocations` en cada uno: no compilaría. Es la misma función que hicieron BIT-092 y BIT-104 por separado.
+- **Afectaciones:** ninguna sobre código, datos o contratos. Propone para Codex BIT-108 y ERR-065 en adelante.
+- **Sin verificar:** que el CORS sea la única causa del 403; el recorrido de la interfaz en el navegador; 375 px y lector de pantalla; la fusión (solo se simuló con `merge-tree`, no se compiló el resultado).
+
 ---
 
 ## Errores
