@@ -1322,6 +1322,16 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
   - El frontend (`jcomercy-frontend/**`, otra rama) no se tocó; su `CompanyAccess.logoUrl` opcional ya espera este campo.
 - **Sin verificar:** la ruta contra el frontend real; el CI de GitHub (no hay push ni PR); qué hace Hibernate al persistir un nulo directamente en la entidad (ver ERR-050).
 
+### BIT-091 · Plan para llevar inventario, almacenes, productos, ventas y punto de venta al frontend
+
+- **Qué se hizo:** se escribió `documentacion/plan-frontend-operacion-comercial.md`, una orden de trabajo por etapas (F0 a F6) para que el agente de ChatGPT construya esas pantallas. Solo documentación: no se tocó código ni `jcomercy-frontend/**`.
+- **Cómo se hizo:** lectura, sin ejecutar el frontend.
+  - Frontend leído en la rama `codex/pantalla-venta` (`0a78051`) del checkout principal: `src/App.tsx` es una maqueta con datos escritos a mano y tres opciones de menú; `SignInView` y `CompanyPickerView` no están montadas; la API de inventario del frontend solo lee; la de ventas ya cubre listar, crear, consultar y cancelar; la lógica del punto de venta (`catalog`, `ticket`, `money`, `attempt`) existe sin pantalla.
+  - Backend leído en `origin/main`: rutas y permisos de `openapi-inventory-v1.yaml`, `openapi-sales-v1.yaml` y `openapi-company-management-v1.yaml`, y los permisos de los roles del sistema (migración V031).
+  - Huecos hallados, que el plan deja como decisiones (sección 3): **no existe `GET` de ubicaciones de un almacén y entradas, salidas y ajustes exigen `locationId`** (bloquea F2 y F3); `STAFF` no tiene `branches.read`; la persona no tiene nombre en el login ni en el token; `feat/company-accesses-logo` sin fusionar; el puerto 8080 de esta máquina lo ocupa `odyssey-web` y company-management también usa 8080.
+- **Afectaciones:** ninguna sobre código, datos o contratos. Propone para el frontend la numeración BIT-100 / ERR-060 en adelante, para no chocar con los rangos 071–079, 080–089 y 090–099; hay que confirmarla.
+- **Sin verificar:** nada del plan se ejecutó. Los cuerpos exactos de las peticiones de inventario y la respuesta de saldos y kárdex no se leyeron campo por campo (el plan manda a leerlos del OpenAPI); no se comprobó qué rutas de movimiento aceptan `Idempotency-Key`; el frontend se leyó en una rama que tiene dos archivos sin seguimiento (`preview-auth.*`) que no se examinaron.
+
 ---
 
 ## Errores
