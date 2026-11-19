@@ -7,6 +7,9 @@ import { runWithCompanySession } from './auth/companyRequest'
 import { SignInView } from './auth/SignInView'
 import { ProductsView } from './products/ProductsView'
 import { WarehousesView } from './warehouses/WarehousesView'
+import { InventoryView } from './inventory/InventoryView'
+import { PointOfSaleView } from './pos/PointOfSaleView'
+import { SalesView } from './sales/SalesView'
 import './App.css'
 
 const fetcher = (input: RequestInfo | URL, init?: RequestInit) => window.fetch(input, init)
@@ -137,7 +140,7 @@ function App() {
         {canChooseBranch ? <label className="branch-select"><span>Sucursal activa</span><select aria-label="Sucursal activa" onChange={(event) => chooseBranch(event.target.value)} value={branchId}>{session.branchIds.map((id, index) => <option key={id} value={id}>Sucursal {index + 1}</option>)}</select></label> : session.branchIds.length === 1 ? <p className="branch-single">Sucursal activa · 1 asignada</p> : null}
       </header>
       <section className="content-area">
-        {allowedRoute(route, session) ? route === 'inicio' ? <HomeView items={visibleItems} onNavigate={navigate} /> : route === 'productos' ? <ProductsView session={session} runCompany={runCompany} canCreate={can(session, 'inventory.products.manage')} canSetPrice={can(session, 'sales.prices.write')} canReadPrice={can(session, 'sales.read')} canReadStock={can(session, 'inventory.stock.read')} /> : route === 'almacenes' ? <WarehousesView session={session} runCompany={runCompany} canManage={can(session, 'inventory.warehouses.manage')} canRead={can(session, 'inventory.warehouses.read')} /> : <ComingSoon route={route} /> : <AccessDenied onHome={() => navigate('inicio')} />}
+        {allowedRoute(route, session) ? route === 'inicio' ? <HomeView items={visibleItems} onNavigate={navigate} /> : route === 'productos' ? <ProductsView session={session} runCompany={runCompany} canCreate={can(session, 'inventory.products.manage')} canSetPrice={can(session, 'sales.prices.write')} canReadPrice={can(session, 'sales.read')} canReadStock={can(session, 'inventory.stock.read')} /> : route === 'almacenes' ? <WarehousesView session={session} runCompany={runCompany} canManage={can(session, 'inventory.warehouses.manage')} canRead={can(session, 'inventory.warehouses.read')} /> : route === 'inventario' ? <InventoryView session={session} runCompany={runCompany} branchId={branchId} canRead={can(session, 'inventory.stock.read')} canWrite={can(session, 'inventory.stock.write')} canAdjust={can(session, 'inventory.stock.adjust')} /> : route === 'vender' ? <PointOfSaleView session={session} runCompany={runCompany} branchId={branchId} canReadStock={can(session, 'inventory.stock.read')} onNavigate={navigate} /> : route === 'ventas' ? <SalesView session={session} runCompany={runCompany} branchId={branchId} canCancel={can(session, 'sales.cancel')} /> : <ComingSoon route={route} /> : <AccessDenied onHome={() => navigate('inicio')} />}
       </section>
     </main>
   </div>

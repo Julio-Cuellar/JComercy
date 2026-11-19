@@ -109,7 +109,7 @@ export function ProductsView({ session, runCompany, canCreate, canSetPrice, canR
     setUnitsLoading(true)
     setUnitsErrorMessage('')
     try {
-      const response = await listUnits(window.fetch.bind(window))
+      const response = await runCompany(async (current) => listUnits(window.fetch.bind(window), current.companyId, current.companyToken))
       setUnits(response.data)
       setStockUnitCode(response.data[0]?.code ?? '')
       setSaleUnitCode(response.data[0]?.code ?? '')

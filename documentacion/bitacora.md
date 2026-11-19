@@ -57,9 +57,10 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-030 | Con PostgreSQL real, la suite de company-management se queda sin conexiones («too many clients already») | RESUELTO (BIT-057) |
 | ERR-050 | La entidad de empresa declara `logo_url` como no nulo, pero la columna de la migración V015 admite nulos | ABIERTO |
 | ERR-060 | Una ruta directa se perdía antes de revisar los permisos al entrar a una empresa | RESUELTO (BIT-100) |
-| ERR-061 | El puerto 5173 ya está ocupado y no se pudo iniciar otra vista local | ABIERTO |
+| ERR-061 | El puerto 5173 ya está ocupado y no se pudo iniciar otra vista local | RESUELTO (BIT-107) |
 | ERR-062 | El campo para fijar precio no estaba asociado a su etiqueta | RESUELTO (BIT-101) |
 | ERR-063 | El backend no permite consultar las ubicaciones de un almacén | RESUELTO (BIT-104) |
+| ERR-064 | Escrituras de operación desde la interfaz devuelven 403 en la prueba local | ABIERTO (BIT-107) |
 
 ---
 
@@ -1458,9 +1459,9 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `src/api/inventory.ts` añade `createProduct` (con `Idempotency-Key`) y `listUnits`; `src/api/sales.ts` añade `setPrice`; `types.ts` suma los contratos tipados. `ProductsView` consume los endpoints con `companyToken` y `runWithCompanySession`, convierte precio mediante centavos de `money.ts` y separa permisos de lectura de precio, existencia, alta y fijación de precio. No se agregó ninguna biblioteca.
   - **RED/GREEN de API:** primero fallaron tres pruebas por métodos ausentes (`createProduct`, `listUnits`, `setPrice`). **GREEN:** 13 pruebas API entre inventario y ventas.
   - **RED/GREEN de pantalla:** las pruebas primero fallaron porque no existía `ProductsView`; durante la implementación también encontraron el campo de precio sin etiqueta accesible (ERR-062). Se corrigió y se probó búsqueda, solo lectura, precio, existencia, alta, envío con llave, opciones avanzadas y SKU duplicado. **GREEN:** tres pruebas de la pantalla.
-  - **Verificación:** build correcto; lint sin errores. Quedan dos advertencias en `src/preview-auth.tsx`, archivo sin seguimiento previo que no modifiqué. Los comandos de Node se ejecutaron con `jcomercy-frontend/docker-node.sh`.
+  - **Verificación:** build correcto; lint sin errores. Quedan dos advertencias en `src/preview-auth.tsx`, archivo sin seguimiento previo que no modifiqué. En el recorrido local, el endpoint público de unidades dio 401; se cambió `listUnits` a `/companies/{id}/units-of-measure` con token de empresa y su prueba primero falló por la ruta anterior y después pasó. Los comandos de Node se ejecutaron con `jcomercy-frontend/docker-node.sh`.
 - **Afectaciones:** agrega solicitudes de escritura a inventario y ventas. Alta de producto usa una llave de idempotencia nueva por envío. Fijar precio interpreta el campo en centavos y lo convierte al número decimal requerido por el contrato únicamente al enviar. El inventario y los precios se consultan solo con sus permisos; si falla la disponibilidad, los productos siguen visibles y la existencia se marca como no cargada. Ningún cambio de backend.
-- **Sin verificar:** contra servicios reales, con códigos de unidad propios de empresas, diferentes monedas y en navegador móvil; la pantalla no pudo servirse desde otro puerto local (ERR-061).
+- **Sin verificar:** códigos de unidad propios de otras empresas, diferentes monedas y navegador móvil físico. En la empresa local la lista y el precio del producto se mostraron; crear desde la interfaz recibió 403 (ERR-064), así que el producto de prueba se creó directamente por API.
 
 ### BIT-102 · Frontend: almacenes (F2)
 
@@ -1472,13 +1473,14 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** la vista usa el GET de ubicaciones incorporado por H1 (BIT-104). No requiere cambio de datos ni otra dependencia.
 - **Sin verificar:** servicios reales, nombres de sucursales y navegador móvil físico.
 
-### BIT-103 · Frontend: capa API de saldos, kárdex y movimientos (F3, parcial)
+### BIT-103 · Frontend: inventario, saldos, kárdex y movimientos (F3)
 
-- **Qué se hizo:** se tiparon saldos y movimientos, y se añadieron las llamadas para consultar saldos/kárdex y para recibir mercancía, dar salida y ajustar existencias.
-- **Cómo se hizo:** se leyeron `StockController`, los modelos de dominio y `openapi-inventory-v1.yaml` para confirmar rutas, campos requeridos y encabezado de idempotencia. Las solicitudes de escritura usan una llave nueva por operación; recibir y dar salida requieren ubicación, por eso no se montaron formularios mientras siga abierto ERR-063.
-  - **RED/GREEN:** cinco pruebas de la API fallaron al principio porque no existían los métodos. **GREEN:** las 16 pruebas focalizadas de `src/api/inventory.test.ts` pasan en Docker.
-- **Afectaciones:** amplía la capa tipada del frontend; no cambia backend, almacenamiento ni contratos. La capa todavía no está conectada a una pantalla.
-- **Sin verificar:** respuestas contra servicios reales y formas de movimiento en pantalla.
+- **Qué se hizo:** la pantalla Inventario muestra existe, apartado y disponible, consulta el kárdex y permite recibir mercancía, dar salida y ajustar con una ubicación elegida.
+- **Cómo se hizo:** se conectó la capa tipada ya probada a `InventoryView`, con permisos distintos para consulta, movimientos y ajustes, mensajes comerciales y llave de idempotencia por operación. La pantalla usa la sucursal activa y el GET de ubicaciones de BIT-104.
+  - **RED/GREEN de API:** cinco pruebas fallaron antes de crear las funciones; después pasaron las 16 pruebas de `src/api/inventory.test.ts`.
+  - **GREEN de pantalla:** `InventoryView.test.tsx` pasó 2 pruebas: saldos/kárdex en solo lectura y entrada con ubicación. La suite integrada final pasó 273 pruebas en 22 archivos dentro de Docker.
+- **Afectaciones:** se conecta inventario a la sesión y permisos existentes; no cambia persistencia ni contratos fuera del endpoint aditivo registrado en BIT-104.
+- **Sin verificar:** alta desde la interfaz con permisos reales y navegador móvil físico. En la sesión de prueba la pantalla de almacenes/ubicaciones quedó poblada usando las rutas de lectura; su alta se completó directamente por API durante el montaje del escenario.
 
 ### BIT-104 · Inventario: consulta de ubicaciones por almacén (H1)
 
@@ -1486,6 +1488,30 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** el controlador consulta `WarehouseApplicationService.listLocations`, que usa el puerto/repositorio existente. No requiere migración ni cambia datos. La prueba primero falló con 405 (RED); después comprobó listado y campos, token de lectura permitido y token sin permisos denegado (GREEN). `mvn -B -ntp -pl inventory/inventory-infra -am -Dtest=StockIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` pasó (1 integración, sin fallos).
 - **Afectaciones:** desbloquea el alta/listado de ubicaciones del frontend y permite seleccionar ubicaciones en entradas, salidas y ajustes. Añade un endpoint aditivo; no afecta eventos ni esquema.
 - **Sin verificar:** despliegue del backend y prueba contra una base de datos real; la integración usó el entorno H2 configurado por el módulo.
+
+### BIT-105 · Frontend: punto de venta (F4)
+
+- **Qué se hizo:** se montó el flujo de caja para buscar productos, armar el ticket, revisar existencias disponibles y cobrar en efectivo, tarjeta, transferencia o combinación de pagos. Un cobro dudoso queda por confirmar y conserva su llave y cuerpo al reintentar.
+- **Cómo se hizo:** `PointOfSaleView` usa el catálogo, ticket, cálculo en centavos y máquina de intentos existentes; carga el almacén de la sucursal y deja editar el ticket bloqueado mientras cobra. En móvil el total permanece visible junto al panel del ticket. Prueba RED al faltar el módulo de pantalla; GREEN: 3 pruebas de pantalla (venta cobrada, motivos por los que no se vende y reintento idempotente). Build y suite integrada pasaron.
+- **Afectaciones:** añade la ruta de punto de venta bajo `sales.create`; lee catálogo y existencias con sus permisos. No altera el contrato de ventas ni imprime comprobantes.
+- **Verificación manual local:** con company-management (18080), inventario (8081), ventas (8082), Vite (5174) y bases H2 efímeras, la pantalla cargó el producto con precio y existencia. Reentrada fresca no cambió el resultado: cobrar desde el POS respondió 403; una solicitud directa al mismo proxy, con token de empresa, sí creó ventas. No se usó una cuenta ni datos de negocio reales.
+- **Sin verificar:** pagos mixtos, validación manual de número de tarjeta y permisos de escritura del POS desde la interfaz; abierto como ERR-064.
+
+### BIT-106 · Frontend: historial y cancelación de ventas (F5)
+
+- **Qué se hizo:** se añadió el historial de la sucursal, el detalle de venta tipo ticket y cancelación con motivo. Las ventas pendientes o confirmando permanecen visibles con acción para actualizar; cancelar explica que la mercancía vuelve al inventario.
+- **Cómo se hizo:** `SalesView` reutiliza `listSales`, `getSale`, `cancelSale` y formato monetario en centavos; los estados incluyen texto además de color y la acción de cancelar depende de `sales.cancel`. RED: la prueba no pudo resolver el módulo ausente. GREEN: 2 pruebas de historial/detalle y cancelación con motivo; 1 prueba de ruta y permiso desde `App`. La suite final pasó 273 pruebas, lint sin errores y build de producción.
+- **Afectaciones:** conecta `/ventas` a la sesión y la sucursal activa; al cancelar refresca el detalle devuelto por el servicio. El detalle muestra «Tú» para la persona activa o «Personal de la empresa», en vez de exponer el ID interno. No se agregaron dependencias ni se cambió el contrato de Sales.
+- **Verificación manual local:** el historial y el detalle cargaron ventas de prueba. Cancelar desde la interfaz respondió 403; la cancelación directa al proxy funcionó y devolvió la existencia. No se usó una cuenta ni datos de negocio reales.
+- **Sin verificar:** cancelación desde la interfaz por ERR-064; reconciliación visible posterior en el frontend.
+
+### BIT-107 · Frontend: guía de ejecución y verificación final (F6)
+
+- **Qué se hizo:** se reemplazó el README inicial de Vite por instrucciones de desarrollo, proxy a los tres servicios, variables de destino y comandos de validación en Docker. `docker-node.sh` permite publicar Vite en un puerto alternativo con `PUERTO_FRONTEND`.
+- **Cómo se hizo:** `./docker-node.sh npm test -- --run` pasó con 22 archivos y 273 pruebas; `npm run lint` acabó con 0 errores y 2 advertencias heredadas en `src/preview-auth.tsx`; `npm run build` generó el bundle de producción. `bash -n docker-node.sh` pasó, y `PUERTO_FRONTEND=5174 PUBLICAR=1 ./docker-node.sh npm run dev -- --host 0.0.0.0` sirvió HTML que se verificó con `curl` en 5174; se detuvo ese contenedor de prueba. Para la revisión conectada se levantaron las instancias locales en 18080/8081/8082 y Vite en 5174; el proceso del puerto 5173 quedó intacto (ERR-061).
+- **Afectaciones:** documentación exclusiva del frontend; no cambia la ejecución ni los servicios.
+- **Recorrido local:** se creó una cuenta y negocio sintéticos en H2; se prepararon almacén, ubicación, producto, precio y existencia. El frontend leyó producto/existencia e historial/detalle, pero las altas/cobro/cancelación desde interfaz recibieron 403 (ERR-064); se completaron escrituras de setup y cancelación por API directa para verificar servicios. RabbitMQ no estaba disponible, por lo que no se verificó la entrega de eventos Outbox. Se apagaron las tres aplicaciones locales y el contenedor temporal al terminar; la base H2 era efímera.
+- **Sin verificar:** el flujo de punta a punta con escritura desde la interfaz, navegador móvil físico a 375 px, lector de pantalla y broker RabbitMQ.
 
 ---
 
@@ -1787,11 +1813,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 
 ### ERR-061 · El puerto 5173 ya está ocupado y no se pudo iniciar otra vista local
 
-- **Estado:** ABIERTO (BIT-100). Es una condición de esta máquina durante la revisión, no un fallo de compilación.
+- **Estado:** RESUELTO (BIT-107). Es una condición de esta máquina durante la revisión, no un fallo de compilación.
 - **De qué trata:** `docker-node.sh` no pudo publicar otra instancia de Vite en `127.0.0.1:5173` porque ya había un proceso usando el puerto.
 - **Cuándo se manifiesta:** al intentar abrir un servidor local adicional del frontend en el puerto predeterminado.
-- **Cómo mitigarlo:** cerrar la instancia que ocupa el puerto o configurar un puerto alternativo y publicarlo desde Docker.
+- **Cómo mitigarlo:** usar un puerto alternativo y publicarlo desde Docker.
 - **Cómo resolverlo:** identificar y coordinar con quien inició la instancia actual antes de detenerla; o adaptar el script para aceptar un puerto de publicación configurable.
+- **Cómo se resolvió:** `docker-node.sh` acepta `PUERTO_FRONTEND` para mantener intacto el proceso del puerto 5173 y publicar otro puerto de loopback; se comprobó con Vite en 5174 (BIT-107).
 
 ### ERR-062 · El campo para fijar precio no estaba asociado a su etiqueta
 
@@ -1808,3 +1835,10 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cuándo se manifiesta:** al mostrar las ubicaciones ya creadas de un almacén o al intentar recibir, retirar o ajustar mercancía sin una forma de conocer/seleccionar un `locationId` válido.
 - **Cómo mitigarlo:** antes de BIT-104, completar únicamente la administración de almacenes y no presentar formularios que exigían ubicación; no inventar IDs ni seleccionar ubicaciones inexistentes.
 - **Cómo se resolvió:** por decisión de quien dirige, se agregó el endpoint de listado y se actualizó `documentacion/openapi-inventory-v1.yaml`; integración GREEN con permiso de lectura y denegación sin permiso (BIT-104).
+
+### ERR-064 · Escrituras de operación desde la interfaz devuelven 403 en la prueba local
+
+- **Estado:** ABIERTO (BIT-107).
+- **De qué trata:** al probar con una cuenta y empresa sintéticas en H2, las escrituras de alta de producto, cobro desde el POS y cancelación desde Ventas mostraron los mensajes de permiso denegado (HTTP 403). Una reentrada fresca no cambió el cobro. Las lecturas de catálogo, existencias, historial y detalle sí funcionaron. Solicitudes equivalentes enviadas directamente al proxy de Vite con un token de empresa funcionaron, incluida la cancelación que devolvió existencia.
+- **Cuándo se manifiesta:** durante la sesión de UI local en `http://127.0.0.1:5174`, después de entrar a la empresa de prueba y enviar una de esas tres operaciones; observado el 2026-11-19. Aún no se aisló qué diferencia provoca el 403, así que no se atribuye causa a un servicio específico.
+- **Cómo mitigarlo:** no repetir cobros a ciegas. Para preparar el escenario de prueba se usaron solicitudes REST directas y se verificaron las respuestas; confirmar permisos/escrituras con una sesión de prueba antes de operar el POS.

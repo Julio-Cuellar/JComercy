@@ -21,8 +21,8 @@ export function createProduct(
   })
 }
 
-export function listUnits(fetcher: Fetcher): Promise<JsonResponse<UnitOfMeasure[]>> {
-  return requestJson(fetcher, 'inv', '/api/v1/units-of-measure')
+export function listUnits(fetcher: Fetcher, companyId: string, token: string): Promise<JsonResponse<UnitOfMeasure[]>> {
+  return requestJson(fetcher, 'inv', `/api/v1/companies/${encodeURIComponent(companyId)}/units-of-measure`, { token })
 }
 
 export function listCompanyWarehouses(fetcher: Fetcher, companyId: string, token: string): Promise<JsonResponse<Warehouse[]>> {

@@ -191,15 +191,15 @@ describe('inventory endpoints', () => {
     expect(JSON.parse(String(init?.body))).toEqual(request)
   })
 
-  it('lists available units without exposing a token', async () => {
+  it('lists available company units with the company token', async () => {
     const units = [{ code: 'PZA', name: 'Pieza', symbol: 'pza', dimension: 'COUNT' }]
     const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(units))
 
-    const result = await listUnits(fetcher)
+    const result = await listUnits(fetcher, 'company-1', 'company-jwt')
 
     expect(result.data).toEqual(units)
-    expect(fetcher.mock.calls[0][0]).toBe('/api/inv/api/v1/units-of-measure')
-    expect(headers(fetcher.mock.calls[0][1]).has('authorization')).toBe(false)
+    expect(fetcher.mock.calls[0][0]).toBe('/api/inv/api/v1/companies/company-1/units-of-measure')
+    expect(headers(fetcher.mock.calls[0][1]).get('authorization')).toBe('Bearer company-jwt')
   })
 
   it('lists company products with inventory fields and numeric quantities intact', async () => {
