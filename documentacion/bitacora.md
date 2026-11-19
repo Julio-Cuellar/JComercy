@@ -58,6 +58,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-050 | La entidad de empresa declara `logo_url` como no nulo, pero la columna de la migración V015 admite nulos | ABIERTO |
 | ERR-060 | Una ruta directa se perdía antes de revisar los permisos al entrar a una empresa | RESUELTO (BIT-100) |
 | ERR-061 | El puerto 5173 ya está ocupado y no se pudo iniciar otra vista local | ABIERTO |
+| ERR-062 | El campo para fijar precio no estaba asociado a su etiqueta | RESUELTO (BIT-101) |
 
 ---
 
@@ -1450,6 +1451,16 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** cambia el punto de entrada y el menú del frontend, ya no hay datos de demostración presentados como reales. Los destinos de F1–F5 muestran que estarán disponibles en una siguiente etapa. El acceso a la lista de empresas ahora puede consumir el `logoUrl` incorporado al fusionar `feat/company-accesses-logo` (BIT-090); el merge también trae este plan (BIT-091). No se cambió backend en F0. No se levantaron ni probaron los servicios reales.
 - **Sin verificar:** recorrido contra company-management real, renovación de un token real, sucursales con nombres visibles, revisión con lector de pantalla y menú autenticado en un navegador físico estrecho. La preferencia de sucursal usa el ID asignado sin exponerlo en pantalla.
 
+### BIT-101 · Frontend: productos, unidades y precios (F1)
+
+- **Qué se hizo:** la pantalla Productos lista, busca por nombre o SKU y muestra estado, precio y existencia disponible cuando el permiso lo permite. Permite agregar producto con unidades, control por lote/serie y existencia negativa dentro de «Opciones avanzadas»; también fijar precio. SKU duplicado se traduce a un mensaje claro y quien no tiene permiso para crear ve «Solo lectura».
+- **Cómo se hizo:** `src/api/inventory.ts` añade `createProduct` (con `Idempotency-Key`) y `listUnits`; `src/api/sales.ts` añade `setPrice`; `types.ts` suma los contratos tipados. `ProductsView` consume los endpoints con `companyToken` y `runWithCompanySession`, convierte precio mediante centavos de `money.ts` y separa permisos de lectura de precio, existencia, alta y fijación de precio. No se agregó ninguna biblioteca.
+  - **RED/GREEN de API:** primero fallaron tres pruebas por métodos ausentes (`createProduct`, `listUnits`, `setPrice`). **GREEN:** 13 pruebas API entre inventario y ventas.
+  - **RED/GREEN de pantalla:** las pruebas primero fallaron porque no existía `ProductsView`; durante la implementación también encontraron el campo de precio sin etiqueta accesible (ERR-062). Se corrigió y se probó búsqueda, solo lectura, precio, existencia, alta, envío con llave, opciones avanzadas y SKU duplicado. **GREEN:** tres pruebas de la pantalla.
+  - **Verificación:** build correcto; lint sin errores. Quedan dos advertencias en `src/preview-auth.tsx`, archivo sin seguimiento previo que no modifiqué. Los comandos de Node se ejecutaron con `jcomercy-frontend/docker-node.sh`.
+- **Afectaciones:** agrega solicitudes de escritura a inventario y ventas. Alta de producto usa una llave de idempotencia nueva por envío. Fijar precio interpreta el campo en centavos y lo convierte al número decimal requerido por el contrato únicamente al enviar. El inventario y los precios se consultan solo con sus permisos; si falla la disponibilidad, los productos siguen visibles y la existencia se marca como no cargada. Ningún cambio de backend.
+- **Sin verificar:** contra servicios reales, con códigos de unidad propios de empresas, diferentes monedas y en navegador móvil; la pantalla no pudo servirse desde otro puerto local (ERR-061).
+
 ---
 
 ## Errores
@@ -1755,3 +1766,11 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cuándo se manifiesta:** al intentar abrir un servidor local adicional del frontend en el puerto predeterminado.
 - **Cómo mitigarlo:** cerrar la instancia que ocupa el puerto o configurar un puerto alternativo y publicarlo desde Docker.
 - **Cómo resolverlo:** identificar y coordinar con quien inició la instancia actual antes de detenerla; o adaptar el script para aceptar un puerto de publicación configurable.
+
+### ERR-062 · El campo para fijar precio no estaba asociado a su etiqueta
+
+- **Estado:** RESUELTO (BIT-101).
+- **De qué trata:** el texto del precio estaba dentro de una etiqueta con contenido decorativo, y el campo no tenía un nombre accesible estable.
+- **Cuándo se manifiesta:** al abrir «Fijar precio» y consultar el campo por su etiqueta, especialmente con lector de pantalla o pruebas accesibles.
+- **Cómo mitigarlo:** mientras estaba abierto, usar el único campo de precio visible en el panel.
+- **Cómo se resolvió:** se separó la etiqueta del símbolo de moneda, se enlazó explícitamente con `htmlFor`/`id` y se añadió una prueba que consulta el campo por su nombre.

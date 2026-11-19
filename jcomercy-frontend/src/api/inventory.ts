@@ -1,8 +1,24 @@
 import { requestJson, type Fetcher, type JsonResponse } from './http'
-import type { Product, StockAvailability, StockAvailabilityQuery, Warehouse } from './types'
+import type { CreateProductRequest, Product, StockAvailability, StockAvailabilityQuery, UnitOfMeasure, Warehouse } from './types'
 
 export function listProducts(fetcher: Fetcher, companyId: string, token: string): Promise<JsonResponse<Product[]>> {
   return requestJson(fetcher, 'inv', `/api/v1/companies/${encodeURIComponent(companyId)}/products`, { token })
+}
+
+export function createProduct(
+  fetcher: Fetcher,
+  companyId: string,
+  token: string,
+  idempotencyKey: string,
+  request: CreateProductRequest,
+): Promise<JsonResponse<Product>> {
+  return requestJson(fetcher, 'inv', `/api/v1/companies/${encodeURIComponent(companyId)}/products`, {
+    method: 'POST', token, idempotencyKey, body: request,
+  })
+}
+
+export function listUnits(fetcher: Fetcher): Promise<JsonResponse<UnitOfMeasure[]>> {
+  return requestJson(fetcher, 'inv', '/api/v1/units-of-measure')
 }
 
 export function listCompanyWarehouses(fetcher: Fetcher, companyId: string, token: string): Promise<JsonResponse<Warehouse[]>> {

@@ -19,7 +19,7 @@ export interface CompanyAccess {
   relationship: string
   roles: string[]
   passwordProtected: boolean
-  /** Logo del negocio. company-management lo guarda en `company.logo_url`, pero todavía no lo incluye en esta lista. */
+  /** Logo que devuelve company-management; puede venir vacío si el negocio no ha cargado uno. */
   logoUrl?: string | null
 }
 
@@ -51,6 +51,30 @@ export interface Product {
   trackingMode: string
   allowNegativeStock: boolean
   status: string
+}
+
+export type TrackingMode = 'NONE' | 'LOT' | 'SERIAL' | 'LOT_AND_EXPIRATION' | 'SERIAL_AND_EXPIRATION'
+
+export interface CreateProductRequest {
+  sku: string
+  name: string
+  stockUnitCode: string
+  purchaseUnitCode?: string
+  saleUnitCode?: string
+  netQuantity?: number
+  netQuantityUnitCode?: string
+  trackingMode: TrackingMode
+  allowNegativeStock?: boolean
+}
+
+export interface UnitOfMeasure {
+  code: string
+  name: string
+  symbol: string
+  dimension: string
+  baseUnitCode?: string
+  conversionFactor?: number
+  decimals?: number
 }
 
 export interface Warehouse {

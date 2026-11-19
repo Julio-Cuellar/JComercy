@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { cancelSale, createSale, getSale, listPrices, listSales } from './sales'
+import { cancelSale, createSale, getSale, listPrices, listSales, setPrice } from './sales'
 
 function jsonResponse<T>(data: T, status = 200): Response {
   return {
@@ -37,6 +37,20 @@ const sale = {
 }
 
 describe('sales endpoints', () => {
+  it('sets the price with the company token', async () => {
+    const price = { productId: 'product-1', amount: 25.5, currency: 'MXN', updatedAt: '2026-11-19T12:00:00Z' }
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(price))
+
+    const result = await setPrice(fetcher, 'company-1', 'product-1', 'company-jwt', { amount: 25.5, currency: 'MXN' })
+
+    expect(result.data).toEqual(price)
+    const [url, init] = fetcher.mock.calls[0]
+    expect(url).toBe('/api/sales/api/v1/companies/company-1/products/product-1/price')
+    expect(init?.method).toBe('PUT')
+    expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
+    expect(JSON.parse(String(init?.body))).toEqual({ amount: 25.5, currency: 'MXN' })
+  })
+
   it('lists company prices with amount and currency from the sales contract', async () => {
     const prices = [{ productId: 'product-1', amount: 45.5, currency: 'MXN', updatedAt: '2026-11-19T11:00:00Z' }]
     const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(prices))

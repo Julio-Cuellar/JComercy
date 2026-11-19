@@ -9,6 +9,18 @@ export function listPrices(fetcher: Fetcher, companyId: string, token: string): 
   return requestJson(fetcher, 'sales', `/api/v1/companies/${encodeURIComponent(companyId)}/prices`, { token })
 }
 
+export function setPrice(
+  fetcher: Fetcher,
+  companyId: string,
+  productId: string,
+  token: string,
+  request: Pick<Price, 'amount' | 'currency'>,
+): Promise<JsonResponse<Price>> {
+  return requestJson(fetcher, 'sales', `/api/v1/companies/${encodeURIComponent(companyId)}/products/${encodeURIComponent(productId)}/price`, {
+    method: 'PUT', token, body: request,
+  })
+}
+
 export async function createSale(
   fetcher: Fetcher,
   companyId: string,

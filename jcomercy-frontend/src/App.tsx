@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CompanyPickerView } from './auth/CompanyPickerView'
-import { signIn, loadCompanies, enterCompanySession, signOut, type AccountSession, type CompanySession, type Session } from './auth/session'
+import { signIn, loadCompanies, enterCompanySession, reenterCompany, signOut, can, type AccountSession, type CompanySession, type Session } from './auth/session'
 import type { CompanyAccess } from './api/types'
 import { allowedRoute, menuFor, routeForPath, routePath, type AppRoute } from './app/routes'
+import { runWithCompanySession } from './auth/companyRequest'
 import { SignInView } from './auth/SignInView'
+import { ProductsView } from './products/ProductsView'
 import './App.css'
 
 const fetcher = (input: RequestInfo | URL, init?: RequestInit) => window.fetch(input, init)
@@ -47,6 +49,13 @@ function App() {
   }, [route, session])
 
   const visibleItems = useMemo(() => menuFor(session), [session])
+
+  const runCompany = useCallback(async <T,>(request: (current: CompanySession) => Promise<T>): Promise<T> => {
+    if (session.state !== 'company') throw new Error('Necesitas entrar a una empresa para continuar.')
+    const result = await runWithCompanySession(session, request, (current) => reenterCompany(fetcher, current))
+    if (result.session !== session) setSession(result.session)
+    return result.data
+  }, [session])
 
   async function handleSignIn(credentials: { email: string; password: string }) {
     setSession(await signIn(fetcher, credentials))
@@ -127,7 +136,7 @@ function App() {
         {canChooseBranch ? <label className="branch-select"><span>Sucursal activa</span><select aria-label="Sucursal activa" onChange={(event) => chooseBranch(event.target.value)} value={branchId}>{session.branchIds.map((id, index) => <option key={id} value={id}>Sucursal {index + 1}</option>)}</select></label> : session.branchIds.length === 1 ? <p className="branch-single">Sucursal activa · 1 asignada</p> : null}
       </header>
       <section className="content-area">
-        {allowedRoute(route, session) ? route === 'inicio' ? <HomeView items={visibleItems} onNavigate={navigate} /> : <ComingSoon route={route} /> : <AccessDenied onHome={() => navigate('inicio')} />}
+        {allowedRoute(route, session) ? route === 'inicio' ? <HomeView items={visibleItems} onNavigate={navigate} /> : route === 'productos' ? <ProductsView session={session} runCompany={runCompany} canCreate={can(session, 'inventory.products.manage')} canSetPrice={can(session, 'sales.prices.write')} canReadPrice={can(session, 'sales.read')} canReadStock={can(session, 'inventory.stock.read')} /> : <ComingSoon route={route} /> : <AccessDenied onHome={() => navigate('inicio')} />}
       </section>
     </main>
   </div>
