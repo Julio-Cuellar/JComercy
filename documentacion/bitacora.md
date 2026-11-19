@@ -1363,6 +1363,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Hallazgo:** conviene que `openapi-inventory-v1.yaml` y `openapi-sales-v1.yaml` digan que el `productId` de precios, existencias y ventas es `Product.id`; hoy no lo dicen. No se hizo aquí.
 - **Sin verificar:** no se probó contra los tres servicios levantados (T8). El orden alfabético usa `Intl.Collator('es')` y se probó con Node 24; falta comprobarlo en un navegador.
 
+### BIT-075 · Frontend: el ticket de venta, con totales, avisos de existencias y validación del cobro (T6a de la pantalla de venta)
+
+- **Qué se hizo:** `src/ventas/ticket.ts` arma el ticket de quien vende (agregar, cambiar cantidad, quitar), calcula sus totales, avisa si la cantidad rebasa la existencia conocida y revisa todo antes de cobrar, devolviendo la petición lista para mandar a ventas. Todavía no hay pantalla; es la capa que une el catálogo (BIT-074), el dinero (BIT-071) y los intentos de cobro.
+- **Cómo se hizo:** Node en el contenedor; pruebas primero. Reglas tomadas de `Sale.java`:
+  - **Una venta no admite el mismo producto en dos líneas** (el servidor la rechaza), así que agregar un producto que ya está en el ticket **suma la cantidad** en la línea que ya existía. Las cantidades son texto decimal y se suman y comparan con aritmética exacta (`0.1 + 0.2` da `0.3`); solo en el cuerpo de la petición pasan a número.
+  - Solo se agregan productos del catálogo con estado `sellable`; si no, el error es el motivo del propio catálogo. Cada línea redondea a centavos «mitad hacia arriba» y el total es la suma de las líneas (`money.ts`).
+  - `checkout` junta **todos** los problemas en un orden estable, cada uno con lo que pasa y qué hacer: ticket vacío, sin almacén, sin pago, pago de cero, referencia con 13 dígitos o más que parece un número de tarjeta, faltante para cubrir el total, y tarjeta o transferencia por encima del total. El importe de cada pago se manda como centavos entre 100 (`9150` → `91.5`) y la petición sale congelada.
+  - **RED:** `ticket.test.ts` falló por no poder importar `./ticket`. **GREEN:** 33 pruebas a la primera, con `tsc` en 0 errores.
+  - **Dos huecos encontrados al revisar el código:** (1) `stockWarnings` pasaba la existencia a texto con `String(...)` y exigía un decimal simple; con una existencia **negativa** (inventario permite stock negativo en algunos productos y `available` es existencia menos apartado) o de notación científica lanzaba un `TicketError` en pleno cobro. Se agregaron 5 pruebas (**RED**: las 5 fallaron) y ahora una existencia negativa cuenta como cero y un dato raro o infinito se ignora sin error. (2) Cuando la tarjeta pasaba del total, el mensaje solo decía «Cobra el excedente en efectivo.»; ahora dice también qué pasó. Quedaron 38 pruebas del ticket.
+  - **Suite completa del frontend:** `npm test` con 12 archivos y 206 pruebas en verde; `tsc`, `npm run build` y `npm run lint` sin errores.
+- **Afectaciones:** ninguna sobre el backend. La pantalla debe tratar los avisos de existencias como pistas, no como bloqueo (inventario decide al cobrar), y pasar la petición de `checkout` a `createAttempt` (BIT-071) con una llave nueva por intento.
+- **Sin verificar:** no se probó contra los tres servicios levantados (T8). Los avisos muestran la existencia con hasta seis decimales sin ceros sobrantes.
+
 ---
 
 ## Errores
