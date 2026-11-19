@@ -1,0 +1,14 @@
+# Imagen de desarrollo del frontend: Node y npm corren aquí, no en el equipo.
+FROM node:24-bookworm-slim
+
+ENV npm_config_update_notifier=false \
+    npm_config_fund=false
+
+# El volumen de node_modules hereda este dueño la primera vez que se crea.
+RUN mkdir -p /app/node_modules && chown -R node:node /app
+
+WORKDIR /app
+USER node
+
+EXPOSE 5173
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
