@@ -26,6 +26,13 @@
             <artifactId>jcomercy-core</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- Solo para probar que lo que emite company-management lo lee el filtro compartido (BIT-086). -->
+        <dependency>
+            <groupId>com.jcode.jcomercy</groupId>
+            <artifactId>jcomercy-resource-security</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
