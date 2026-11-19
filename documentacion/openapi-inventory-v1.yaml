@@ -255,6 +255,24 @@ paths:
         '201':
           description: Acceso creado
   /api/v1/warehouses/{warehouseId}/locations:
+    get:
+      tags: [Warehouses]
+      summary: Listar ubicaciones de un almacén
+      description: Requiere acceso al almacén y el permiso `inventory.warehouses.read` o `inventory.warehouses.manage`.
+      parameters:
+        - $ref: '#/components/parameters/WarehouseId'
+      responses:
+        '200':
+          description: Ubicaciones del almacén
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WarehouseLocation' }
+        '403':
+          description: Sin acceso al almacén o sin permiso de lectura/gestión
+        '404':
+          description: Almacén no encontrado
     post:
       tags: [Warehouses]
       summary: Crear una ubicación
@@ -684,6 +702,19 @@ components:
         code: { type: string }
         name: { type: string }
         status: { type: string }
+    WarehouseLocation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        publicLocationId: { type: string, format: uuid }
+        warehouseId: { type: string, format: uuid }
+        parentLocationId: { type: string, format: uuid, nullable: true }
+        code: { type: string }
+        name: { type: string, nullable: true }
+        type: { type: string }
+        status: { type: string }
+        capacity: { type: number, nullable: true }
+        capacityUnitCode: { type: string, nullable: true }
     Product:
       type: object
       properties:

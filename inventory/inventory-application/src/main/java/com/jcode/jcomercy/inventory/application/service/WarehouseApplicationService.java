@@ -114,6 +114,13 @@ public class WarehouseApplicationService {
         return result;
     }
 
+    @Transactional(readOnly = true)
+    public List<WarehouseLocation> listLocations(UUID warehouseId) {
+        var result = locationRepository.findByWarehouseId(warehouseId);
+        log.info("Ubicaciones consultadas por almacén warehouseId={} total={}", warehouseId, result.size());
+        return result;
+    }
+
     @Transactional
     public Warehouse activate(UUID warehouseId, String actorUserId) {
         var warehouse = warehouseRepository.findById(warehouseId)

@@ -59,7 +59,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-060 | Una ruta directa se perdía antes de revisar los permisos al entrar a una empresa | RESUELTO (BIT-100) |
 | ERR-061 | El puerto 5173 ya está ocupado y no se pudo iniciar otra vista local | ABIERTO |
 | ERR-062 | El campo para fijar precio no estaba asociado a su etiqueta | RESUELTO (BIT-101) |
-| ERR-063 | El backend no permite consultar las ubicaciones de un almacén | ABIERTO |
+| ERR-063 | El backend no permite consultar las ubicaciones de un almacén | RESUELTO (BIT-104) |
 
 ---
 
@@ -1480,6 +1480,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** amplía la capa tipada del frontend; no cambia backend, almacenamiento ni contratos. La capa todavía no está conectada a una pantalla.
 - **Sin verificar:** respuestas contra servicios reales y formas de movimiento en pantalla.
 
+### BIT-104 · Inventario: consulta de ubicaciones por almacén (H1)
+
+- **Qué se hizo:** se agregó `GET /api/v1/warehouses/{warehouseId}/locations`, protegido por acceso al almacén y permiso `inventory.warehouses.read` o `inventory.warehouses.manage`; el contrato documenta respuesta, permisos y 404.
+- **Cómo se hizo:** el controlador consulta `WarehouseApplicationService.listLocations`, que usa el puerto/repositorio existente. No requiere migración ni cambia datos. La prueba primero falló con 405 (RED); después comprobó listado y campos, token de lectura permitido y token sin permisos denegado (GREEN). `mvn -B -ntp -pl inventory/inventory-infra -am -Dtest=StockIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` pasó (1 integración, sin fallos).
+- **Afectaciones:** desbloquea el alta/listado de ubicaciones del frontend y permite seleccionar ubicaciones en entradas, salidas y ajustes. Añade un endpoint aditivo; no afecta eventos ni esquema.
+- **Sin verificar:** despliegue del backend y prueba contra una base de datos real; la integración usó el entorno H2 configurado por el módulo.
+
 ---
 
 ## Errores
@@ -1794,10 +1801,10 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo mitigarlo:** mientras estaba abierto, usar el único campo de precio visible en el panel.
 - **Cómo se resolvió:** se separó la etiqueta del símbolo de moneda, se enlazó explícitamente con `htmlFor`/`id` y se añadió una prueba que consulta el campo por su nombre.
 
-### ERR-063 · El backend no permite consultar las ubicaciones de un almacén
+### ERR-063 · El backend no permitía consultar las ubicaciones de un almacén
 
-- **Estado:** ABIERTO. Bloquea terminar F2 y los formularios de movimientos de F3.
+- **Estado:** RESUELTO (BIT-104).
 - **De qué trata:** existe `POST /api/v1/warehouses/{warehouseId}/locations`, pero no `GET` para listar las ubicaciones; entradas, salidas y ajustes exigen `locationId`.
 - **Cuándo se manifiesta:** al mostrar las ubicaciones ya creadas de un almacén o al intentar recibir, retirar o ajustar mercancía sin una forma de conocer/seleccionar un `locationId` válido.
-- **Cómo mitigarlo:** completar únicamente la administración de almacenes y dejar sin presentar los formularios que exigen ubicación; no inventar IDs ni seleccionar ubicaciones inexistentes.
-- **Cómo resolverlo:** decisión pendiente de quien dirige el proyecto: añadir `GET /api/v1/warehouses/{warehouseId}/locations` con permiso de lectura y actualizar prueba/contrato, o cambiar el backend para crear una ubicación principal y aceptar omitir `locationId`.
+- **Cómo mitigarlo:** antes de BIT-104, completar únicamente la administración de almacenes y no presentar formularios que exigían ubicación; no inventar IDs ni seleccionar ubicaciones inexistentes.
+- **Cómo se resolvió:** por decisión de quien dirige, se agregó el endpoint de listado y se actualizó `documentacion/openapi-inventory-v1.yaml`; integración GREEN con permiso de lectura y denegación sin permiso (BIT-104).
