@@ -5321,6 +5321,12 @@ components:
           type: string
           description: Nombre comercial de la empresa.
           example: Abarrotes La Esquina
+        logoUrl:
+          type: string
+          description: >-
+            Dirección del logo de la empresa, para mostrarlo en «Tus empresas». Viene como texto vacío si la empresa
+            no tiene logo.
+          example: https://example.com/logo.png
         status:
           type: string
           description: Estado de la empresa.
