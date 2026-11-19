@@ -1298,6 +1298,18 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre el código.
 - **Hallazgo:** `main` **no tiene protección de rama ni reglas** (la API de GitHub responde «Branch not protected» y la lista de reglas está vacía). Ningún chequeo es obligatorio para fusionar, ni siquiera `test`. Esta vez pasaron los tres, pero nada impide fusionar con el CI en rojo. Conviene exigir `test`, `postgres` y `rabbitmq` en `main`; es un ajuste del repositorio en GitHub que corresponde a quien lo administra.
 
+### BIT-070 · Frontend: pruebas con Vitest y proxy de Vite hacia los tres servicios (T1 de la pantalla de venta)
+
+- **Qué se hizo:** el frontend ya tiene un ejecutor de pruebas (Vitest con jsdom y Testing Library) y un proxy de desarrollo con un solo origen: `/api/cm` va a company-management (:8080), `/api/inv` a inventario (:8081) y `/api/sales` a ventas (:8082), quitando el prefijo al reenviar. Es la base de la pantalla de venta; todavía no hay pantalla.
+- **Cómo se hizo:** rama `codex/pantalla-venta`. Todo comando de Node se corrió dentro de un contenedor Docker (Node 24.22.2, usuario sin privilegios), no en el equipo.
+  - `src/api/services.ts`: un solo lugar con los tres prefijos y `serviceUrl(servicio, ruta)`, que une sin duplicar barras.
+  - `vite.config.ts`: `server.proxy` con destinos que se cambian con `CM_URL`, `INV_URL` y `SALES_URL` (por defecto los puertos de arriba), y bloque `test` con `jsdom` y `src/test/setup.ts`. `package.json` suma los scripts `test` y `test:watch` y las dependencias de prueba; `package-lock.json` cambia en consecuencia.
+  - Por qué un proxy: company-management no tiene CORS, ventas solo acepta `localhost:3000` y `:8082`, e inventario `:8080` y `:8081`; Vite sirve en `:5173`. Así el navegador ve un solo origen y no se toca el backend.
+  - **RED:** `src/api/services.test.ts` y `vite.config.test.ts` (escritas antes que el código) fallaron: 2 archivos de prueba en rojo; `services` no podía importarse porque `services.ts` no existía, y las 2 pruebas de la configuración fallaban porque aún no había proxy.
+  - **GREEN:** `npm test`, 2 archivos y 4 pruebas pasan. `npm run build` (`tsc -b && vite build`) termina bien, con 17 módulos transformados; `npm run lint` da 0 advertencias y 0 errores.
+  - **Un error de la prueba, no del código:** `vite.config.test.ts` armaba la ruta de `vite.config.ts` con `new URL(..., import.meta.url)` y, bajo `jsdom`, esa ruta salía como `/vite.config.ts`, así que las 2 pruebas fallaban antes de leer la configuración. Se le fijó el entorno `node` con `// @vitest-environment node`; no cambia lo que comprueba.
+- **Afectaciones:** no cambia ningún módulo del backend ni `src/App.tsx`. Las llamadas a los servicios deben hacerse por `serviceUrl` y no con rutas absolutas. El proxy solo existe en desarrollo (`vite`); en producción un servidor web con las mismas rutas tendrá que hacer lo mismo. **Sin verificar:** `vite.config.test.ts` no está en ningún `include` de TypeScript (`tsconfig.node.json` solo cubre `vite.config.ts`), así que `tsc` no revisa sus tipos; solo se comprobó que corre. Tampoco se probó el proxy contra los tres servicios levantados. `npm audit` marca 2 vulnerabilidades altas, en `vite` (8.2.0 a 8.2.2) y `source-map-js`: ya estaban antes de este cambio, no afectan a las dependencias de producción (0) y no se corrigieron aquí.
+
 ---
 
 ## Errores
