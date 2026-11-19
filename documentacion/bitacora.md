@@ -1333,6 +1333,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre inventario, ventas ni company-management; todavía conservan sus copias y no dependen del módulo nuevo.
 - **Sin verificar:** que una aplicación real arranque con la configuración importada y autentique con un token real; eso se comprueba en E3a y E3b, que es donde se usa por primera vez. La suite completa no se corrió en esta etapa porque ningún otro módulo cambió.
 
+### BIT-083 · Seguridad compartida, etapa E3a: ventas usa el módulo compartido
+
+- **Qué se hizo:** ventas deja de tener su propia copia del filtro JWT, del contexto, del lector del token y de la autorización, y usa las de `jcomercy-resource-security`. Mismas rutas, mismos códigos de estado, mismos permisos y mismos mensajes.
+- **Cómo se hizo:**
+  - **RED real:** primero se apuntó `JwtAuthorizationServiceTest` de ventas a las clases del módulo compartido y se añadió `SecurityWiringIntegrationTest` (arranca la aplicación entera y exige un solo lector del token, un solo filtro y una sola autorización, y que esta sea exactamente la base compartida). `mvn -B -ntp -pl sales/sales-infra -am test -Dtest='JwtAuthorizationServiceTest,SecurityWiringIntegrationTest'` terminó en `BUILD FAILURE`: error de compilación de pruebas, `package com.jcode.jcomercy.resourcesecurity does not exist` (5 errores), porque ventas aún no dependía del módulo. De paso se vio que, mientras no dependa de él, el módulo ni siquiera entra al `-am` de ventas.
+  - `sales/sales-infra/pom.xml`: dependencia nueva de `jcomercy-resource-security`. Los `jjwt-api`, `jjwt-impl` y `jjwt-jackson` se dejan como estaban (las pruebas de ventas usan `Jwts` directamente y el `runtime` sigue siendo de la aplicación).
+  - `SecurityConfig`: `@Import(ResourceSecurityConfiguration.class)` y un `@Bean JwtAuthorizationService` que devuelve la base tal cual (el nombre del bean no cambia, `jwtAuthorizationService`).
+  - Se borran las cuatro copias de `sales/.../infra/security/` (`JwtTokenService`, `JwtContext`, `JwtAuthenticationFilter`, `JwtAuthorizationService`); `SaleController` y `PriceController` cambian solo el `import`.
+  - `JwtAuthorizationServiceTest` de ventas se **conserva** apuntando al módulo compartido (el plan permitía moverlo o conservarlo; así el conteo de ventas no baja).
+  - **GREEN real:** `mvn -B -ntp -pl sales/sales-infra -am test`, BUILD SUCCESS: núcleo 16, módulo compartido 25, ventas dominio 37, aplicación 44 e infraestructura **78 (1 omitida)**, es decir las 77 de E0 con la misma omitida más la prueba nueva de cableado. Dentro de esas están `SalesApplicationSmokeIntegrationTest` (sin token 401, token falsificado 401, token válido llega al controlador con 404 del ruteo) y las pruebas de cobro y cancelación, que firman tokens reales.
+- **Afectaciones:** `jcomercy-resource-security` pasa a ser dependencia de ventas. Ni los contratos (`openapi-sales-v1.yaml`, `asyncapi-sales-v1.yaml`) ni la base de datos ni los eventos cambian. Inventario y company-management no se tocaron.
+- **Sin verificar:** con servicios reales (`-Ppostgres,rabbitmq`) ventas se corre en E3c junto con el resto; en esta etapa solo se corrió la suite por defecto (H2) del subárbol de ventas.
+
 ---
 
 ## Errores

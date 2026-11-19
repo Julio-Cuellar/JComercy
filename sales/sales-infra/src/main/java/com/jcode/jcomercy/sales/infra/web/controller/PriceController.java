@@ -1,7 +1,7 @@
 package com.jcode.jcomercy.sales.infra.web.controller;
 
+import com.jcode.jcomercy.resourcesecurity.JwtAuthorizationService;
 import com.jcode.jcomercy.sales.application.service.PriceApplicationService;
-import com.jcode.jcomercy.sales.infra.security.JwtAuthorizationService;
 import com.jcode.jcomercy.sales.infra.web.dto.ProductPriceResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
