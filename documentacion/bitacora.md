@@ -1324,6 +1324,17 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Hallazgo:** el diseño (`diseno-modulo-ventas.md` §5, punto 4) dice que «tarjeta y transferencia deben ser exactas». El código de `Sale.java` dice otra cosa: pueden ser **menores** que el total si el resto va en efectivo, y solo no pueden pasarlo. La pantalla sigue al código. Conviene corregir esa frase del documento; no se hizo aquí.
 - **Sin verificar:** las reglas de dinero e intentos se probaron contra pruebas, no contra los tres servicios levantados.
 
+### BIT-072 · Frontend: cliente HTTP de los tres servicios (T3 de la pantalla de venta)
+
+- **Qué se hizo:** `src/api/` ya tiene el cliente que llamará a company-management, inventario y ventas: un envoltorio de `fetch` (`http.ts`), un módulo por servicio y los tipos de las respuestas (`types.ts`), todo con las rutas del proxy de BIT-070.
+- **Cómo se hizo:** contenedor Docker para todo Node. Las pruebas se escribieron primero y las rutas, cabeceras y campos se contrastaron con `openapi-company-management-v1.yaml`, `openapi-inventory-v1.yaml` y `openapi-sales-v1.yaml`.
+  - **El envoltorio:** el token viaja solo en la cabecera `Authorization` y se tacha de los mensajes de error; `Idempotency-Key` se manda solo cuando se da; un error del servidor lanza `ApiError` con `status`, `code` y mensaje (con `application/problem+json`, JSON simple o texto); una conexión caída lanza `NetworkError`, distinto del anterior. `createSale` devuelve el estado HTTP para distinguir el 201 del 200.
+  - **RED:** 4 archivos de pruebas nuevos (`http`, `companyManagement`, `inventory`, `sales`) fallaron por no poder importar sus módulos; `services.test.ts` siguió pasando.
+  - **GREEN:** 25 pruebas en 5 archivos.
+  - **Correcciones tras comprobar contra el contrato:** `CreateSaleRequest` traía dos campos que el contrato no tiene en esa petición (`channel` y `externalReference`), y el método de pago, el estado de la venta y el canal estaban como `string`; ahora son listas cerradas (`CASH | CARD | TRANSFER`, `PENDING | CONFIRMING | COMPLETED | CANCELLED` y `MOSTRADOR`). El chequeo de tipos (`tsc`) además encontró 5 errores en los archivos de prueba, ya corregidos sin cambiar ninguna aserción.
+- **Afectaciones:** ninguna sobre el backend. Los importes y cantidades se quedan como `number`, tal como los define el contrato; la conversión a centavos vive en `src/ventas/money.ts` (BIT-071).
+- **Sin verificar:** el contrato de `refresh` no tiene esquema de respuesta, así que se supone que devuelve los mismos campos que el inicio de sesión. Si una respuesta exitosa trae un JSON mal formado, el cliente devuelve el texto en crudo sin avisar. No se probó contra los tres servicios levantados (eso es la prueba a mano, T8).
+
 ---
 
 ## Errores

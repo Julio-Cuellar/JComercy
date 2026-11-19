@@ -1,0 +1,100 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  enterCompany,
+  listCompanyAccesses,
+  login,
+  refreshAccountToken,
+} from './companyManagement'
+
+function jsonResponse<T>(data: T, status = 200): Response {
+  return {
+    ok: true,
+    status,
+    headers: { get: () => 'application/json' },
+    json: async () => data,
+    text: async () => JSON.stringify(data),
+  } as unknown as Response
+}
+
+function headers(init?: RequestInit): Headers {
+  return new Headers(init?.headers)
+}
+
+describe('company-management endpoints', () => {
+  it('logs in with email/password and returns the account token contract', async () => {
+    const account = {
+      accessToken: 'account-jwt',
+      refreshToken: 'refresh-secret',
+      tokenType: 'Bearer',
+      expiresIn: 3600,
+    }
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(account))
+
+    const result = await login(fetcher, { email: 'caja@example.com', password: 'clave-cuenta' })
+
+    expect(result).toEqual({ data: account, status: 200 })
+    expect(fetcher).toHaveBeenCalledOnce()
+    const [url, init] = fetcher.mock.calls[0]
+    expect(url).toBe('/api/cm/api/v1/auth/login')
+    expect(init?.method).toBe('POST')
+    expect(headers(init).get('content-type')).toBe('application/json')
+    expect(init?.body).toBe(JSON.stringify({ email: 'caja@example.com', password: 'clave-cuenta' }))
+    expect(headers(init).has('authorization')).toBe(false)
+  })
+
+  it('lists company accesses with the account token, not a company token', async () => {
+    const accesses = [{ publicCompanyId: 'com_123', tradeName: 'Abarrotes', status: 'ACTIVE', relationship: 'MEMBER', roles: ['STAFF'], passwordProtected: true }]
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(accesses))
+
+    const result = await listCompanyAccesses(fetcher, 'acct_public_1', 'account-jwt')
+
+    expect(result).toEqual({ data: accesses, status: 200 })
+    const [url, init] = fetcher.mock.calls[0]
+    expect(url).toBe('/api/cm/api/v1/accounts/acct_public_1/company-accesses')
+    expect(init?.method).toBe('GET')
+    expect(headers(init).get('authorization')).toBe('Bearer account-jwt')
+    expect(init?.body).toBeUndefined()
+  })
+
+  it('enters a company with the account token and optional password body', async () => {
+    const session = {
+      accessToken: 'company-jwt',
+      tokenType: 'Bearer',
+      expiresIn: 3600,
+      publicCompanyId: 'com_123',
+    }
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(session))
+
+    const result = await enterCompany(fetcher, 'acct_public_1', 'com_123', 'account-jwt', { password: 'clave-de-acceso' })
+
+    expect(result).toEqual({ data: session, status: 200 })
+    const [url, init] = fetcher.mock.calls[0]
+    expect(url).toBe('/api/cm/api/v1/accounts/acct_public_1/company-accesses/com_123/session')
+    expect(init?.method).toBe('POST')
+    expect(headers(init).get('authorization')).toBe('Bearer account-jwt')
+    expect(headers(init).get('content-type')).toBe('application/json')
+    expect(init?.body).toBe(JSON.stringify({ password: 'clave-de-acceso' }))
+    expect(String(url)).not.toContain('account-jwt')
+
+    const fetchWithoutPassword = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(session))
+    await enterCompany(fetchWithoutPassword, 'acct_public_1', 'com_123', 'account-jwt')
+    const [, initWithoutPassword] = fetchWithoutPassword.mock.calls[0]
+    expect(initWithoutPassword?.body).toBeUndefined()
+    expect(headers(initWithoutPassword).has('content-type')).toBe(false)
+  })
+
+  it('refreshes the account token with the refresh token in the JSON body', async () => {
+    const renewed = { accessToken: 'new-account-jwt', refreshToken: 'rotated-refresh-token', tokenType: 'Bearer', expiresIn: 3600 }
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(renewed))
+
+    const result = await refreshAccountToken(fetcher, 'refresh-secret')
+
+    expect(result).toEqual({ data: renewed, status: 200 })
+    const [url, init] = fetcher.mock.calls[0]
+    expect(url).toBe('/api/cm/api/v1/auth/refresh')
+    expect(init?.method).toBe('POST')
+    expect(headers(init).get('content-type')).toBe('application/json')
+    expect(headers(init).has('authorization')).toBe(false)
+    expect(init?.body).toBe(JSON.stringify({ refreshToken: 'refresh-secret' }))
+  })
+})
