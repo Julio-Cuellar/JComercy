@@ -1386,6 +1386,17 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ningún código de producción de company-management cambió ni lo conoce el módulo nuevo; solo gana una dependencia de pruebas y 2 pruebas. Si alguien cambia los nombres de los claims (`permissions`, `companyIds`, `branchIds`) o el emisor en un lado, esta prueba falla en lugar de que inventario y ventas dejen de autenticar sin aviso.
 - **Sin verificar:** la suite completa de company-management con esta prueba se corre al cierre (BIT-088). **No** se cubre con una prueba el sentido contrario (el lector de company-management ante un token de otro emisor), porque no cambió.
 
+### BIT-087 · Seguridad compartida, etapa E5: nota de diseño del Outbox (solo documento)
+
+- **Qué se hizo:** se escribió `documentacion/nota-diseno-outbox-compartido.md`, que compara los tres despachadores del Outbox y propone un puerto común. Es solo lectura de código y un documento: **no se escribió ni se cambió código del Outbox, ni se tocó la idempotencia.**
+- **Cómo se hizo:** lectura de `OutboxDispatcher` (company-management, 111 líneas), `InventoryOutboxDispatcher` (161) y `SaleOutboxDispatcher` (173), de sus entidades JPA y repositorios, de los tres adaptadores que escriben la fila, de las migraciones de la tabla `outbox_event` y de los AsyncAPI. Lo que encontró la comparación:
+  - **Es la misma lógica con distinto almacenamiento:** lote de 50, confirmación de 5 s, `isBrokerUnavailable`, `describe`, espera `min(300, 5 × intentos)`, corte del ciclo si el broker no responde (ERR-019, ERR-021, ERR-022). Company-management e inventario guardan con JPA y calculan la espera dentro de la entidad; ventas guarda con JDBC y la calcula en el despachador.
+  - **Cuatro divergencias que hay que decidir antes de compartir:** (1) company-management e inventario leen por `created_at` y ventas por `sequence`; (2) las cabeceras AMQP no son las mismas (company-management manda `accountId`; inventario y ventas mandan `actorUserId` y `correlationId`; los AsyncAPI no las describen); (3) inventario convierte filas anteriores a su V010; (4) company-management arranca siempre y los otros dos con `outbox.publisher.enabled`.
+  - **Lo que ninguno hace:** no hay un estado de «agotado» (reintenta para siempre cada 300 s como máximo) ni reserva de filas entre instancias (sin `SKIP LOCKED`), así que dos instancias del mismo módulo publicarían dos veces; no hay prueba con varias instancias.
+  - **Propuesta:** un módulo `jcomercy-outbox` (no `jcomercy-core`, por Spring AMQP) con un despachador común, un puerto `OutboxStore` (`findDispatchable`, `markPublished`, `markFailed`) y un `OutboxRecord`; cada módulo conserva su adaptador y la escritura de la fila. Migración sugerida: pruebas de caracterización comunes, luego ventas, inventario y, al final y con aprobación propia, company-management.
+- **Afectaciones:** ninguna: no se tocó código, contratos ni pruebas. Si se aprueba, es un plan nuevo.
+- **Sin verificar:** es lectura de código; no se corrió nada con varias instancias ni con un broker lento, no se buscó quién lee las cabeceras AMQP y el ahorro de código no se cuantificó.
+
 ---
 
 ## Errores
