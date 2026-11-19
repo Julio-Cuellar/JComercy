@@ -1397,6 +1397,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna: no se tocó código, contratos ni pruebas. Si se aprueba, es un plan nuevo.
 - **Sin verificar:** es lectura de código; no se corrió nada con varias instancias ni con un broker lento, no se buscó quién lee las cabeceras AMQP y el ahorro de código no se cuantificó.
 
+### BIT-088 · Seguridad compartida: cierre, con la suite completa, el empaquetado y los `.jar` arrancados
+
+- **Qué se hizo:** se repitió la suite completa contra la línea base (BIT-080), se comprobó el empaquetado y se arrancaron de verdad los `.jar` de ventas e inventario, que BIT-085 dejó sin verificar.
+- **Cómo se hizo:**
+  - **`mvn -B -ntp test` (H2), BUILD SUCCESS:** núcleo 16; módulo compartido 25; company-management 8 + 8 + **215** (6 omitidas); inventario 27 + **111** (7 omitidas); ventas 37 + 44 + **78** (1 omitida).
+  - **`mvn -B -ntp -Ppostgres,rabbitmq test`, BUILD SUCCESS:** las mismas cifras con 0 omitidas (company-management 215, inventario 111, ventas 78).
+  - **Contra E0:** ningún conteo bajó. Las diferencias son solo pruebas nuevas: +25 del módulo compartido, +2 de company-management (BIT-086), +2 de inventario y +1 de ventas (BIT-084 y BIT-083).
+  - **`mvn -B -ntp -DskipTests package`, BUILD SUCCESS.** Dentro de `BOOT-INF/lib` de `sales-infra-0.1.0-SNAPSHOT.jar` e `inventory-infra-0.1.0-SNAPSHOT.jar` está `jcomercy-resource-security-0.1.0-SNAPSHOT.jar` (con `jcomercy-core`, `jjwt-api`, `jjwt-impl` y `jjwt-jackson`); el de company-management **no** lo trae, como debe ser (solo lo usa en pruebas). En `BOOT-INF/classes` de ventas ya no hay ninguna `Jwt*` propia y en las de inventario queda solo su `JwtAuthorizationService`.
+  - **Los dos `.jar` arrancados a mano** (puertos 18081 y 18082, bases H2 en memoria, comandos temporales fuera del repositorio) y probados con tokens HS256 firmados con la llave por defecto: **sin token 401; token firmado con otra llave 401; token real con permiso 200; token real sin permiso 403; token real con permiso pero de otra empresa 403**, en ventas (`/prices`) y en inventario (`/warehouses`). En inventario, además, un token con el permiso heredado `PERM_INVENTORY_READ` entra con 200 (la compatibilidad con el primer JWT local sigue viva).
+- **Afectaciones:** ninguna sobre el código.
+- **Sin verificar:** el CI de GitHub (no hay pull request); las tres aplicaciones corriendo a la vez con RabbitMQ, como en BIT-068 (se arrancaron dos, sin broker, con H2); el arranque con PostgreSQL desde el `.jar` (PostgreSQL se cubrió con la suite del perfil `postgres`); company-management no se arrancó desde su `.jar` (no cambió su código de producción).
+- **Estado de la parte 1 y de las etapas aparte:** E0 a E3 hechas (BIT-080 a BIT-085); E4 decidida, company-management no comparte (BIT-086); E5 es solo la nota de diseño (BIT-087). El Outbox y la idempotencia no se tocaron. Sin `push`, PR ni fusión.
+
 ---
 
 ## Errores
