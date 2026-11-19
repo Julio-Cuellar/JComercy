@@ -1335,6 +1335,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre el backend. Los importes y cantidades se quedan como `number`, tal como los define el contrato; la conversión a centavos vive en `src/ventas/money.ts` (BIT-071).
 - **Sin verificar:** el contrato de `refresh` no tiene esquema de respuesta, así que se supone que devuelve los mismos campos que el inicio de sesión. Si una respuesta exitosa trae un JSON mal formado, el cliente devuelve el texto en crudo sin avisar. No se probó contra los tres servicios levantados (eso es la prueba a mano, T8).
 
+### BIT-073 · Frontend: sesión en memoria y lectura del token (T4 de la pantalla de venta)
+
+- **Qué se hizo:** `src/auth/token.ts` lee un token de empresa o de cuenta y decide permisos y vencimiento; `src/auth/session.ts` lleva la sesión de quien vende: entrar, ver sus empresas, entrar a una empresa, renovar la cuenta y volver a entrar cuando el token de empresa vence. Todavía no hay pantalla.
+- **Cómo se hizo:** todo Node en el contenedor Docker del frontend; pruebas escritas antes que el código.
+  - **El token, comprobado en el backend** (`JwtTokenService`, `AuthController`, `CompanyAccessService`): el campo `sub` de los dos tokens es el **identificador público de la cuenta**, que la API pide en la ruta de «mis empresas»; el inicio de sesión no lo devuelve aparte, así que se lee del token. `permissions` viaja como **una sola cadena con espacios**, no como lista; `exp` e `iat` vienen en segundos. Los comodines de permisos siguen `Permissions.matches` del núcleo: `*` concede todo, `familia.*` concede lo que empiece por `familia.` y sea más largo, y un `*` en otro lugar no es comodín.
+  - **La sesión:** los tokens viven **solo en memoria** (no se toca `localStorage`, `sessionStorage` ni cookies; recargar la página obliga a entrar otra vez). La contraseña de acceso a una empresa nunca queda en la sesión. Cada valor se congela y ninguna operación muta su entrada. Si una operación falla (contraseña incorrecta, empresa sin acceso, renovación rechazada) la sesión anterior queda intacta, sin versiones a medias. Al entrar a una empresa se comprueba que el token recibido sea de la misma cuenta y de la misma empresa pedida; al cambiar de empresa no queda nada de la anterior. Renovar la cuenta rota el token de cuenta y el de renovación, y **no** renueva el token de empresa, como dice el contrato.
+  - **RED:** `token.test.ts` y `session.test.ts` fallaron: 2 archivos sin poder importar `./token` ni `./session`.
+  - **GREEN:** 28 pruebas (13 del token y 15 de la sesión).
+  - **Lo que encontró el chequeo de tipos (`tsc`):** `renewAccountToken` devolvía siempre la unión `AccountSession | CompanySession`, aunque se le diera una sesión de empresa; ahora devuelve el mismo tipo que recibe (sobrecarga). `enterCompanySession` recibía un reloj que no usa (el vencimiento sale del token), y su parámetro pasó a llamarse `_now`. A `hasPermission` se le añadió la comprobación de que la familia no contenga `*`, igual que `Permissions.matches`.
+  - **Suite completa del frontend:** `npm test` con 11 archivos y 168 pruebas en verde (incluidas las del catálogo de BIT-074); `tsc`, `npm run build` y `npm run lint` sin errores.
+- **Afectaciones:** ninguna sobre el backend. La pantalla de venta deberá preguntar `needsReentry` antes de cada cobro y, si el acceso tiene contraseña, volver a pedirla. Como nada se guarda, recargar o cerrar la pestaña cierra la sesión.
+- **Sin verificar:** no se probó contra los tres servicios levantados (T8). El contrato de `refresh` no tiene esquema de respuesta y se supone que devuelve los campos del inicio de sesión (ver BIT-072).
+
 ---
 
 ## Errores
