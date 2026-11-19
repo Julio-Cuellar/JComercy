@@ -1348,6 +1348,21 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre el backend. La pantalla de venta deberá preguntar `needsReentry` antes de cada cobro y, si el acceso tiene contraseña, volver a pedirla. Como nada se guarda, recargar o cerrar la pestaña cierra la sesión.
 - **Sin verificar:** no se probó contra los tres servicios levantados (T8). El contrato de `refresh` no tiene esquema de respuesta y se supone que devuelve los campos del inicio de sesión (ver BIT-072).
 
+### BIT-074 · Frontend: catálogo de venta, con productos, precios y existencias (T5 de la pantalla de venta)
+
+- **Qué se hizo:** `src/ventas/catalog.ts` junta, para la sucursal de quien vende, los productos de inventario, los precios de ventas, las existencias y los almacenes, y dice qué se puede vender y por qué no. Todavía no hay pantalla.
+- **Cómo se hizo:** Node en el contenedor; pruebas primero.
+  - **Se cruza por `Product.id`, no por `publicProductId`.** Inventario crea los dos con `UUID.randomUUID()` distintos, y las existencias, las reservas, los movimientos, los precios y las líneas de venta apuntan a `inventory.product(id)`; ventas consulta `GET /products/{productId}`, que busca por `findById`. El contrato OpenAPI expone los dos campos y no dice cuál es el que usan los demás servicios. **Las primeras pruebas de este paso cruzaban por `publicProductId`**, lo que habría dejado todos los productos «sin precio» y sin existencias; se corrigieron antes de implementar, dejando a `publicProductId` con un valor distinto para que un uso accidental falle.
+  - **Reglas:** un producto es `inactive` si su estado no es `ACTIVE`, `tracked` si tiene lote o serie (esta versión no los vende), `no-price` si la lista de precios no lo trae (ventas lo rechazaría), y `sellable` si no. En ese orden de prioridad. Cada motivo está escrito para quien vende, que no puede activar productos ni poner precios: dice que se lo pida a su encargado. Los vendibles van primero y cada grupo se ordena por nombre en español, sin distinguir mayúsculas ni acentos.
+  - **Fallos:** las cuatro consultas salen en paralelo. Si fallan los productos, los precios o los almacenes, se rechaza con el error original sin envolverlo. Si falla solo la consulta de existencias, no se cae: se devuelve `availabilityOk: false`, porque inventario decide al cobrar. Un producto sin fila de existencias queda con `{}` y no con cero, para distinguir «sin dato» de «sin stock». `isStale` marca como posiblemente desactualizadas las existencias de más de un minuto.
+  - **Nombre de la sucursal:** quien vende no tiene `branches.read`; se muestra el nombre del almacén de su sucursal (`branchLabel`) y, a falta de uno, «Tu sucursal».
+  - **RED:** `catalog.test.ts` falló por no poder importar `./catalog`.
+  - **GREEN:** 17 pruebas. La primera implementación fallaba 5 por un `ReferenceError`: un parámetro se llamaba `availabilityByWarehouse` y el objeto devuelto usaba `availableByWarehouse`. Se corrigió el nombre. Además, `tsc` encontró 2 errores de tipos en la propia prueba (campos `id` y `name` repetidos en un auxiliar), ya corregidos.
+  - **Suite completa del frontend:** ver BIT-073 (11 archivos, 168 pruebas, `tsc`, `build` y `lint` limpios).
+- **Afectaciones:** ninguna sobre el backend. La pantalla debe mostrar el `reason` de lo no vendible y no presentar las existencias como una garantía.
+- **Hallazgo:** conviene que `openapi-inventory-v1.yaml` y `openapi-sales-v1.yaml` digan que el `productId` de precios, existencias y ventas es `Product.id`; hoy no lo dicen. No se hizo aquí.
+- **Sin verificar:** no se probó contra los tres servicios levantados (T8). El orden alfabético usa `Intl.Collator('es')` y se probó con Node 24; falta comprobarlo en un navegador.
+
 ---
 
 ## Errores
