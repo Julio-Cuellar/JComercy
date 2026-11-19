@@ -1360,6 +1360,18 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** `jcomercy-resource-security` pasa a ser dependencia de inventario. Ni `openapi-inventory-v1.yaml` ni `asyncapi-inventory-v1.yaml`, ni la base, ni los eventos cambian. Company-management no se tocó.
 - **Sin verificar:** con servicios reales (`-Ppostgres,rabbitmq`) se corre en E3c con toda la suite; aquí solo corrió la suite por defecto (H2) del subárbol de inventario.
 
+### BIT-085 · Seguridad compartida, etapa E3c: cierre de la parte 1, con la suite completa contra la línea base
+
+- **Qué se hizo:** se cierra la parte 1 (E0 a E3, BIT-080 a BIT-084): el filtro JWT de lectura vive en un solo lugar, `jcomercy-resource-security`, y ventas e inventario lo usan sin copias.
+- **Cómo se hizo:** sin cambios de código; solo la suite completa desde la raíz, comparada con la línea base de BIT-080.
+  - **`mvn -B -ntp test` (H2), BUILD SUCCESS, 15 módulos:** núcleo 16; **módulo compartido 25 (nuevo)**; company-management 8 + 8 + 213 (6 omitidas); inventario 27 + **111** (7 omitidas); ventas 37 + 44 + **78** (1 omitida).
+  - **`mvn -B -ntp -Ppostgres,rabbitmq test` (PostgreSQL y RabbitMQ reales), BUILD SUCCESS:** las mismas cifras con 0 omitidas (company-management 213, inventario 111, ventas 78 en infraestructura).
+  - **Contra E0 (BIT-080):** ningún conteo bajó; company-management, núcleo y los dominios y aplicaciones de inventario y ventas son idénticos; las únicas diferencias son **+25** del módulo nuevo, **+2** de inventario y **+1** de ventas (las pruebas de cableado de E3), con las mismas omitidas por defecto (6, 7 y 1) y 0 con servicios reales.
+  - **Alcance del cambio** (`git diff origin/main..HEAD`): solo el `pom.xml` raíz, el módulo nuevo, los `pom.xml` y la seguridad de inventario y ventas (más dos `import` en controladores de ventas y una línea de log en el `application.yml` de inventario) y esta bitácora. No hay cambios en `documentacion/openapi-*.yaml`, `asyncapi-*.yaml`, `jcomercy-frontend/**` ni company-management. Ninguna clase `Jwt*` queda duplicada en ventas ni en inventario (inventario conserva solo su `JwtAuthorizationService` ampliada).
+- **Afectaciones:** el filtro, el lector del token y el contexto ya no pueden divergir entre ventas e inventario. Company-management sigue con los suyos (emite los tokens y su contexto es distinto): compartirle el filtro de lectura es la decisión aparte E4. El Outbox y la idempotencia no se tocaron.
+- **Deuda que queda abierta:** (1) company-management conserva su propio `JwtAuthenticationFilter`, `JwtContext` y `JwtAuthorizationService` (E4); (2) el despachador del Outbox y la idempotencia siguen copiados o con diseños distintos (E5 y descarte, ver el plan); (3) `documentacion/estructura-base-jcomercy.md` aún no lista el módulo nuevo y `documentacion/diseno-modulo-ventas.md` (D4) todavía dice que el filtro se copia de inventario.
+- **Sin verificar:** el CI de GitHub (no hay pull request); las tres aplicaciones corriendo a la vez a mano como en BIT-068 (la cobertura de arranque son las pruebas de integración de cada módulo, que firman tokens reales y levantan la aplicación entera); el arranque desde el `.jar` empaquetado (`spring-boot:repackage`), por si el módulo nuevo cambiara el empaquetado.
+
 ---
 
 ## Errores
