@@ -1298,6 +1298,18 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre el código.
 - **Hallazgo:** `main` **no tiene protección de rama ni reglas** (la API de GitHub responde «Branch not protected» y la lista de reglas está vacía). Ningún chequeo es obligatorio para fusionar, ni siquiera `test`. Esta vez pasaron los tres, pero nada impide fusionar con el CI en rojo. Conviene exigir `test`, `postgres` y `rabbitmq` en `main`; es un ajuste del repositorio en GitHub que corresponde a quien lo administra.
 
+## 2026-11-19: seguridad compartida (filtro JWT de lectura)
+
+### BIT-080 · Seguridad compartida, etapa E0: línea base de la suite antes de tocar nada
+
+- **Qué se hizo:** se midió la suite completa sobre `origin/main` (commit `c0d9f26`) antes de mover el filtro JWT a un módulo compartido, para que las etapas siguientes se comparen contra cifras reales y no contra las de BIT-068.
+- **Cómo se hizo:** sin cambios de código; solo se corrieron los dos comandos del plan desde la raíz.
+  - **`mvn -B -ntp test` (H2), BUILD SUCCESS, 14 módulos:** núcleo 16; company-management 8 + 8 + 213 (6 omitidas); inventario 27 + 109 (7 omitidas); ventas 37 + 44 + 77 (1 omitida). Idéntico a lo que anotó BIT-068.
+  - **`mvn -B -ntp -Ppostgres,rabbitmq test` (PostgreSQL y RabbitMQ reales en contenedores), BUILD SUCCESS:** las mismas cifras con 0 omitidas (company-management 213, inventario 109, ventas 77 en infraestructura).
+  - Estas cifras son la referencia de la parte 1: el conteo de pruebas de cada módulo existente no puede bajar, y las del módulo nuevo se suman.
+- **Afectaciones:** ninguna sobre el código ni los contratos.
+- **Sin verificar:** el CI de GitHub (no hay pull request).
+
 ---
 
 ## Errores
