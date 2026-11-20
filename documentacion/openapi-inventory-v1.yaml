@@ -257,8 +257,11 @@ paths:
   /api/v1/warehouses/{warehouseId}/locations:
     get:
       tags: [Warehouses]
-      summary: Listar ubicaciones de un almacén
-      description: Requiere acceso al almacén y el permiso `inventory.warehouses.read` o `inventory.warehouses.manage`.
+      summary: Listar las ubicaciones de un almacén
+      description: >-
+        Las ubicaciones del almacén, ordenadas por código. El `id` de cada una es el `locationId` que piden las
+        entradas, salidas y ajustes de inventario. Un almacén sin ubicaciones responde una lista vacía. Pide
+        `inventory.warehouses.read` o `inventory.warehouses.manage`.
       parameters:
         - $ref: '#/components/parameters/WarehouseId'
       responses:
@@ -711,7 +714,7 @@ components:
         parentLocationId: { type: string, format: uuid, nullable: true }
         code: { type: string }
         name: { type: string, nullable: true }
-        type: { type: string }
+        type: { type: string, enum: [INTERNAL, RECEIVING, PICKING, DISPATCH, TRANSIT, SUPPLIER, CUSTOMER, INVENTORY_LOSS, QUARANTINE, CUSTOM] }
         status: { type: string }
         capacity: { type: number, nullable: true }
         capacityUnitCode: { type: string, nullable: true }

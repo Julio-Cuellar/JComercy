@@ -114,13 +114,6 @@ public class WarehouseApplicationService {
         return result;
     }
 
-    @Transactional(readOnly = true)
-    public List<WarehouseLocation> listLocations(UUID warehouseId) {
-        var result = locationRepository.findByWarehouseId(warehouseId);
-        log.info("Ubicaciones consultadas por almacén warehouseId={} total={}", warehouseId, result.size());
-        return result;
-    }
-
     @Transactional
     public Warehouse activate(UUID warehouseId, String actorUserId) {
         var warehouse = warehouseRepository.findById(warehouseId)
@@ -194,6 +187,14 @@ public class WarehouseApplicationService {
                 command.capacity(), command.capacityUnitCode()));
         log.info("Ubicación persistida id={} publicLocationId={} warehouseId={}", saved.id(), saved.publicLocationId(), saved.warehouseId());
         return saved;
+    }
+
+    /** Las ubicaciones de un almacén, ordenadas por código, para elegir dónde queda la mercancía. */
+    @Transactional(readOnly = true)
+    public List<WarehouseLocation> listLocations(UUID warehouseId) {
+        return locationRepository.findByWarehouseId(warehouseId).stream()
+                .sorted(java.util.Comparator.comparing(WarehouseLocation::code))
+                .toList();
     }
 
     private boolean unitExists(String companyId, String code) {

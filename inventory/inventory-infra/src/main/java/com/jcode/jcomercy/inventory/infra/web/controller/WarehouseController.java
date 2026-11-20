@@ -159,20 +159,6 @@ public class WarehouseController {
                 .body(access);
     }
 
-    @GetMapping("/warehouses/{warehouseId}/locations")
-    public ResponseEntity<?> listLocations(@PathVariable UUID warehouseId, Authentication authentication) {
-        log.info("Consulta ubicaciones por almacén warehouseId={} actor={}", warehouseId, actor(authentication));
-        var warehouse = warehouses.findById(warehouseId).orElse(null);
-        if (warehouse == null) {
-            return ResponseEntity.notFound().build();
-        }
-        if (!authorization.canAccessWarehouse(authentication, warehouse)
-                || !authorization.hasAnyPermission(authentication, "inventory.warehouses.read", "inventory.warehouses.manage")) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        return ResponseEntity.ok(service.listLocations(warehouseId));
-    }
-
     @PostMapping("/warehouses/{warehouseId}/locations")
     public ResponseEntity<?> createLocation(@PathVariable UUID warehouseId,
                                              @Valid @RequestBody CreateLocationRequest request,
@@ -192,6 +178,20 @@ public class WarehouseController {
                 request.capacity(), request.capacityUnitCode()));
         log.info("Ubicación creada locationId={} warehouseId={}", location.publicLocationId(), warehouseId);
         return ResponseEntity.created(URI.create("/api/v1/locations/" + location.publicLocationId())).body(location);
+    }
+
+    @GetMapping("/warehouses/{warehouseId}/locations")
+    public ResponseEntity<?> listLocations(@PathVariable UUID warehouseId, Authentication authentication) {
+        log.info("Consulta ubicaciones warehouseId={} actor={}", warehouseId, actor(authentication));
+        var warehouse = warehouses.findById(warehouseId).orElse(null);
+        if (warehouse == null) {
+            return ResponseEntity.notFound().build();
+        }
+        if (!authorization.canAccessWarehouse(authentication, warehouse)
+                || !authorization.hasAnyPermission(authentication, "inventory.warehouses.read", "inventory.warehouses.manage")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        return ResponseEntity.ok(service.listLocations(warehouseId));
     }
 
     public record CreateWarehouseRequest(

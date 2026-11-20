@@ -1442,6 +1442,22 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre código, datos o contratos. Propone para el frontend la numeración BIT-100 / ERR-060 en adelante, para no chocar con los rangos 071–079, 080–089 y 090–099; hay que confirmarla.
 - **Sin verificar:** nada del plan se ejecutó. Los cuerpos exactos de las peticiones de inventario y la respuesta de saldos y kárdex no se leyeron campo por campo (el plan manda a leerlos del OpenAPI); no se comprobó qué rutas de movimiento aceptan `Idempotency-Key`; el frontend se leyó en una rama que tiene dos archivos sin seguimiento (`preview-auth.*`) que no se examinaron.
 
+### BIT-092 · Inventario lista las ubicaciones de un almacén (`GET /warehouses/{id}/locations`)
+
+- **Qué se hizo:** inventario responde `GET /api/v1/warehouses/{warehouseId}/locations` con las ubicaciones ordenadas por código. El identificador listado sirve como `locationId` para entradas, salidas y ajustes; H1 del plan BIT-091 queda resuelto.
+- **Cómo se hizo:** en `feat/company-accesses-logo`, `WarehouseApplicationService.listLocations` usa el repositorio existente y ordena por `code`. `WarehouseController.listLocations` devuelve 404 si el almacén no existe, 403 si no coincide el acceso o permiso y 200 con la lista; la respuesta documenta `WarehouseLocation`, incluido el enum de `type`.
+  - **RED:** `WarehouseLocationListIntegrationTest` añadió 7 pruebas de listado/orden, lista vacía, uso de la ubicación para una entrada, permisos de lectura y gestión, permisos insuficientes, otra empresa/sucursal y almacén inexistente. La primera corrida resultó en 6 fallos y 1 error por `405 METHOD_NOT_ALLOWED`.
+  - **GREEN:** las 7 pruebas pasan con el GET implementado. La suite de aquella rama reportó inventory-infra 116 (109 previas + 7); el baseline de este checkout se midió por separado en BIT-108.
+- **Afectaciones:** añade una operación REST aditiva sin migración, cambio de eventos ni cambio de permisos de roles.
+- **Sin verificar:** paginación para almacenes con muchas ubicaciones.
+
+### BIT-093 · Plan de correcciones tras revisar el frontend F0 a F6 de Codex
+
+- **Qué se hizo:** se agregó `documentacion/plan-correcciones-frontend.md`, el plan T0–T9 para corregir y verificar F0–F6.
+- **Cómo se hizo:** la revisión midió la sesión anterior del frontend (22 archivos y 273 pruebas; lint con 0 errores y 2 advertencias de `preview-auth.*`; build correcto). Reprodujo en el servidor inventario `POST` sin `Origin` y con `Origin: http://localhost:8081` como 401, pero con `Origin: http://localhost:5173` como 403 «Invalid CORS request». También anticipó que la fusión combinaría los dos métodos `listLocations` de BIT-092 y BIT-104.
+- **Afectaciones:** documentación de tareas correctivas; sin cambios de aplicación.
+- **Sin verificar:** que CORS sea la única causa del 403 de interfaz, recorrido en navegador, 375 px, teclado y lector de pantalla real.
+
 ### BIT-100 · Frontend: sesión real, contexto y navegación por permisos (F0)
 
 - **Qué se hizo:** `App.tsx` ahora monta entrar → elegir empresa → operación. Retiré la maqueta con Café Laurel, Mariana, montos y movimientos inventados; añadí Inicio con accesos según permisos, Productos, Almacenes, Inventario, Punto de venta y Ventas. Empresas y Permisos salen del menú hasta que tengan datos reales. El menú activo y las rutas directas consultan `can(session, permiso)`, y las rutas sin acceso muestran el mensaje acordado. La sucursal asignada se conserva como preferencia de pantalla en `localStorage`, nunca se guarda ahí un token; cerrar sesión limpia sesión, empresa y preferencia.
@@ -1487,6 +1503,7 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 
 - **Qué se hizo:** se agregó `GET /api/v1/warehouses/{warehouseId}/locations`, protegido por acceso al almacén y permiso `inventory.warehouses.read` o `inventory.warehouses.manage`; el contrato documenta respuesta, permisos y 404.
 - **Cómo se hizo:** el controlador consulta `WarehouseApplicationService.listLocations`, que usa el puerto/repositorio existente. No requiere migración ni cambia datos. La prueba primero falló con 405 (RED); después comprobó listado y campos, token de lectura permitido y token sin permisos denegado (GREEN). `mvn -B -ntp -pl inventory/inventory-infra -am -Dtest=StockIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` pasó (1 integración, sin fallos).
+- **Fusión T1:** la implementación que queda es la de BIT-092 (ordenada por `code`); la implementación duplicada de este commit se retiró en la fusión.
 - **Afectaciones:** desbloquea el alta/listado de ubicaciones del frontend y permite seleccionar ubicaciones en entradas, salidas y ajustes. Añade un endpoint aditivo; no afecta eventos ni esquema.
 - **Sin verificar:** despliegue del backend y prueba contra una base de datos real; la integración usó el entorno H2 configurado por el módulo.
 
@@ -1519,6 +1536,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Qué se hizo:** se confirmó `codex/pantalla-venta`, se actualizó `origin` y se anotaron los conteos iniciales pedidos antes de T1.
 - **Cómo se hizo:** árbol limpio salvo `preview-auth.html` y `src/preview-auth.tsx`, conservados sin cambios. `git fetch origin` terminó correctamente. `mvn -B -ntp test` con el `JAVA_HOME` predeterminado (`/usr/lib/jvm/java-25-openjdk-amd64`) se detuvo en company-management-infra con 13 errores de Mockito/Byte Buddy, sin fallos de aserción; el proyecto declara Java 21. Se repitió el mismo comando con `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`: **527 pruebas**, 0 fallos, 0 errores, 14 omitidas. `mvn -B -ntp -Ppostgres,rabbitmq test` con Java 21: **527**, 0 fallos, 0 errores, 0 omitidas. En ambas corridas exitosas: company-management-infra **217**, inventory-infra **109**, sales-infra **77**. `cd jcomercy-frontend && ./docker-node.sh npm test`: **22 archivos, 273 pruebas**, todo pasa.
 - **Afectaciones:** ninguna de código o datos. El conteo real de company-management-infra difiere por una prueba del 216 que estima la sección T1 del plan; se usará el conteo medido de 217 para comparar y evitar una reducción. El uso de Java 21 solo se aplicó a esas invocaciones Maven; no se cambió `JAVA_HOME` del entorno (ERR-065).
+
+### BIT-109 · Fusión de `feat/company-accesses-logo` sin duplicar el listado de ubicaciones (T1)
+
+- **Qué se hizo:** se integró la rama `feat/company-accesses-logo`; queda una sola implementación de `listLocations`, ordenada por código, un GET en el controlador y una definición de `WarehouseLocation` en OpenAPI. Se conservaron las siete pruebas `WarehouseLocationListIntegrationTest` y los registros BIT-092–BIT-108.
+- **Cómo se hizo:** se eliminó la variante previa sin orden y se resolvieron los conflictos de bitácora y OpenAPI, incluido el enum de `WarehouseLocation`. RED: `mvn -B -ntp -pl inventory/inventory-infra -am -DskipTests compile` falló por el método `listLocations(UUID)` duplicado. GREEN: prueba enfocada 7/7; `mvn -B -ntp test` terminó con BUILD SUCCESS; `mvn -B -ntp -Ppostgres,rabbitmq test` terminó con BUILD SUCCESS, 549 tests, 0 fallos, 0 errores, 0 omitidos. Las suites Maven usaron JDK 21, conforme a `java.version` del proyecto.
+- **Afectaciones:** integración de cambios backend y documentación de la rama; no se modificaron ni añadieron dependencias. Los dos archivos `preview-auth.*` sin seguimiento se conservaron intactos.
+- **Sin verificar:** la lista no se probó contra un despliegue externo; los archivos `preview-auth.*` quedan pendientes de decisión en T7.
 
 ---
 
@@ -1842,6 +1866,7 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cuándo se manifiesta:** al mostrar las ubicaciones ya creadas de un almacén o al intentar recibir, retirar o ajustar mercancía sin una forma de conocer/seleccionar un `locationId` válido.
 - **Cómo mitigarlo:** antes de BIT-104, completar únicamente la administración de almacenes y no presentar formularios que exigían ubicación; no inventar IDs ni seleccionar ubicaciones inexistentes.
 - **Cómo se resolvió:** por decisión de quien dirige, se agregó el endpoint de listado y se actualizó `documentacion/openapi-inventory-v1.yaml`; integración GREEN con permiso de lectura y denegación sin permiso (BIT-104).
+- **Fusión T1:** la implementación que queda es la de BIT-092; la implementación duplicada de BIT-104 se retiró en la fusión.
 
 ### ERR-064 · Escrituras de operación desde la interfaz devuelven 403 en la prueba local
 
