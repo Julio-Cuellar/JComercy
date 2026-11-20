@@ -32,6 +32,12 @@ SALES_URL=http://host.docker.internal:8082 \
 PUBLICAR=1 ./docker-node.sh npm run dev -- --host 0.0.0.0
 ```
 
+Inventario y Ventas permiten por defecto los orígenes locales `http://localhost:5173` y `http://127.0.0.1:5173`. Si usas otro puerto (por ejemplo, `5174`), define `SECURITY_CORS_ALLOWED_ORIGINS` al arrancar ambos servicios con la lista de orígenes separados por comas. Por ejemplo, en las terminales donde inicias Inventory y Sales:
+
+```bash
+export SECURITY_CORS_ALLOWED_ORIGINS=http://localhost:5174,http://127.0.0.1:5174
+```
+
 ## Verificaciones
 
 ```bash

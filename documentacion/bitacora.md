@@ -60,7 +60,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-061 | El puerto 5173 ya está ocupado y no se pudo iniciar otra vista local | RESUELTO (BIT-107) |
 | ERR-062 | El campo para fijar precio no estaba asociado a su etiqueta | RESUELTO (BIT-101) |
 | ERR-063 | El backend no permite consultar las ubicaciones de un almacén | RESUELTO (BIT-104) |
-| ERR-064 | Escrituras de operación desde la interfaz devuelven 403 en la prueba local | ABIERTO (BIT-107) |
+| ERR-064 | Escrituras de operación desde la interfaz devuelven 403 en la prueba local | ABIERTO (BIT-107; ver T3, BIT-110) |
 | ERR-065 | Maven toma Java 25 y Byte Buddy no puede instrumentar algunas pruebas | ABIERTO (BIT-108) |
 
 ---
@@ -1544,6 +1544,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** integración de cambios backend y documentación de la rama; no se modificaron ni añadieron dependencias. Los dos archivos `preview-auth.*` sin seguimiento se conservaron intactos.
 - **Sin verificar:** la lista no se probó contra un despliegue externo; los archivos `preview-auth.*` quedan pendientes de decisión en T7.
 
+### BIT-110 · Orígenes CORS configurables para Inventario y Ventas (T2)
+
+- **Qué se hizo:** Inventory y Sales leen `security.cors.allowed-origins` desde `SECURITY_CORS_ALLOWED_ORIGINS`. Se conservan sus orígenes actuales y se agregan por defecto `http://localhost:5173` y `http://127.0.0.1:5173`. La decisión fue usar esos valores predeterminados recomendados por el plan. Se documentó el puerto alternativo `5174` en el README del frontend y la guía local de ejecución.
+- **Cómo se hizo:** RED: las pruebas con origen local fallaron con 403 en ambos servicios (2 tests por servicio, 4 fallos de aserción en total); el origen ajeno también se verifica como 403. GREEN focalizado: 2/2 tests de Inventory y 2/2 de Sales, incluyendo el reemplazo de la lista por `5174` y el bloqueo del `5173` cuando no está configurado. Suites completas con JDK 21: `mvn -B -ntp test` → 553 tests, 0 fallos, 0 errores, 14 omitidos; `mvn -B -ntp -Ppostgres,rabbitmq test` → 553, 0 fallos, 0 errores, 0 omitidos. En ambos comandos, company-management 216, inventory 118 y sales 79; ningún conteo bajó respecto de T1.
+- **Afectaciones:** cambia la configuración CORS de Inventory y Sales. No se alteran métodos, encabezados, `allowCredentials(false)` ni CORS de company-management.
+- **Sin verificar:** recorrido desde navegador con los servicios iniciados y causa completa del 403 de las tres escrituras de interfaz; se comprobará en T3 antes de cerrar ERR-064.
+
 ---
 
 ## Errores
@@ -1870,10 +1877,11 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 
 ### ERR-064 · Escrituras de operación desde la interfaz devuelven 403 en la prueba local
 
-- **Estado:** ABIERTO (BIT-107).
+- **Estado:** ABIERTO (BIT-107; T2 añadió orígenes locales, se verificará la operación de punta a punta en T3).
 - **De qué trata:** al probar con una cuenta y empresa sintéticas en H2, las escrituras de alta de producto, cobro desde el POS y cancelación desde Ventas mostraron los mensajes de permiso denegado (HTTP 403). Una reentrada fresca no cambió el cobro. Las lecturas de catálogo, existencias, historial y detalle sí funcionaron. Solicitudes equivalentes enviadas directamente al proxy de Vite con un token de empresa funcionaron, incluida la cancelación que devolvió existencia.
 - **Cuándo se manifiesta:** durante la sesión de UI local en `http://127.0.0.1:5174`, después de entrar a la empresa de prueba y enviar una de esas tres operaciones; observado el 2026-11-19. Aún no se aisló qué diferencia provoca el 403, así que no se atribuye causa a un servicio específico.
 - **Cómo mitigarlo:** no repetir cobros a ciegas. Para preparar el escenario de prueba se usaron solicitudes REST directas y se verificaron las respuestas; confirmar permisos/escrituras con una sesión de prueba antes de operar el POS.
+- **Avance T2:** ambos servicios ya permiten los dos orígenes Vite predeterminados y bloquean orígenes ajenos en pruebas MockMvc (BIT-110). Esto no demuestra por sí solo que explique o resuelva el 403 de interfaz; queda pendiente el recorrido de T3.
 
 ### ERR-065 · Maven toma Java 25 y Byte Buddy no puede instrumentar algunas pruebas
 
