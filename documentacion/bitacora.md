@@ -60,8 +60,10 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-061 | El puerto 5173 ya está ocupado y no se pudo iniciar otra vista local | RESUELTO (BIT-107) |
 | ERR-062 | El campo para fijar precio no estaba asociado a su etiqueta | RESUELTO (BIT-101) |
 | ERR-063 | El backend no permite consultar las ubicaciones de un almacén | RESUELTO (BIT-104) |
-| ERR-064 | Escrituras de operación desde la interfaz devuelven 403 en la prueba local | ABIERTO (BIT-107; ver T3, BIT-110) |
+| ERR-064 | Escrituras de operación desde la interfaz devuelven 403 en la prueba local | RESUELTO (BIT-110, BIT-111) |
 | ERR-065 | Maven toma Java 25 y Byte Buddy no puede instrumentar algunas pruebas | ABIERTO (BIT-108) |
+| ERR-066 | La activación de un almacén compartido muestra un error genérico si no tiene sucursales autorizadas | ABIERTO (BIT-111) |
+| ERR-067 | La existencia disponible aparece como `NaN` después de registrar una entrada | ABIERTO (BIT-111) |
 
 ---
 
@@ -1551,6 +1553,27 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** cambia la configuración CORS de Inventory y Sales. No se alteran métodos, encabezados, `allowCredentials(false)` ni CORS de company-management.
 - **Sin verificar:** recorrido desde navegador con los servicios iniciados y causa completa del 403 de las tres escrituras de interfaz; se comprobará en T3 antes de cerrar ERR-064.
 
+### BIT-111 · Recorrido local de escrituras comerciales desde el navegador (T3)
+
+- **Qué se hizo:** se levantaron company-management (18080), Inventory (8081), Sales (8082) y Vite dentro de Docker en `http://localhost:5174`, con H2 y `SECURITY_CORS_ALLOWED_ORIGINS` configurado para `5174`. Se sembró por API una cuenta, empresa y sucursal activa. Desde la interfaz se creó un producto y precio, un almacén compartido, se autorizó la sucursal, se activó el almacén, se creó una ubicación, se recibieron 10 piezas, se cobró `TCK-000001`, se consultó su detalle y se canceló. El navegador confirmó «Venta cancelada. La mercancía volvió al inventario».
+- **Cómo se hizo:** recorrido por el navegador integrado y datos sintéticos efímeros. El alta de producto respondió 201; la entrada de inventario respondió 201; la activación posterior a autorizar la sucursal respondió 200; el cobro y la cancelación se confirmaron en la interfaz y sus servicios registraron la venta completada/cancelada. No reapareció el 403 de alta de producto, cobro ni cancelación. Esto resuelve ERR-064 en el entorno local tras permitir el origen del frontend (BIT-110).
+- **Afectaciones:** solo datos de prueba en bases H2 efímeras. El primer intento de activar el almacén devolvió 409 porque no tenía sucursales autorizadas; al autorizar la sucursal desde «Más opciones», la activación funcionó. El broker RabbitMQ no estaba disponible: los eventos Outbox quedaron pendientes y su entrega no se verificó.
+- **Sin verificar:** entrega de eventos RabbitMQ, pago mixto, prueba en dispositivo móvil físico y lector de pantalla real; se revisarán los puntos aplicables en T8.
+
+### ERR-066 · La activación de un almacén compartido muestra un error genérico si no tiene sucursales autorizadas
+
+- **De qué trata:** al activar un almacén con servicio «Toda la empresa» sin acceso concedido a ninguna sucursal, Inventory responde 409 con la condición de dominio, pero la pantalla muestra «No pudimos activar el almacén. Revisa tu conexión e inténtalo de nuevo».
+- **Cuándo se manifiesta:** al crear un almacén de empresa y activar antes de autorizar una sucursal; observado en T3. El backend respondió `company-shared warehouse must have at least one authorized branch before activation`.
+- **Cómo mitigarlo:** en «Más opciones», dar acceso a por lo menos una sucursal y volver a activar el almacén.
+- **Estado:** ABIERTO.
+
+### ERR-067 · La existencia disponible aparece como `NaN` después de registrar una entrada
+
+- **De qué trata:** después de recibir 10 piezas, la pantalla de Inventario mostró `Existe 10 PZA`, `Apartado 0 PZA` y `Disponible NaN PZA`, aunque la entrada fue aceptada (201) y el servicio registró `onHand=10 reserved=0`.
+- **Cuándo se manifiesta:** en la vista Inventario, tras registrar una entrada para un producto con precio y ubicación; observado en T3.
+- **Cómo mitigarlo:** no basar decisiones en el valor «Disponible» mientras muestre `NaN`; consultar las existencias con el contrato de Inventory.
+- **Estado:** ABIERTO.
+
 ---
 
 ## Errores
@@ -1877,11 +1900,11 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 
 ### ERR-064 · Escrituras de operación desde la interfaz devuelven 403 en la prueba local
 
-- **Estado:** ABIERTO (BIT-107; T2 añadió orígenes locales, se verificará la operación de punta a punta en T3).
+- **Estado:** RESUELTO (BIT-110, BIT-111).
 - **De qué trata:** al probar con una cuenta y empresa sintéticas en H2, las escrituras de alta de producto, cobro desde el POS y cancelación desde Ventas mostraron los mensajes de permiso denegado (HTTP 403). Una reentrada fresca no cambió el cobro. Las lecturas de catálogo, existencias, historial y detalle sí funcionaron. Solicitudes equivalentes enviadas directamente al proxy de Vite con un token de empresa funcionaron, incluida la cancelación que devolvió existencia.
 - **Cuándo se manifiesta:** durante la sesión de UI local en `http://127.0.0.1:5174`, después de entrar a la empresa de prueba y enviar una de esas tres operaciones; observado el 2026-11-19. Aún no se aisló qué diferencia provoca el 403, así que no se atribuye causa a un servicio específico.
-- **Cómo mitigarlo:** no repetir cobros a ciegas. Para preparar el escenario de prueba se usaron solicitudes REST directas y se verificaron las respuestas; confirmar permisos/escrituras con una sesión de prueba antes de operar el POS.
-- **Avance T2:** ambos servicios ya permiten los dos orígenes Vite predeterminados y bloquean orígenes ajenos en pruebas MockMvc (BIT-110). Esto no demuestra por sí solo que explique o resuelva el 403 de interfaz; queda pendiente el recorrido de T3.
+- **Cómo mitigarlo:** antes de T2, confirmar permisos y escrituras con una sesión de prueba; no repetir cobros a ciegas.
+- **Cómo se resolvió:** se añadieron orígenes Vite permitidos de forma configurable a Inventory y Sales; las pruebas MockMvc confirmaron el origen local permitido y el ajeno bloqueado (BIT-110), y desde la interfaz con origen `http://localhost:5174` funcionaron el alta de producto, el cobro y la cancelación con servicios locales y sucursal activa (BIT-111).
 
 ### ERR-065 · Maven toma Java 25 y Byte Buddy no puede instrumentar algunas pruebas
 
