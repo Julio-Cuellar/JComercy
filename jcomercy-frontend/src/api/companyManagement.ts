@@ -1,16 +1,30 @@
 import { requestJson, type Fetcher, type JsonResponse } from './http'
 import type {
   AccountTokenResponse,
+  AccountRegistrationRequest,
   BranchPage,
   CompanyAccess,
   CompanySessionResponse,
   EnterCompanyRequest,
   LoginRequest,
   RefreshAccountTokenRequest,
+  RegisteredAccount,
 } from './types'
 
 export function login(fetcher: Fetcher, request: LoginRequest): Promise<JsonResponse<AccountTokenResponse>> {
   return requestJson(fetcher, 'cm', '/api/v1/auth/login', { method: 'POST', body: request })
+}
+
+export function registerAccount(
+  fetcher: Fetcher,
+  request: AccountRegistrationRequest,
+  idempotencyKey: string,
+): Promise<JsonResponse<RegisteredAccount>> {
+  return requestJson(fetcher, 'cm', '/api/v1/accounts/registration', {
+    method: 'POST',
+    body: request,
+    idempotencyKey,
+  })
 }
 
 export function listCompanyAccesses(

@@ -1969,3 +1969,10 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **De qué trata:** el `JAVA_HOME` de la sesión apunta a Java 25, pero la versión de Byte Buddy incluida en Mockito soporta hasta Java 23. Las pruebas que crean mocks inline terminan con errores al instrumentar clases; el proyecto declara Java 21.
 - **Cuándo se manifiesta:** al ejecutar `mvn -B -ntp test` con el `JAVA_HOME` predeterminado. En T0 ocurrió en company-management-infra con 13 errores y el reactor paró antes de Inventory y Sales.
 - **Cómo mitigarlo:** ejecutar Maven con `/usr/lib/jvm/java-21-openjdk-amd64` en `JAVA_HOME` y su `bin` al inicio de `PATH`. Las dos líneas Maven de T0 pasaron así; el entorno global se dejó intacto.
+
+### BIT-119 · Registro de cuenta desde la pantalla de acceso
+
+- **Qué se hizo:** se agregó el flujo para crear una cuenta inicial desde «Crear cuenta» en el acceso. Recopila el nombre de cuenta y los datos de la persona titular, y al completar el registro indica que ya puede iniciar sesión.
+- **Cómo se hizo:** RED: las dos pruebas nuevas fallaron antes de la implementación; 12 pruebas previas pasaron. GREEN: se implementó `registerAccount` contra `POST /api/v1/accounts/registration` con `Idempotency-Key`, se conectó al formulario accesible y se cubrió la solicitud y el recorrido exitoso. Con `jcomercy-frontend/docker-node.sh`, el suite completo pasó 22 archivos y 283 pruebas; `npm run build` compiló TypeScript y produjo el bundle; `npm run lint` pasó con 0 advertencias y 0 errores.
+- **Afectaciones:** agrega una llamada pública de registro al backend de company-management. El formulario recoge datos personales y contraseña para crear la cuenta; no crea automáticamente una empresa ni inicia sesión tras el alta.
+- **Sin verificar:** envío contra un backend local, recorrido de correo duplicado desde el navegador, lector de pantalla y dispositivo móvil físico.

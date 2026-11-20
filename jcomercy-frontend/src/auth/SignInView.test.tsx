@@ -13,6 +13,36 @@ function deferred<T>() {
 }
 
 describe('SignInView', () => {
+  it('permite crear una cuenta inicial y confirma que ya puede iniciar sesión', async () => {
+    const user = userEvent.setup()
+    const register = vi.fn().mockResolvedValue(undefined)
+    render(<SignInView signIn={vi.fn()} register={register} />)
+
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+    await user.type(screen.getByRole('textbox', { name: 'Nombre de la cuenta' }), 'Café Laurel')
+    await user.type(screen.getByRole('textbox', { name: 'Nombre' }), 'Ana')
+    await user.type(screen.getByRole('textbox', { name: 'Apellidos' }), 'López')
+    await user.type(screen.getByLabelText('Fecha de nacimiento'), '1990-04-18')
+    await user.type(screen.getByRole('textbox', { name: 'RFC' }), 'LOAA900418ABC')
+    await user.type(screen.getByRole('textbox', { name: 'Teléfono' }), '5512345678')
+    await user.type(screen.getByRole('textbox', { name: 'Correo' }), 'ana@example.com')
+    await user.type(screen.getByRole('textbox', { name: 'Estado' }), 'CDMX')
+    await user.type(screen.getByRole('textbox', { name: 'Domicilio' }), 'Calle Uno 12')
+    await user.type(screen.getByLabelText('Contraseña'), 'clave-segura')
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    await waitFor(() => expect(register).toHaveBeenCalledWith({
+      name: 'Café Laurel',
+      owner: {
+        firstName: 'Ana', lastName: 'López', birthDate: '1990-04-18', rfc: 'LOAA900418ABC',
+        phoneNumber: '5512345678', email: 'ana@example.com', state: 'CDMX', address: 'Calle Uno 12', password: 'clave-segura',
+      },
+    }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Cuenta creada. Ya puedes iniciar sesión.')
+    await user.click(screen.getByRole('button', { name: 'Volver a iniciar sesión' }))
+    expect(screen.getByRole('heading', { name: 'Inicia sesión' })).toBeVisible()
+  })
+
   it('muestra campos etiquetados y una sola acción principal; permite enviar con Enter', async () => {
     const user = userEvent.setup()
     const signIn = vi.fn().mockResolvedValue(undefined)

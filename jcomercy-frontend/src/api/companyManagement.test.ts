@@ -4,6 +4,7 @@ import {
   listBranches,
   listCompanyAccesses,
   login,
+  registerAccount,
   refreshAccountToken,
 } from './companyManagement'
 
@@ -22,6 +23,29 @@ function headers(init?: RequestInit): Headers {
 }
 
 describe('company-management endpoints', () => {
+  it('registra una cuenta con los datos de la persona titular y clave de idempotencia', async () => {
+    const account = { publicAccountId: 'acct_1', name: 'Café Laurel', status: 'ACTIVE' }
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(account, 201))
+    const request = {
+      name: 'Café Laurel',
+      owner: {
+        firstName: 'Ana', lastName: 'López', birthDate: '1990-04-18', rfc: 'LOAA900418ABC',
+        phoneNumber: '5512345678', email: 'ana@example.com', state: 'CDMX', address: 'Calle Uno 12', password: 'clave-segura',
+      },
+    }
+
+    const result = await registerAccount(fetcher, request, 'registro-intento-1')
+
+    expect(result).toEqual({ data: account, status: 201 })
+    const [url, init] = fetcher.mock.calls[0]
+    expect(url).toBe('/api/cm/api/v1/accounts/registration')
+    expect(init?.method).toBe('POST')
+    expect(headers(init).get('content-type')).toBe('application/json')
+    expect(headers(init).get('idempotency-key')).toBe('registro-intento-1')
+    expect(init?.body).toBe(JSON.stringify(request))
+    expect(headers(init).has('authorization')).toBe(false)
+  })
+
   it('logs in with email/password and returns the account token contract', async () => {
     const account = {
       accessToken: 'account-jwt',

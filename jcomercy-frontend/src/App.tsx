@@ -12,7 +12,7 @@ import {
   type Session,
 } from './auth/session'
 import type { CompanyAccess } from './api/types'
-import { listBranches } from './api/companyManagement'
+import { listBranches, registerAccount } from './api/companyManagement'
 import { listBranchWarehouses } from './api/inventory'
 import { branchLabel } from './ventas/catalog'
 import { allowedRoute, menuFor, routeForPath, routePath, type AppRoute } from './app/routes'
@@ -117,6 +117,10 @@ function App() {
     setSession(await signIn(fetcher, credentials))
   }
 
+  async function handleRegister(request: Parameters<typeof registerAccount>[1]) {
+    await registerAccount(fetcher, request, window.crypto.randomUUID())
+  }
+
   async function handleEnter(companyId: string, password?: string) {
     if (session.state === 'signed-out') throw new Error('La sesión terminó. Entra de nuevo.')
     const selected = (await loadCompanies(fetcher, session)).find((company) => company.publicCompanyId === companyId)
@@ -158,7 +162,7 @@ function App() {
   }
 
   if (session.state === 'signed-out') {
-    return <SignInView signIn={handleSignIn} />
+    return <SignInView signIn={handleSignIn} register={handleRegister} />
   }
 
   if (session.state === 'account') {

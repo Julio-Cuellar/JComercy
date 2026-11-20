@@ -42,6 +42,27 @@ export interface LoginRequest {
   password: string
 }
 
+export interface AccountRegistrationRequest {
+  name: string
+  owner: {
+    firstName: string
+    lastName: string
+    birthDate: string
+    rfc: string
+    phoneNumber: string
+    email: string
+    state: string
+    address: string
+    password: string
+  }
+}
+
+export interface RegisteredAccount {
+  publicAccountId: string
+  name: string
+  status: string
+}
+
 export interface EnterCompanyRequest {
   password?: string
 }

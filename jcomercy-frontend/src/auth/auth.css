@@ -15,6 +15,10 @@
   background: var(--papel-alto);
 }
 
+.auth-register-panel {
+  width: min(100%, 680px);
+}
+
 .auth-panel h1 {
   margin-top: 12px;
   font-size: 32px;
@@ -90,6 +94,61 @@
   width: 100%;
   min-height: 48px;
   margin-top: 2px;
+}
+
+.auth-switch {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.auth-link {
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--tinta);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.auth-link:hover {
+  color: var(--azul);
+}
+
+.auth-link:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--azul);
+  outline-offset: 3px;
+}
+
+.auth-back {
+  display: block;
+  margin: 14px auto 0;
+}
+
+.auth-success {
+  margin-top: 20px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--verde);
+  background: var(--verde-suave);
+  color: var(--tinta);
+}
+
+.auth-registration-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.auth-registration-wide {
+  grid-column: 1 / -1;
+}
+
+.auth-field-hint {
+  color: var(--tinta);
+  font-size: 13px;
+  font-weight: 400;
 }
 
 .auth-company-panel {
@@ -277,6 +336,13 @@
 }
 
 @media (max-width: 480px) {
+  .auth-registration-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auth-registration-wide {
+    grid-column: auto;
+  }
   .auth-page {
     padding: 16px;
     align-items: flex-start;
