@@ -64,6 +64,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-065 | Maven toma Java 25 y Byte Buddy no puede instrumentar algunas pruebas | ABIERTO (BIT-108) |
 | ERR-066 | La activación de un almacén compartido muestra un error genérico si no tiene sucursales autorizadas | ABIERTO (BIT-111) |
 | ERR-067 | La existencia disponible aparece como `NaN` después de registrar una entrada | ABIERTO (BIT-111) |
+| ERR-068 | La navegación principal requiere desplazamiento horizontal a 375 px | ABIERTO (BIT-115) |
 
 ---
 
@@ -1581,6 +1582,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** las rutas conservan el componente y permisos asociados; cambia el nombre accesible de la búsqueda de «Buscar producto para vender» a «Buscar producto», igual que su etiqueta visible. Se actualizó la consulta de su prueba.
 - **Sin verificar:** no se hizo una segunda revisión visual de todas las pantallas porque el refactor solo reordena JSX y formato; la verificación responsive y de accesibilidad está prevista en T8.
 
+### BIT-115 · Recorrido de operación y comprobaciones de interfaz (T8)
+
+- **Qué se hizo:** desde el navegador con servicios locales y H2, se creó producto y precio, almacén de sucursal, ubicación y entrada de 5 G; se cobró TCK-000002 con pago mixto ($5 efectivo y $5 tarjeta), se canceló y el inventario volvió a 5 G. Para comprobar teclado se cobró TCK-000003 con pago mixto y también se canceló; la existencia volvió otra vez a 5 G.
+- **Cómo se hizo:** CUA en `http://localhost:5174`: alta y precio de «Prueba T8 20261119», almacén «Almacén T8 20261119», ubicación `EST-T8`, entrada en G, venta desde el POS, revisión en Ventas y cancelación desde su detalle. A 375 px el POS mostró el total de $10; Ventas e Inventario conservaron el contenido, aunque el menú principal requiere desplazamiento horizontal y sus extremos se cortan del viewport. Con Tab el foco avanzó al botón de cobro y su contorno fue visible; Enter cobró. Después Tab continuó por la pantalla y Espacio activó «Nueva venta»; no observé un ciclo de foco atrapado. Árbol de accesibilidad revisado para nombres y etiquetas; el lector de pantalla real, sin verificar. La salida CUA no expuso el estado `aria-current` ni los roles `status`/`alert` como atributos, así que no los doy por verificados.
+- **Afectaciones:** los datos sintéticos permanecen en la base H2 mientras sigan activos los servicios. El listado de inventario muestra 5 G existentes y 0 apartados, pero «Disponible NaN G»; corresponde a ERR-067. La navegación móvil recortada se registra en ERR-068.
+- **Sin verificar:** lector de pantalla real; entrega de eventos Outbox/RabbitMQ; diferencias frente a PostgreSQL; navegadores físicos y otros tamaños móviles.
+
 ### ERR-066 · La activación de un almacén compartido muestra un error genérico si no tiene sucursales autorizadas
 
 - **De qué trata:** al activar un almacén con servicio «Toda la empresa» sin acceso concedido a ninguna sucursal, Inventory responde 409 con la condición de dominio, pero la pantalla muestra «No pudimos activar el almacén. Revisa tu conexión e inténtalo de nuevo».
@@ -1593,6 +1601,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **De qué trata:** después de recibir 10 piezas, la pantalla de Inventario mostró `Existe 10 PZA`, `Apartado 0 PZA` y `Disponible NaN PZA`, aunque la entrada fue aceptada (201) y el servicio registró `onHand=10 reserved=0`.
 - **Cuándo se manifiesta:** en la vista Inventario, tras registrar una entrada para un producto con precio y ubicación; observado en T3.
 - **Cómo mitigarlo:** no basar decisiones en el valor «Disponible» mientras muestre `NaN`; consultar las existencias con el contrato de Inventory.
+- **Estado:** ABIERTO.
+
+### ERR-068 · La navegación principal requiere desplazamiento horizontal a 375 px
+
+- **De qué trata:** a 375 px el menú principal no muestra todas sus opciones a la vez; parte de los extremos queda fuera del viewport y es necesario desplazarlo horizontalmente.
+- **Cuándo se manifiesta:** al abrir las pantallas de operación con viewport de 375 px; observado en T8. La barra horizontal y sus flechas permiten recorrer las opciones.
+- **Cómo mitigarlo:** desplazar horizontalmente el menú hasta la opción deseada.
 - **Estado:** ABIERTO.
 
 ---
