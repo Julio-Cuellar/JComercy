@@ -1596,6 +1596,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** solo tipos internos de `App.tsx`; conserva las rutas, props y permisos existentes.
 - **Sin verificar:** ninguno adicional al alcance de este ajuste de tipos; la suite de backend finaliza en T9.
 
+### BIT-117 · Cierre de plan de correcciones frontend (T9)
+
+- **Qué se hizo:** se compararon las suites de cierre con T0. No bajó ningún conteo: Maven sumó 554 pruebas frente a 527 en la línea base; frontend sumó 281 frente a 273.
+- **Cómo se hizo:** con Java 21, `mvn -B -ntp test` terminó `BUILD SUCCESS`: 554 pruebas, 0 fallos, 0 errores y 14 omitidas; company-management-infra 217, inventory-infra 118 y sales-infra 79. `mvn -B -ntp -Ppostgres,rabbitmq test` terminó `BUILD SUCCESS`: 554 pruebas, 0 fallos, 0 errores y 0 omitidas; módulos 217, 118 y 79. Con `jcomercy-frontend/docker-node.sh`: `npm test -- --run` pasó 22 archivos y 281 pruebas; `npm run lint` tuvo 0 errores y 2 advertencias ya existentes en `preview-auth.tsx`; `npm run build` compiló TypeScript y generó el bundle. ERR-064 queda RESUELTO según la comprobación de CORS y el recorrido local de BIT-110/111.
+- **Afectaciones:** no cambia código ni contratos en esta tarea. T7 sigue pendiente de respuesta: `preview-auth.*` permanece intacto y sin seguimiento; no se borró ni movió.
+- **Sin verificar:** lector de pantalla real, entrega Outbox/RabbitMQ desde el recorrido en navegador, y el destino de `preview-auth.*` hasta recibir respuesta a T7.
+
 ### ERR-066 · La activación de un almacén compartido muestra un error genérico si no tiene sucursales autorizadas
 
 - **De qué trata:** al activar un almacén con servicio «Toda la empresa» sin acceso concedido a ninguna sucursal, Inventory responde 409 con la condición de dominio, pero la pantalla muestra «No pudimos activar el almacén. Revisa tu conexión e inténtalo de nuevo».
