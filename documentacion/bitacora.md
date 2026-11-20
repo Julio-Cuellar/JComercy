@@ -1603,6 +1603,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** no cambia código ni contratos en esta tarea. T7 sigue pendiente de respuesta: `preview-auth.*` permanece intacto y sin seguimiento; no se borró ni movió.
 - **Sin verificar:** lector de pantalla real, entrega Outbox/RabbitMQ desde el recorrido en navegador, y el destino de `preview-auth.*` hasta recibir respuesta a T7.
 
+### BIT-118 · Retiro de vistas previas de entrada (T7)
+
+- **Qué se hizo:** se borraron `jcomercy-frontend/preview-auth.html` y `jcomercy-frontend/src/preview-auth.tsx`, tras confirmar quien dirige que no se usan.
+- **Cómo se hizo:** eliminación de los dos archivos sin seguimiento. `./docker-node.sh npm run lint` pasó con 0 errores y 0 advertencias; desaparecieron las dos advertencias de exportación Fast Refresh que señalaba `preview-auth.tsx`.
+- **Afectaciones:** ya no se puede abrir la simulación de pantallas de acceso sin backend. No cambia la aplicación ni su bundle; se conservan los componentes de acceso reales.
+- **Sin verificar:** no se hizo una segunda ejecución de pruebas/build, pues no quedan referencias ni importaciones de estos archivos y el lint cubre su descubrimiento por el proyecto.
+
 ### ERR-066 · La activación de un almacén compartido muestra un error genérico si no tiene sucursales autorizadas
 
 - **De qué trata:** al activar un almacén con servicio «Toda la empresa» sin acceso concedido a ninguna sucursal, Inventory responde 409 con la condición de dominio, pero la pantalla muestra «No pudimos activar el almacén. Revisa tu conexión e inténtalo de nuevo».
