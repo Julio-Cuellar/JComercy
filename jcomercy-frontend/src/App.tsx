@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CompanyPickerView } from './auth/CompanyPickerView'
 import { signIn, loadCompanies, enterCompanySession, reenterCompany, signOut, can, type AccountSession, type CompanySession, type Session } from './auth/session'
 import type { CompanyAccess } from './api/types'
+import { listBranches } from './api/companyManagement'
+import { listBranchWarehouses } from './api/inventory'
+import { branchLabel } from './ventas/catalog'
 import { allowedRoute, menuFor, routeForPath, routePath, type AppRoute } from './app/routes'
 import { runWithCompanySession } from './auth/companyRequest'
 import { SignInView } from './auth/SignInView'
@@ -25,6 +28,32 @@ function accountFrom(session: CompanySession): AccountSession {
   }
 }
 
+async function loadBranchLabels(session: CompanySession): Promise<Record<string, string>> {
+  if (can(session, 'branches.read')) {
+    try {
+      const response = await listBranches(fetcher, session.companyId, session.companyToken)
+      return Object.fromEntries(response.data.items
+        .map((branch) => [branch.publicBranchId, branch.name?.trim() ?? ''] as const)
+        .filter(([branchId, name]) => session.branchIds.includes(branchId) && name))
+    } catch {
+      return {}
+    }
+  }
+
+  if (!can(session, 'inventory.warehouses.read')) return {}
+
+  const labels = await Promise.all(session.branchIds.map(async (branchId) => {
+    try {
+      const response = await listBranchWarehouses(fetcher, branchId, session.companyToken)
+      const label = branchLabel(response.data, branchId)
+      return label === 'Tu sucursal' ? null : [branchId, label] as const
+    } catch {
+      return null
+    }
+  }))
+  return Object.fromEntries(labels.filter((label): label is readonly [string, string] => label !== null))
+}
+
 function Brand() {
   return <div className="brand-lockup">
     <svg aria-hidden="true" className="tag-mark" viewBox="0 0 32 32"><rect fill="var(--azul)" height="18" rx="5" transform="rotate(45 16 16)" width="18" x="7" y="7" /><circle cx="16" cy="9.5" fill="var(--papel)" r="2" /></svg>
@@ -37,6 +66,7 @@ function App() {
   const [activeCompany, setActiveCompany] = useState<CompanyAccess | null>(null)
   const [route, setRoute] = useState<AppRoute>(() => routeForPath(window.location.pathname))
   const [branchId, setBranchId] = useState('')
+  const [branchLabels, setBranchLabels] = useState<Record<string, string>>({})
 
   useEffect(() => {
     const onPopState = () => setRoute(routeForPath(window.location.pathname))
@@ -70,8 +100,10 @@ function App() {
     const selected = (await loadCompanies(fetcher, session)).find((company) => company.publicCompanyId === companyId)
     if (!selected) throw new Error('Ya no tienes acceso a esta empresa. Actualiza la lista e inténtalo de nuevo.')
     const entered = await enterCompanySession(fetcher, session, companyId, password === undefined ? {} : { password })
+    const labels = await loadBranchLabels(entered)
     const savedBranch = window.localStorage.getItem(branchPreferenceKey(entered.companyId))
     setBranchId(savedBranch && entered.branchIds.includes(savedBranch) ? savedBranch : entered.branchIds[0] ?? '')
+    setBranchLabels(labels)
     setActiveCompany(selected)
     setSession(entered)
   }
@@ -91,6 +123,7 @@ function App() {
     if (session.state === 'company') setSession(accountFrom(session))
     setActiveCompany(null)
     setBranchId('')
+    setBranchLabels({})
   }
 
   function closeSession() {
@@ -98,6 +131,7 @@ function App() {
     setSession(signOut())
     setActiveCompany(null)
     setBranchId('')
+    setBranchLabels({})
     navigate('inicio')
   }
 
@@ -137,7 +171,7 @@ function App() {
     <main className="main-shell" id="main-content">
       <header className="topbar">
         <div className="topbar-context"><span>{activeCompany?.tradeName ?? 'JComercy'}</span><strong>{pageTitle ?? 'Acceso'}</strong></div>
-        {canChooseBranch ? <label className="branch-select"><span>Sucursal activa</span><select aria-label="Sucursal activa" onChange={(event) => chooseBranch(event.target.value)} value={branchId}>{session.branchIds.map((id, index) => <option key={id} value={id}>Sucursal {index + 1}</option>)}</select></label> : session.branchIds.length === 1 ? <p className="branch-single">Sucursal activa · 1 asignada</p> : null}
+        {canChooseBranch ? <label className="branch-select"><span>Sucursal activa</span><select aria-label="Sucursal activa" onChange={(event) => chooseBranch(event.target.value)} value={branchId}>{session.branchIds.map((id, index) => <option key={id} value={id}>{branchLabels[id] ?? `Sucursal ${index + 1}`}</option>)}</select></label> : session.branchIds.length === 1 ? <p className="branch-single">Sucursal activa · 1 asignada</p> : null}
       </header>
       <section className="content-area">
         {allowedRoute(route, session) ? route === 'inicio' ? <HomeView items={visibleItems} onNavigate={navigate} /> : route === 'productos' ? <ProductsView session={session} runCompany={runCompany} canCreate={can(session, 'inventory.products.manage')} canSetPrice={can(session, 'sales.prices.write')} canReadPrice={can(session, 'sales.read')} canReadStock={can(session, 'inventory.stock.read')} /> : route === 'almacenes' ? <WarehousesView session={session} runCompany={runCompany} canManage={can(session, 'inventory.warehouses.manage')} canRead={can(session, 'inventory.warehouses.read')} /> : route === 'inventario' ? <InventoryView session={session} runCompany={runCompany} branchId={branchId} canRead={can(session, 'inventory.stock.read')} canWrite={can(session, 'inventory.stock.write')} canAdjust={can(session, 'inventory.stock.adjust')} /> : route === 'vender' ? <PointOfSaleView session={session} runCompany={runCompany} branchId={branchId} canReadStock={can(session, 'inventory.stock.read')} onNavigate={navigate} /> : route === 'ventas' ? <SalesView session={session} runCompany={runCompany} branchId={branchId} canCancel={can(session, 'sales.cancel')} /> : <ComingSoon route={route} /> : <AccessDenied onHome={() => navigate('inicio')} />}

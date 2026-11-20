@@ -8,16 +8,23 @@ const accountToken = jwt(claims())
 const companyToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1'], permissions: 'sales.create' }))
 const companyInventoryToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1'], permissions: 'inventory.stock.read' }))
 const companySalesToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1'], permissions: 'sales.read sales.cancel' }))
+const companyBranchesReadToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1', 'branch_2'], permissions: 'branches.read inventory.stock.read' }))
+const companyWarehousesReadToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1', 'branch_2'], permissions: 'inventory.warehouses.read' }))
 const companyAccess = [{ publicCompanyId: 'company_1', tradeName: 'Pan del Centro', logoUrl: '', status: 'ACTIVE', relationship: 'OWNER', roles: [], passwordProtected: false }]
 
-function mockBackend(selectedCompanyToken = companyToken) {
+function mockBackend(selectedCompanyToken = companyToken, options: {
+  branches?: { publicBranchId: string; name: string }[]
+  warehousesByBranch?: Record<string, { id: string; companyId: string; scope: string; branchId: string | null; code: string; name: string; status: string }[]>
+} = {}) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const path = new URL(String(input), window.location.origin).pathname
     if (path.endsWith('/auth/login')) return jsonResponse({ accessToken: accountToken, refreshToken: 'refresh', tokenType: 'Bearer', expiresIn: 3600 })
     if (path.endsWith('/company-accesses')) return jsonResponse(companyAccess)
     if (path.endsWith('/company_1/session')) return jsonResponse({ accessToken: selectedCompanyToken, tokenType: 'Bearer', expiresIn: 3600, publicCompanyId: 'company_1' })
+    if (path.endsWith('/companies/company_1/branches')) return jsonResponse({ items: options.branches ?? [], page: { limit: 20, nextCursor: null } })
     if (path.endsWith('/companies/company_1/products')) return jsonResponse([])
-    if (path.endsWith('/branches/branch_1/warehouses')) return jsonResponse([])
+    if (path.endsWith('/branches/branch_1/warehouses')) return jsonResponse(options.warehousesByBranch?.branch_1 ?? [])
+    if (path.endsWith('/branches/branch_2/warehouses')) return jsonResponse(options.warehousesByBranch?.branch_2 ?? [])
     if (path.endsWith('/companies/company_1/stock/balances')) return jsonResponse([])
     if (path.endsWith('/companies/company_1/stock/movements')) return jsonResponse([])
     if (path.endsWith('/branches/branch_1/sales')) return jsonResponse([])
@@ -84,5 +91,41 @@ describe('aplicación', () => {
     await user.click(screen.getAllByRole('button', { name: 'Ventas' })[0])
     expect(await screen.findByRole('heading', { name: 'Ventas' })).toBeVisible()
     expect(await screen.findByText('Aún no hay ventas')).toBeVisible()
+  })
+
+  it('muestra los nombres reales de sucursal con branches.read y carga una sola vez', async () => {
+    const fetchMock = mockBackend(companyBranchesReadToken, {
+      branches: [
+        { publicBranchId: 'branch_1', name: 'Sucursal Centro' },
+        { publicBranchId: 'branch_2', name: 'Sucursal Norte' },
+      ],
+    })
+    render(<App />)
+    await enterCompany()
+
+    const selector = await screen.findByRole('combobox', { name: 'Sucursal activa' })
+    expect(selector).toHaveDisplayValue('Sucursal Centro')
+    expect(screen.getByRole('option', { name: 'Sucursal Norte' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).includes('/companies/company_1/branches'))).toHaveLength(1)
+
+    await userEvent.setup().selectOptions(selector, 'branch_2')
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).includes('/companies/company_1/branches'))).toHaveLength(1)
+  })
+
+  it('usa el almacén como nombre de sucursal sin branches.read y luego Sucursal N', async () => {
+    const fetchMock = mockBackend(companyWarehousesReadToken, {
+      warehousesByBranch: {
+        branch_1: [{ id: 'warehouse-1', companyId: 'company_1', scope: 'BRANCH_OWNED', branchId: 'branch_1', code: 'ALM-1', name: 'Almacén Centro', status: 'ACTIVE' }],
+      },
+    })
+    render(<App />)
+    await enterCompany()
+
+    const selector = await screen.findByRole('combobox', { name: 'Sucursal activa' })
+    expect(await screen.findByRole('option', { name: 'Almacén Centro' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Sucursal 2' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).includes('/companies/company_1/branches'))).toHaveLength(0)
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).includes('/branches/branch_'))).toHaveLength(2)
+    expect(selector).toHaveValue('branch_1')
   })
 })

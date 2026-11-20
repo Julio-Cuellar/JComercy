@@ -1560,6 +1560,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** solo datos de prueba en bases H2 efímeras. El primer intento de activar el almacén devolvió 409 porque no tenía sucursales autorizadas; al autorizar la sucursal desde «Más opciones», la activación funcionó. El broker RabbitMQ no estaba disponible: los eventos Outbox quedaron pendientes y su entrega no se verificó.
 - **Sin verificar:** entrega de eventos RabbitMQ, pago mixto, prueba en dispositivo móvil físico y lector de pantalla real; se revisarán los puntos aplicables en T8.
 
+### BIT-112 · Nombres de sucursal en el selector (T4)
+
+- **Qué se hizo:** el selector muestra el `name` real de cada sucursal cuando la sesión tiene `branches.read`. Sin ese permiso, usa `branchLabel` a partir de los almacenes disponibles; si no encuentra uno, muestra «Sucursal N». Los nombres se cargan al entrar a la empresa y no se vuelven a pedir al cambiar de sucursal.
+- **Cómo se hizo:** se agregó `listBranches` con el contrato `BranchPage.items` y el campo `Branch.name` leído de `openapi-company-management-v1.yaml`. RED: `./docker-node.sh npm test -- src/App.test.tsx` pasó 4 de 6 pruebas; fallaron las dos nuevas porque se mostraban ordinales y no se consultaban sucursales/almacenes. GREEN focalizado: `./docker-node.sh npm test -- src/App.test.tsx src/api/companyManagement.test.ts` pasó 11/11; suite completa `./docker-node.sh npm test` pasó 22 archivos y 276 pruebas.
+- **Afectaciones:** lectura adicional de sucursales solo con `branches.read`; sin ese permiso, lectura de almacenes de las sucursales asignadas solo si hay `inventory.warehouses.read`. No cambia el token ni las asignaciones.
+- **Sin verificar:** cuentas con más de 20 sucursales, que requieren recorrer las páginas de `BranchPage`.
+
 ### ERR-066 · La activación de un almacén compartido muestra un error genérico si no tiene sucursales autorizadas
 
 - **De qué trata:** al activar un almacén con servicio «Toda la empresa» sin acceso concedido a ninguna sucursal, Inventory responde 409 con la condición de dominio, pero la pantalla muestra «No pudimos activar el almacén. Revisa tu conexión e inténtalo de nuevo».

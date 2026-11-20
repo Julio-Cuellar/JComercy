@@ -1,6 +1,7 @@
 import { requestJson, type Fetcher, type JsonResponse } from './http'
 import type {
   AccountTokenResponse,
+  BranchPage,
   CompanyAccess,
   CompanySessionResponse,
   EnterCompanyRequest,
@@ -18,6 +19,14 @@ export function listCompanyAccesses(
   accountToken: string,
 ): Promise<JsonResponse<CompanyAccess[]>> {
   return requestJson(fetcher, 'cm', `/api/v1/accounts/${encodeURIComponent(accountId)}/company-accesses`, { token: accountToken })
+}
+
+export function listBranches(
+  fetcher: Fetcher,
+  companyId: string,
+  companyToken: string,
+): Promise<JsonResponse<BranchPage>> {
+  return requestJson(fetcher, 'cm', `/api/v1/companies/${encodeURIComponent(companyId)}/branches`, { token: companyToken })
 }
 
 export function enterCompany(

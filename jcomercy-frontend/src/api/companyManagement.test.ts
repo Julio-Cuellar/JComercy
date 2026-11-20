@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   enterCompany,
+  listBranches,
   listCompanyAccesses,
   login,
   refreshAccountToken,
@@ -53,6 +54,20 @@ describe('company-management endpoints', () => {
     expect(url).toBe('/api/cm/api/v1/accounts/acct_public_1/company-accesses')
     expect(init?.method).toBe('GET')
     expect(headers(init).get('authorization')).toBe('Bearer account-jwt')
+    expect(init?.body).toBeUndefined()
+  })
+
+  it('lists branches with the company token and reads BranchPage.items', async () => {
+    const branches = { items: [{ publicBranchId: 'br_1', name: 'Sucursal Centro' }], page: { limit: 20, nextCursor: null } }
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(branches))
+
+    const result = await listBranches(fetcher, 'com_123', 'company-jwt')
+
+    expect(result).toEqual({ data: branches, status: 200 })
+    const [url, init] = fetcher.mock.calls[0]
+    expect(url).toBe('/api/cm/api/v1/companies/com_123/branches')
+    expect(init?.method).toBe('GET')
+    expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(init?.body).toBeUndefined()
   })
 

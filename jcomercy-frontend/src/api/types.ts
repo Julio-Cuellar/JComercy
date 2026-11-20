@@ -23,6 +23,20 @@ export interface CompanyAccess {
   logoUrl?: string | null
 }
 
+/** El OpenAPI de company-management devuelve las sucursales en `BranchPage.items`. */
+export interface Branch {
+  publicBranchId: string
+  name?: string
+}
+
+export interface BranchPage {
+  items: Branch[]
+  page?: {
+    limit: number
+    nextCursor: string | null
+  }
+}
+
 export interface LoginRequest {
   email: string
   password: string
