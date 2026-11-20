@@ -6,6 +6,7 @@ import './auth.css'
 export interface SignInViewProps {
   signIn: (credentials: LoginRequest) => Promise<void>
   register?: (request: AccountRegistrationRequest) => Promise<void>
+  continueToCompany?: (credentials: LoginRequest) => Promise<void>
 }
 
 type RegistrationFields = AccountRegistrationRequest['owner'] & { name: string }
@@ -15,7 +16,7 @@ const emptyRegistration: RegistrationFields = {
   email: '', state: '', address: '', password: '',
 }
 
-export function SignInView({ signIn, register }: SignInViewProps) {
+export function SignInView({ signIn, register, continueToCompany }: SignInViewProps) {
   const id = useId()
   const [view, setView] = useState<'signin' | 'register'>('signin')
   const [email, setEmail] = useState('')
@@ -25,6 +26,7 @@ export function SignInView({ signIn, register }: SignInViewProps) {
   const [requestError, setRequestError] = useState('')
   const [registration, setRegistration] = useState(emptyRegistration)
   const [registrationError, setRegistrationError] = useState('')
+  const [continueError, setContinueError] = useState('')
   const [registrationDone, setRegistrationDone] = useState(false)
   const [loading, setLoading] = useState(false)
   const passwordRef = useRef<HTMLInputElement>(null)
@@ -68,7 +70,8 @@ export function SignInView({ signIn, register }: SignInViewProps) {
       if (!register) return
       await register({ name: name.trim(), owner: { ...owner, firstName: owner.firstName.trim(), lastName: owner.lastName.trim(), rfc: owner.rfc.trim().toUpperCase(), email: owner.email.trim() } })
       setRegistrationDone(true)
-      setRegistration(emptyRegistration)
+      setEmail(owner.email.trim())
+      if (continueToCompany) await continueAfterRegistration()
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 409) {
         setRegistrationError('Ya existe una cuenta con ese correo o RFC. Revisa los datos o inicia sesión.')
@@ -79,6 +82,19 @@ export function SignInView({ signIn, register }: SignInViewProps) {
       } else {
         setRegistrationError('No pudimos crear la cuenta. Revisa tus datos e inténtalo de nuevo.')
       }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function continueAfterRegistration() {
+    if (!continueToCompany || loading) return
+    setLoading(true)
+    setContinueError('')
+    try {
+      await continueToCompany({ email: registration.email.trim(), password: registration.password })
+    } catch {
+      setContinueError('Tu cuenta ya está creada. No pudimos iniciar sesión para seguir con tu empresa. Inténtalo otra vez o vuelve al acceso.')
     } finally {
       setLoading(false)
     }
@@ -117,7 +133,7 @@ export function SignInView({ signIn, register }: SignInViewProps) {
           <>
             <h1 id={`${id}-title`}>Inicia sesión</h1>
             <p className="auth-intro">Entra para seguir con la operación de tu negocio.</p>
-            {registrationDone && <p className="auth-success" role="status">Cuenta creada. Ya puedes iniciar sesión.</p>}
+            {registrationDone && <p className="auth-success" role="status">Cuenta creada. Inicia sesión para continuar con el registro de tu empresa.</p>}
             <form className="auth-form" noValidate onSubmit={submitSignIn}>
               <div className="auth-field">
                 <label htmlFor={`${id}-email`}>Correo</label>
@@ -138,8 +154,14 @@ export function SignInView({ signIn, register }: SignInViewProps) {
           <>
             <h1 id={`${id}-title`}>Crea tu cuenta</h1>
             <p className="auth-intro">Completa los datos de la cuenta y de la persona titular.</p>
-            {registrationDone && <p className="auth-success" role="status">Cuenta creada. Ya puedes iniciar sesión.</p>}
-            <form className="auth-form auth-registration-form" onSubmit={submitRegistration}>
+            {registrationDone ? (
+              <div className="auth-form">
+                <p className="auth-success" role="status">Cuenta creada. Vamos a preparar el registro de tu empresa.</p>
+                {continueError && <p className="inline-error auth-request-error" role="alert">{continueError}</p>}
+                {continueToCompany && <button className="button button-primary auth-submit" disabled={loading} onClick={() => void continueAfterRegistration()} type="button">{loading ? <><span aria-hidden="true" className="loading-dot" />Continuando…</> : 'Continuar con mi empresa'}</button>}
+                <button className="auth-link auth-back" onClick={() => { setView('signin'); setRegistrationError('') }} type="button">Volver al acceso</button>
+              </div>
+            ) : <form className="auth-form auth-registration-form" onSubmit={submitRegistration}>
               {registrationField('name', 'Nombre de la cuenta', 'text', 'organization')}
               {registrationField('firstName', 'Nombre', 'text', 'given-name')}
               {registrationField('lastName', 'Apellidos', 'text', 'family-name')}
@@ -159,8 +181,8 @@ export function SignInView({ signIn, register }: SignInViewProps) {
               </div>
               {registrationError && <p className="inline-error auth-request-error auth-registration-wide" role="alert">{registrationError}</p>}
               <button className="button button-primary auth-submit auth-registration-wide" disabled={loading} type="submit">{loading ? <><span aria-hidden="true" className="loading-dot" />Creando cuenta…</> : 'Crear cuenta'}</button>
-            </form>
-            <button className="auth-link auth-back" onClick={() => { setView('signin'); setRegistrationError('') }} type="button">Volver a iniciar sesión</button>
+            </form>}
+            {!registrationDone && <button className="auth-link auth-back" onClick={() => { setView('signin'); setRegistrationError('') }} type="button">Volver a iniciar sesión</button>}
           </>
         )}
       </section>

@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, NetworkError } from '../api/http'
-import type { CompanyAccess } from '../api/types'
+import type { CompanyAccess, CreateCompanyRequest } from '../api/types'
+import { CompanyRegistrationForm } from './CompanyRegistrationForm'
 import './auth.css'
 
 export interface CompanyPickerViewProps {
   loadCompanies: () => Promise<CompanyAccess[]>
   enter: (companyId: string, password?: string) => Promise<void>
   signOut: () => void | Promise<void>
+  createCompany?: (request: CreateCompanyRequest) => Promise<void>
 }
 
 const roleLabels: Record<string, string> = {
@@ -100,7 +102,7 @@ function CompanyTile({ company, selected, entering, blocked, onPick }: CompanyTi
   )
 }
 
-export function CompanyPickerView({ loadCompanies, enter, signOut }: CompanyPickerViewProps) {
+export function CompanyPickerView({ loadCompanies, enter, signOut, createCompany }: CompanyPickerViewProps) {
   const [companies, setCompanies] = useState<CompanyAccess[] | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -110,6 +112,8 @@ export function CompanyPickerView({ loadCompanies, enter, signOut }: CompanyPick
   const [password, setPassword] = useState('')
   const [passwordError, setPasswordError] = useState(false)
   const [entryError, setEntryError] = useState('')
+  const [creatingCompany, setCreatingCompany] = useState(false)
+  const [companyCreated, setCompanyCreated] = useState(false)
   const panelId = useId()
   const passwordRef = useRef<HTMLInputElement>(null)
 
@@ -226,10 +230,23 @@ export function CompanyPickerView({ loadCompanies, enter, signOut }: CompanyPick
         )}
 
         {!loading && !loadError && companies?.length === 0 && (
-          <div className="auth-empty-state">
-            <p>Todavía no tienes acceso a ninguna empresa.</p>
-            <p>Pide a tu administrador que te invite.</p>
-          </div>
+          creatingCompany && createCompany ? (
+            <CompanyRegistrationForm
+              createCompany={createCompany}
+              onCancel={() => setCreatingCompany(false)}
+              onCreated={() => {
+                setCreatingCompany(false)
+                setCompanyCreated(true)
+                setLoading(true)
+                setLoadAttempt((attempt) => attempt + 1)
+              }}
+            />
+          ) : (
+            <div className="auth-empty-state">
+              {companyCreated ? <p role="status">Empresa creada. Ya puedes entrar.</p> : createCompany ? <><p>Aún no tienes una empresa registrada.</p><p>Registra tu empresa para empezar.</p></> : <><p>Todavía no tienes acceso a ninguna empresa.</p><p>Pide a tu administrador que te invite.</p></>}
+              {createCompany && <button className="button button-primary auth-submit" onClick={() => setCreatingCompany(true)} type="button">Crear empresa</button>}
+            </div>
+          )
         )}
 
         {!loading && !loadError && companies && companies.length > 0 && (

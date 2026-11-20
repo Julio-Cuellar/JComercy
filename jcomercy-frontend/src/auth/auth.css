@@ -151,6 +151,36 @@
   font-weight: 400;
 }
 
+.company-registration {
+  margin-top: 24px;
+}
+
+.company-registration h2 {
+  font-size: 24px;
+}
+
+.company-registration-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.company-registration-section {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--linea);
+  font-size: 18px;
+}
+
+.company-registration-wide {
+  grid-column: 1 / -1;
+}
+
+.company-optional {
+  font-size: 13px;
+  font-weight: 400;
+}
+
 .auth-company-panel {
   width: min(100%, 600px);
 }
@@ -341,6 +371,18 @@
   }
 
   .auth-registration-wide {
+    grid-column: auto;
+  }
+
+  .company-registration-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .company-registration-wide {
+    grid-column: auto;
+  }
+
+  .company-registration-section {
     grid-column: auto;
   }
   .auth-page {

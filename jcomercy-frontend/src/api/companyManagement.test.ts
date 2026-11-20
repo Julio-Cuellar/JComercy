@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   enterCompany,
+  activateCompany,
+  createCompany,
   listBranches,
   listCompanyAccesses,
   login,
@@ -23,6 +25,35 @@ function headers(init?: RequestInit): Headers {
 }
 
 describe('company-management endpoints', () => {
+  it('crea y activa una empresa de la cuenta con token y claves de idempotencia', async () => {
+    const company = { publicCompanyId: 'com_1', publicAccountId: 'acct_1', legalName: 'Café Laurel SA', tradeName: 'Café Laurel', status: 'CONFIGURING' }
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(company, 201))
+    const request = {
+      legalName: 'Café Laurel SA', tradeName: 'Café Laurel', rfc: 'CAL900101AA1', taxRegime: '601',
+      incorporationDate: '2020-01-15', phone: '5512345678', email: 'hola@cafelaurel.com',
+      fiscalAddress: { calle: 'Reforma', numeroExterior: '100', colonia: 'Juárez', codigoPostal: '06600', municipioAlcaldia: 'Cuauhtémoc', estado: 'CDMX', pais: 'México' },
+    }
+
+    const created = await createCompany(fetcher, 'acct_1', 'account-jwt', request, 'crear-empresa-1')
+
+    expect(created).toEqual({ data: company, status: 201 })
+    const [url, init] = fetcher.mock.calls[0]
+    expect(url).toBe('/api/cm/api/v1/accounts/acct_1/companies')
+    expect(init?.method).toBe('POST')
+    expect(headers(init).get('authorization')).toBe('Bearer account-jwt')
+    expect(headers(init).get('idempotency-key')).toBe('crear-empresa-1')
+    expect(init?.body).toBe(JSON.stringify(request))
+
+    const active = { ...company, status: 'ACTIVE' }
+    const activateFetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(active))
+    await activateCompany(activateFetcher, 'com_1', 'account-jwt', 'activar-empresa-1')
+    const [activateUrl, activateInit] = activateFetcher.mock.calls[0]
+    expect(activateUrl).toBe('/api/cm/api/v1/companies/com_1/activation')
+    expect(activateInit?.method).toBe('POST')
+    expect(headers(activateInit).get('authorization')).toBe('Bearer account-jwt')
+    expect(headers(activateInit).get('idempotency-key')).toBe('activar-empresa-1')
+  })
+
   it('registra una cuenta con los datos de la persona titular y clave de idempotencia', async () => {
     const account = { publicAccountId: 'acct_1', name: 'Café Laurel', status: 'ACTIVE' }
     const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(account, 201))

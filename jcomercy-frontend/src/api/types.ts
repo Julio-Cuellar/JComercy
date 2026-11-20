@@ -63,6 +63,36 @@ export interface RegisteredAccount {
   status: string
 }
 
+export interface CreateCompanyRequest {
+  legalName: string
+  tradeName: string
+  rfc: string
+  taxRegime: string
+  incorporationDate: string
+  phone: string
+  email: string
+  website?: string
+  logoUrl?: string
+  fiscalAddress: {
+    calle: string
+    numeroExterior: string
+    numeroInterior?: string
+    colonia: string
+    codigoPostal: string
+    municipioAlcaldia: string
+    estado: string
+    pais: string
+  }
+}
+
+export interface RegisteredCompany {
+  publicCompanyId: string
+  publicAccountId: string
+  legalName: string
+  tradeName: string
+  status: string
+}
+
 export interface EnterCompanyRequest {
   password?: string
 }

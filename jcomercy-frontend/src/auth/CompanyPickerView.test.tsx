@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../api/http'
-import type { CompanyAccess } from '../api/types'
+import type { CompanyAccess, CreateCompanyRequest } from '../api/types'
 import { CompanyPickerView } from './CompanyPickerView'
 
 function deferred<T>() {
@@ -34,6 +34,42 @@ function renderPicker(companies: CompanyAccess[] = []) {
 }
 
 describe('CompanyPickerView', () => {
+  it('permite registrar la empresa propia y muestra el acceso después de crearla', async () => {
+    const user = userEvent.setup()
+    let companies: CompanyAccess[] = []
+    const loadCompanies = vi.fn(async () => companies)
+    const createCompany = vi.fn(async (_request: CreateCompanyRequest) => {
+      companies = [company()]
+    })
+    render(<CompanyPickerView loadCompanies={loadCompanies} createCompany={createCompany} enter={vi.fn()} signOut={vi.fn()} />)
+
+    await screen.findByText('Aún no tienes una empresa registrada.')
+    await user.click(screen.getByRole('button', { name: 'Crear empresa' }))
+    await user.type(screen.getByRole('textbox', { name: 'Nombre comercial' }), 'Café Laurel')
+    await user.type(screen.getByRole('textbox', { name: 'Razón social' }), 'Café Laurel SA')
+    await user.type(screen.getByRole('textbox', { name: 'RFC' }), 'CAL900101AA1')
+    await user.type(screen.getByRole('textbox', { name: 'Régimen fiscal' }), '601')
+    await user.type(screen.getByLabelText('Fecha de constitución'), '2020-01-15')
+    await user.type(screen.getByRole('textbox', { name: 'Teléfono' }), '5512345678')
+    await user.type(screen.getByRole('textbox', { name: 'Correo de la empresa' }), 'hola@cafelaurel.com')
+    await user.type(screen.getByRole('textbox', { name: 'Calle' }), 'Reforma')
+    await user.type(screen.getByRole('textbox', { name: 'Número exterior' }), '100')
+    await user.type(screen.getByRole('textbox', { name: 'Colonia' }), 'Juárez')
+    await user.type(screen.getByRole('textbox', { name: 'Código postal' }), '06600')
+    await user.type(screen.getByRole('textbox', { name: 'Municipio o alcaldía' }), 'Cuauhtémoc')
+    await user.type(screen.getByRole('textbox', { name: 'Estado' }), 'CDMX')
+    await user.clear(screen.getByRole('textbox', { name: 'País' }))
+    await user.type(screen.getByRole('textbox', { name: 'País' }), 'México')
+    await user.click(screen.getByRole('button', { name: 'Crear empresa' }))
+
+    await waitFor(() => expect(createCompany).toHaveBeenCalledWith(expect.objectContaining({
+      tradeName: 'Café Laurel', legalName: 'Café Laurel SA', rfc: 'CAL900101AA1',
+      fiscalAddress: expect.objectContaining({ calle: 'Reforma', codigoPostal: '06600', pais: 'México' }),
+    })))
+    expect(await screen.findByText('Café Laurel')).toBeVisible()
+    expect(loadCompanies).toHaveBeenCalledTimes(2)
+  })
+
   it('anuncia la carga con nombre accesible y permite cerrar sesión durante ella', async () => {
     const request = deferred<CompanyAccess[]>()
     const loadCompanies = vi.fn(() => request.promise)

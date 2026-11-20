@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CompanyPickerView } from './auth/CompanyPickerView'
 import {
   signIn,
@@ -12,7 +12,8 @@ import {
   type Session,
 } from './auth/session'
 import type { CompanyAccess } from './api/types'
-import { listBranches, registerAccount } from './api/companyManagement'
+import { activateCompany, createCompany, listBranches, registerAccount } from './api/companyManagement'
+import type { CreateCompanyRequest } from './api/types'
 import { listBranchWarehouses } from './api/inventory'
 import { branchLabel } from './ventas/catalog'
 import { allowedRoute, menuFor, routeForPath, routePath, type AppRoute } from './app/routes'
@@ -82,6 +83,7 @@ function Brand() {
 
 function App() {
   const [session, setSession] = useState<Session>({ state: 'signed-out' })
+  const pendingCompanyCreation = useRef<{ request: string; idempotencyKey: string; companyId?: string } | null>(null)
   const [activeCompany, setActiveCompany] = useState<CompanyAccess | null>(null)
   const [route, setRoute] = useState<AppRoute>(() => routeForPath(window.location.pathname))
   const [branchId, setBranchId] = useState('')
@@ -119,6 +121,22 @@ function App() {
 
   async function handleRegister(request: Parameters<typeof registerAccount>[1]) {
     await registerAccount(fetcher, request, window.crypto.randomUUID())
+  }
+
+  async function handleCreateCompany(request: CreateCompanyRequest) {
+    if (session.state !== 'account') throw new Error('Inicia sesión para crear tu empresa.')
+    const requestFingerprint = JSON.stringify(request)
+    let pending = pendingCompanyCreation.current
+    if (!pending || (!pending.companyId && pending.request !== requestFingerprint)) {
+      pending = { request: requestFingerprint, idempotencyKey: window.crypto.randomUUID() }
+      pendingCompanyCreation.current = pending
+    }
+    if (!pending.companyId) {
+      const created = await createCompany(fetcher, session.accountId, session.accountToken, request, pending.idempotencyKey)
+      pending.companyId = created.data.publicCompanyId
+    }
+    await activateCompany(fetcher, pending.companyId, session.accountToken, `${pending.idempotencyKey}-activation`)
+    pendingCompanyCreation.current = null
   }
 
   async function handleEnter(companyId: string, password?: string) {
@@ -162,11 +180,11 @@ function App() {
   }
 
   if (session.state === 'signed-out') {
-    return <SignInView signIn={handleSignIn} register={handleRegister} />
+    return <SignInView continueToCompany={handleSignIn} signIn={handleSignIn} register={handleRegister} />
   }
 
   if (session.state === 'account') {
-    return <CompanyPickerView enter={handleEnter} loadCompanies={() => loadCompanies(fetcher, session)} signOut={closeSession} />
+    return <CompanyPickerView createCompany={handleCreateCompany} enter={handleEnter} loadCompanies={() => loadCompanies(fetcher, session)} signOut={closeSession} />
   }
 
   const canChooseBranch = session.branchIds.length > 1

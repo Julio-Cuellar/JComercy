@@ -2,6 +2,7 @@ import { requestJson, type Fetcher, type JsonResponse } from './http'
 import type {
   AccountTokenResponse,
   AccountRegistrationRequest,
+  CreateCompanyRequest,
   BranchPage,
   CompanyAccess,
   CompanySessionResponse,
@@ -9,6 +10,7 @@ import type {
   LoginRequest,
   RefreshAccountTokenRequest,
   RegisteredAccount,
+  RegisteredCompany,
 } from './types'
 
 export function login(fetcher: Fetcher, request: LoginRequest): Promise<JsonResponse<AccountTokenResponse>> {
@@ -24,6 +26,29 @@ export function registerAccount(
     method: 'POST',
     body: request,
     idempotencyKey,
+  })
+}
+
+export function createCompany(
+  fetcher: Fetcher,
+  accountId: string,
+  accountToken: string,
+  request: CreateCompanyRequest,
+  idempotencyKey: string,
+): Promise<JsonResponse<RegisteredCompany>> {
+  return requestJson(fetcher, 'cm', `/api/v1/accounts/${encodeURIComponent(accountId)}/companies`, {
+    method: 'POST', token: accountToken, body: request, idempotencyKey,
+  })
+}
+
+export function activateCompany(
+  fetcher: Fetcher,
+  companyId: string,
+  accountToken: string,
+  idempotencyKey: string,
+): Promise<JsonResponse<RegisteredCompany>> {
+  return requestJson(fetcher, 'cm', `/api/v1/companies/${encodeURIComponent(companyId)}/activation`, {
+    method: 'POST', token: accountToken, idempotencyKey,
   })
 }
 

@@ -16,7 +16,8 @@ describe('SignInView', () => {
   it('permite crear una cuenta inicial y confirma que ya puede iniciar sesión', async () => {
     const user = userEvent.setup()
     const register = vi.fn().mockResolvedValue(undefined)
-    render(<SignInView signIn={vi.fn()} register={register} />)
+    const continueToCompany = vi.fn().mockResolvedValue(undefined)
+    render(<SignInView signIn={vi.fn()} register={register} continueToCompany={continueToCompany} />)
 
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
     await user.type(screen.getByRole('textbox', { name: 'Nombre de la cuenta' }), 'Café Laurel')
@@ -38,8 +39,9 @@ describe('SignInView', () => {
         phoneNumber: '5512345678', email: 'ana@example.com', state: 'CDMX', address: 'Calle Uno 12', password: 'clave-segura',
       },
     }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Cuenta creada. Ya puedes iniciar sesión.')
-    await user.click(screen.getByRole('button', { name: 'Volver a iniciar sesión' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Cuenta creada. Vamos a preparar el registro de tu empresa.')
+    expect(continueToCompany).toHaveBeenCalledWith({ email: 'ana@example.com', password: 'clave-segura' })
+    await user.click(screen.getByRole('button', { name: 'Volver al acceso' }))
     expect(screen.getByRole('heading', { name: 'Inicia sesión' })).toBeVisible()
   })
 
