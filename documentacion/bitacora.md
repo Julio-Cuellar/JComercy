@@ -1574,6 +1574,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** centraliza colores existentes, sin cambiar el valor visible ni el comportamiento.
 - **Sin verificar:** contraste sobre todos los estados dinámicos en hardware real; las capturas se tomaron en escritorio.
 
+### BIT-114 · Legibilidad de rutas y pantallas (T6)
+
+- **Qué se hizo:** se sustituyó el ternario de pantallas de `App.tsx` por un `switch` de rutas, se partieron líneas largas en las seis vistas solicitadas y se simplificó la clase duplicada de `ProductButton`. La búsqueda del POS ahora obtiene su nombre de la etiqueta visible, sin `aria-label` ni `role` redundantes.
+- **Cómo se hizo:** antes del refactor, la suite completa pasó con 22 archivos y 276 pruebas. Se agregaron cinco casos de caracterización de ruta directa y permiso; `App.test.tsx` pasó 11/11 sobre el código anterior al refactor. Después, `./docker-node.sh npm test -- --run` pasó 22 archivos y 281 pruebas. `./docker-node.sh npm run lint` terminó con 0 errores y las mismas 2 advertencias preexistentes en `preview-auth.tsx`. Se usó Prettier temporal dentro de Docker Node para partir JSX y expresiones; no se agregó dependencia al manifiesto.
+- **Afectaciones:** las rutas conservan el componente y permisos asociados; cambia el nombre accesible de la búsqueda de «Buscar producto para vender» a «Buscar producto», igual que su etiqueta visible. Se actualizó la consulta de su prueba.
+- **Sin verificar:** no se hizo una segunda revisión visual de todas las pantallas porque el refactor solo reordena JSX y formato; la verificación responsive y de accesibilidad está prevista en T8.
+
 ### ERR-066 · La activación de un almacén compartido muestra un error genérico si no tiene sucursales autorizadas
 
 - **De qué trata:** al activar un almacén con servicio «Toda la empresa» sin acceso concedido a ninguna sucursal, Inventory responde 409 con la condición de dominio, pero la pantalla muestra «No pudimos activar el almacén. Revisa tu conexión e inténtalo de nuevo».

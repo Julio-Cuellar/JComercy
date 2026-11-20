@@ -8,6 +8,7 @@ const accountToken = jwt(claims())
 const companyToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1'], permissions: 'sales.create' }))
 const companyInventoryToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1'], permissions: 'inventory.stock.read' }))
 const companySalesToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1'], permissions: 'sales.read sales.cancel' }))
+const companyProductsToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1'], permissions: 'inventory.products.read' }))
 const companyBranchesReadToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1', 'branch_2'], permissions: 'branches.read inventory.stock.read' }))
 const companyWarehousesReadToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1', 'branch_2'], permissions: 'inventory.warehouses.read' }))
 const companyAccess = [{ publicCompanyId: 'company_1', tradeName: 'Pan del Centro', logoUrl: '', status: 'ACTIVE', relationship: 'OWNER', roles: [], passwordProtected: false }]
@@ -23,6 +24,9 @@ function mockBackend(selectedCompanyToken = companyToken, options: {
     if (path.endsWith('/company_1/session')) return jsonResponse({ accessToken: selectedCompanyToken, tokenType: 'Bearer', expiresIn: 3600, publicCompanyId: 'company_1' })
     if (path.endsWith('/companies/company_1/branches')) return jsonResponse({ items: options.branches ?? [], page: { limit: 20, nextCursor: null } })
     if (path.endsWith('/companies/company_1/products')) return jsonResponse([])
+    if (path.endsWith('/companies/company_1/warehouses')) return jsonResponse([])
+    if (path.endsWith('/companies/company_1/stock/availability')) return jsonResponse([])
+    if (path.endsWith('/companies/company_1/prices')) return jsonResponse([])
     if (path.endsWith('/branches/branch_1/warehouses')) return jsonResponse(options.warehousesByBranch?.branch_1 ?? [])
     if (path.endsWith('/branches/branch_2/warehouses')) return jsonResponse(options.warehousesByBranch?.branch_2 ?? [])
     if (path.endsWith('/companies/company_1/stock/balances')) return jsonResponse([])
@@ -48,6 +52,21 @@ describe('aplicación', () => {
     vi.unstubAllGlobals()
     window.localStorage.clear()
     window.history.replaceState(null, '', '/')
+  })
+
+  it.each([
+    ['/productos', companyProductsToken, 'Productos'],
+    ['/almacenes', companyWarehousesReadToken, 'Almacenes'],
+    ['/inventario', companyInventoryToken, 'Inventario'],
+    ['/vender', companyToken, 'Punto de venta'],
+    ['/ventas', companySalesToken, 'Ventas'],
+  ])('muestra %s con el permiso de su ruta', async (path, token, heading) => {
+    mockBackend(token)
+    window.history.replaceState(null, '', path)
+    render(<App />)
+    await enterCompany()
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: heading })).toBeVisible())
   })
 
   it('entra al negocio, muestra solo lo permitido y cierra la sesión completa', async () => {

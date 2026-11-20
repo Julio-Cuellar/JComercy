@@ -55,7 +55,7 @@ describe('PointOfSaleView', () => {
     expect(screen.getByText(/Este producto está inactivo/)).toBeVisible()
     expect(screen.getByText(/requiere control por lote o serie/)).toBeVisible()
     expect(screen.getByText(/no tiene precio/)).toBeVisible()
-    await user.type(screen.getByRole('searchbox', { name: 'Buscar producto para vender' }), 'CAF')
+    await user.type(screen.getByRole('textbox', { name: 'Buscar producto' }), 'CAF')
     expect(screen.getByRole('button', { name: 'Agregar Café' })).toBeVisible()
     expect(screen.queryByText('Té')).not.toBeInTheDocument()
   })

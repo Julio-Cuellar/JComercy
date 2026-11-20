@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CompanyPickerView } from './auth/CompanyPickerView'
-import { signIn, loadCompanies, enterCompanySession, reenterCompany, signOut, can, type AccountSession, type CompanySession, type Session } from './auth/session'
+import {
+  signIn,
+  loadCompanies,
+  enterCompanySession,
+  reenterCompany,
+  signOut,
+  can,
+  type AccountSession,
+  type CompanySession,
+  type Session,
+} from './auth/session'
 import type { CompanyAccess } from './api/types'
 import { listBranches } from './api/companyManagement'
 import { listBranchWarehouses } from './api/inventory'
@@ -32,9 +42,11 @@ async function loadBranchLabels(session: CompanySession): Promise<Record<string,
   if (can(session, 'branches.read')) {
     try {
       const response = await listBranches(fetcher, session.companyId, session.companyToken)
-      return Object.fromEntries(response.data.items
-        .map((branch) => [branch.publicBranchId, branch.name?.trim() ?? ''] as const)
-        .filter(([branchId, name]) => session.branchIds.includes(branchId) && name))
+      return Object.fromEntries(
+        response.data.items
+          .map((branch) => [branch.publicBranchId, branch.name?.trim() ?? ''] as const)
+          .filter(([branchId, name]) => session.branchIds.includes(branchId) && name)
+      )
     } catch {
       return {}
     }
@@ -42,23 +54,30 @@ async function loadBranchLabels(session: CompanySession): Promise<Record<string,
 
   if (!can(session, 'inventory.warehouses.read')) return {}
 
-  const labels = await Promise.all(session.branchIds.map(async (branchId) => {
-    try {
-      const response = await listBranchWarehouses(fetcher, branchId, session.companyToken)
-      const label = branchLabel(response.data, branchId)
-      return label === 'Tu sucursal' ? null : [branchId, label] as const
-    } catch {
-      return null
-    }
-  }))
+  const labels = await Promise.all(
+    session.branchIds.map(async (branchId) => {
+      try {
+        const response = await listBranchWarehouses(fetcher, branchId, session.companyToken)
+        const label = branchLabel(response.data, branchId)
+        return label === 'Tu sucursal' ? null : ([branchId, label] as const)
+      } catch {
+        return null
+      }
+    })
+  )
   return Object.fromEntries(labels.filter((label): label is readonly [string, string] => label !== null))
 }
 
 function Brand() {
-  return <div className="brand-lockup">
-    <svg aria-hidden="true" className="tag-mark" viewBox="0 0 32 32"><rect fill="var(--azul)" height="18" rx="5" transform="rotate(45 16 16)" width="18" x="7" y="7" /><circle cx="16" cy="9.5" fill="var(--papel)" r="2" /></svg>
-    <span>JComercy</span>
-  </div>
+  return (
+    <div className="brand-lockup">
+      <svg aria-hidden="true" className="tag-mark" viewBox="0 0 32 32">
+        <rect fill="var(--azul)" height="18" rx="5" transform="rotate(45 16 16)" width="18" x="7" y="7" />
+        <circle cx="16" cy="9.5" fill="var(--papel)" r="2" />
+      </svg>
+      <span>JComercy</span>
+    </div>
+  )
 }
 
 function App() {
@@ -84,12 +103,15 @@ function App() {
 
   const visibleItems = useMemo(() => menuFor(session), [session])
 
-  const runCompany = useCallback(async <T,>(request: (current: CompanySession) => Promise<T>): Promise<T> => {
-    if (session.state !== 'company') throw new Error('Necesitas entrar a una empresa para continuar.')
-    const result = await runWithCompanySession(session, request, (current) => reenterCompany(fetcher, current))
-    if (result.session !== session) setSession(result.session)
-    return result.data
-  }, [session])
+  const runCompany = useCallback(
+    async <T,>(request: (current: CompanySession) => Promise<T>): Promise<T> => {
+      if (session.state !== 'company') throw new Error('Necesitas entrar a una empresa para continuar.')
+      const result = await runWithCompanySession(session, request, (current) => reenterCompany(fetcher, current))
+      if (result.session !== session) setSession(result.session)
+      return result.data
+    },
+    [session]
+  )
 
   async function handleSignIn(credentials: { email: string; password: string }) {
     setSession(await signIn(fetcher, credentials))
@@ -102,7 +124,7 @@ function App() {
     const entered = await enterCompanySession(fetcher, session, companyId, password === undefined ? {} : { password })
     const labels = await loadBranchLabels(entered)
     const savedBranch = window.localStorage.getItem(branchPreferenceKey(entered.companyId))
-    setBranchId(savedBranch && entered.branchIds.includes(savedBranch) ? savedBranch : entered.branchIds[0] ?? '')
+    setBranchId(savedBranch && entered.branchIds.includes(savedBranch) ? savedBranch : (entered.branchIds[0] ?? ''))
     setBranchLabels(labels)
     setActiveCompany(selected)
     setSession(entered)
@@ -140,69 +162,198 @@ function App() {
   }
 
   if (session.state === 'account') {
-    return <CompanyPickerView
-      enter={handleEnter}
-      loadCompanies={() => loadCompanies(fetcher, session)}
-      signOut={closeSession}
-    />
+    return <CompanyPickerView enter={handleEnter} loadCompanies={() => loadCompanies(fetcher, session)} signOut={closeSession} />
   }
 
   const canChooseBranch = session.branchIds.length > 1
   const pageTitle = visibleItems.find((item) => item.route === route)?.label
 
-  return <div className="app-shell">
-    <a className="skip-link" href="#main-content">Saltar al contenido</a>
-    <aside className="sidebar">
-      <Brand />
-      <button className="company-switcher" onClick={returnToPicker} type="button">
-        {activeCompany?.logoUrl ? <img alt="" className="company-avatar" src={activeCompany.logoUrl} /> : <span aria-hidden="true" className="company-avatar">{activeCompany?.tradeName.slice(0, 1).toLocaleUpperCase('es') ?? 'J'}</span>}
-        <span className="company-switcher-copy"><small>Empresa activa</small><strong>{activeCompany?.tradeName ?? 'Tu empresa'}</strong></span>
-        <span aria-hidden="true" className="switch-mark">⌄</span>
-      </button>
-      <nav aria-label="Navegación principal" className="primary-nav">
-        {visibleItems.map((item) => <button aria-current={route === item.route ? 'page' : undefined} className={`nav-item ${route === item.route ? 'is-active' : ''}`} key={item.route} onClick={() => navigate(item.route)} type="button">{item.label}</button>)}
-      </nav>
-      <div className="sidebar-bottom">
-        <p className="access-label">{activeCompany?.relationship === 'OWNER' ? 'Dueña o dueño' : 'Tu acceso'}</p>
-        <button className="nav-item quiet-action" onClick={returnToPicker} type="button">Cambiar empresa</button>
-        <button className="nav-item quiet-action" onClick={closeSession} type="button">Cerrar sesión</button>
-      </div>
-    </aside>
-    <main className="main-shell" id="main-content">
-      <header className="topbar">
-        <div className="topbar-context"><span>{activeCompany?.tradeName ?? 'JComercy'}</span><strong>{pageTitle ?? 'Acceso'}</strong></div>
-        {canChooseBranch ? <label className="branch-select"><span>Sucursal activa</span><select aria-label="Sucursal activa" onChange={(event) => chooseBranch(event.target.value)} value={branchId}>{session.branchIds.map((id, index) => <option key={id} value={id}>{branchLabels[id] ?? `Sucursal ${index + 1}`}</option>)}</select></label> : session.branchIds.length === 1 ? <p className="branch-single">Sucursal activa · 1 asignada</p> : null}
-      </header>
-      <section className="content-area">
-        {allowedRoute(route, session) ? route === 'inicio' ? <HomeView items={visibleItems} onNavigate={navigate} /> : route === 'productos' ? <ProductsView session={session} runCompany={runCompany} canCreate={can(session, 'inventory.products.manage')} canSetPrice={can(session, 'sales.prices.write')} canReadPrice={can(session, 'sales.read')} canReadStock={can(session, 'inventory.stock.read')} /> : route === 'almacenes' ? <WarehousesView session={session} runCompany={runCompany} canManage={can(session, 'inventory.warehouses.manage')} canRead={can(session, 'inventory.warehouses.read')} /> : route === 'inventario' ? <InventoryView session={session} runCompany={runCompany} branchId={branchId} canRead={can(session, 'inventory.stock.read')} canWrite={can(session, 'inventory.stock.write')} canAdjust={can(session, 'inventory.stock.adjust')} /> : route === 'vender' ? <PointOfSaleView session={session} runCompany={runCompany} branchId={branchId} canReadStock={can(session, 'inventory.stock.read')} onNavigate={navigate} /> : route === 'ventas' ? <SalesView session={session} runCompany={runCompany} branchId={branchId} canCancel={can(session, 'sales.cancel')} /> : <ComingSoon route={route} /> : <AccessDenied onHome={() => navigate('inicio')} />}
-      </section>
-    </main>
-  </div>
+  function renderRoute(currentRoute: AppRoute) {
+    switch (currentRoute) {
+      case 'inicio':
+        return <HomeView items={visibleItems} onNavigate={navigate} />
+      case 'productos':
+        return (
+          <ProductsView
+            session={session}
+            runCompany={runCompany}
+            canCreate={can(session, 'inventory.products.manage')}
+            canSetPrice={can(session, 'sales.prices.write')}
+            canReadPrice={can(session, 'sales.read')}
+            canReadStock={can(session, 'inventory.stock.read')}
+          />
+        )
+      case 'almacenes':
+        return (
+          <WarehousesView
+            session={session}
+            runCompany={runCompany}
+            canManage={can(session, 'inventory.warehouses.manage')}
+            canRead={can(session, 'inventory.warehouses.read')}
+          />
+        )
+      case 'inventario':
+        return (
+          <InventoryView
+            session={session}
+            runCompany={runCompany}
+            branchId={branchId}
+            canRead={can(session, 'inventory.stock.read')}
+            canWrite={can(session, 'inventory.stock.write')}
+            canAdjust={can(session, 'inventory.stock.adjust')}
+          />
+        )
+      case 'vender':
+        return (
+          <PointOfSaleView
+            session={session}
+            runCompany={runCompany}
+            branchId={branchId}
+            canReadStock={can(session, 'inventory.stock.read')}
+            onNavigate={navigate}
+          />
+        )
+      case 'ventas':
+        return <SalesView session={session} runCompany={runCompany} branchId={branchId} canCancel={can(session, 'sales.cancel')} />
+      default:
+        return <ComingSoon route={currentRoute} />
+    }
+  }
+
+  return (
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Saltar al contenido
+      </a>
+      <aside className="sidebar">
+        <Brand />
+        <button className="company-switcher" onClick={returnToPicker} type="button">
+          {activeCompany?.logoUrl ? (
+            <img alt="" className="company-avatar" src={activeCompany.logoUrl} />
+          ) : (
+            <span aria-hidden="true" className="company-avatar">
+              {activeCompany?.tradeName.slice(0, 1).toLocaleUpperCase('es') ?? 'J'}
+            </span>
+          )}
+          <span className="company-switcher-copy">
+            <small>Empresa activa</small>
+            <strong>{activeCompany?.tradeName ?? 'Tu empresa'}</strong>
+          </span>
+          <span aria-hidden="true" className="switch-mark">
+            ⌄
+          </span>
+        </button>
+        <nav aria-label="Navegación principal" className="primary-nav">
+          {visibleItems.map((item) => (
+            <button
+              aria-current={route === item.route ? 'page' : undefined}
+              className={`nav-item ${route === item.route ? 'is-active' : ''}`}
+              key={item.route}
+              onClick={() => navigate(item.route)}
+              type="button"
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <p className="access-label">{activeCompany?.relationship === 'OWNER' ? 'Dueña o dueño' : 'Tu acceso'}</p>
+          <button className="nav-item quiet-action" onClick={returnToPicker} type="button">
+            Cambiar empresa
+          </button>
+          <button className="nav-item quiet-action" onClick={closeSession} type="button">
+            Cerrar sesión
+          </button>
+        </div>
+      </aside>
+      <main className="main-shell" id="main-content">
+        <header className="topbar">
+          <div className="topbar-context">
+            <span>{activeCompany?.tradeName ?? 'JComercy'}</span>
+            <strong>{pageTitle ?? 'Acceso'}</strong>
+          </div>
+          {canChooseBranch ? (
+            <label className="branch-select">
+              <span>Sucursal activa</span>
+              <select aria-label="Sucursal activa" onChange={(event) => chooseBranch(event.target.value)} value={branchId}>
+                {session.branchIds.map((id, index) => (
+                  <option key={id} value={id}>
+                    {branchLabels[id] ?? `Sucursal ${index + 1}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : session.branchIds.length === 1 ? (
+            <p className="branch-single">Sucursal activa · 1 asignada</p>
+          ) : null}
+        </header>
+        <section className="content-area">
+          {allowedRoute(route, session) ? renderRoute(route) : <AccessDenied onHome={() => navigate('inicio')} />}
+        </section>
+      </main>
+    </div>
+  )
 }
 
 function HomeView({ items, onNavigate }: { items: ReturnType<typeof menuFor>; onNavigate: (route: AppRoute) => void }) {
-  return <section className="home-view" aria-labelledby="home-title">
-    <p className="eyebrow">Tu operación</p>
-    <h1 id="home-title">¿Qué necesitas hacer?</h1>
-    <p className="home-intro">Elige una parte de tu negocio para continuar.</p>
-    <nav aria-label="Accesos disponibles" className="shortcut-list">
-      {items.filter((item) => item.route !== 'inicio').map((item) => <button className="shortcut-row" key={item.route} onClick={() => onNavigate(item.route)} type="button"><span>{item.label}</span><span aria-hidden="true">›</span></button>)}
-    </nav>
-    {items.length === 1 && <p className="empty-access">No hay otras áreas disponibles para tu acceso. Pide a quien administra la cuenta que te dé acceso si lo necesitas.</p>}
-  </section>
+  return (
+    <section className="home-view" aria-labelledby="home-title">
+      <p className="eyebrow">Tu operación</p>
+      <h1 id="home-title">¿Qué necesitas hacer?</h1>
+      <p className="home-intro">Elige una parte de tu negocio para continuar.</p>
+      <nav aria-label="Accesos disponibles" className="shortcut-list">
+        {items
+          .filter((item) => item.route !== 'inicio')
+          .map((item) => (
+            <button className="shortcut-row" key={item.route} onClick={() => onNavigate(item.route)} type="button">
+              <span>{item.label}</span>
+              <span aria-hidden="true">›</span>
+            </button>
+          ))}
+      </nav>
+      {items.length === 1 && (
+        <p className="empty-access">
+          No hay otras áreas disponibles para tu acceso. Pide a quien administra la cuenta que te dé acceso si lo necesitas.
+        </p>
+      )}
+    </section>
+  )
 }
 
 function ComingSoon({ route }: { route: AppRoute }) {
   const title = menuItemsLabel(route)
-  return <section className="simple-view" aria-labelledby="page-title"><p className="eyebrow">Tu operación</p><h1 id="page-title">{title}</h1><p>Esta parte estará disponible en una siguiente etapa.</p></section>
+  return (
+    <section className="simple-view" aria-labelledby="page-title">
+      <p className="eyebrow">Tu operación</p>
+      <h1 id="page-title">{title}</h1>
+      <p>Esta parte estará disponible en una siguiente etapa.</p>
+    </section>
+  )
 }
 
 function menuItemsLabel(route: AppRoute) {
-  return ({ inicio: 'Inicio', productos: 'Productos', almacenes: 'Almacenes', inventario: 'Inventario', vender: 'Punto de venta', ventas: 'Ventas' } as const)[route]
+  return (
+    {
+      inicio: 'Inicio',
+      productos: 'Productos',
+      almacenes: 'Almacenes',
+      inventario: 'Inventario',
+      vender: 'Punto de venta',
+      ventas: 'Ventas',
+    } as const
+  )[route]
 }
 
 function AccessDenied({ onHome }: { onHome: () => void }) {
-  return <section className="simple-view access-denied" aria-labelledby="denied-title"><h1 id="denied-title">No tienes acceso a esto</h1><p>Pide acceso a quien administra la cuenta.</p><button className="button button-primary" onClick={onHome} type="button">Volver a Inicio</button></section>
+  return (
+    <section className="simple-view access-denied" aria-labelledby="denied-title">
+      <h1 id="denied-title">No tienes acceso a esto</h1>
+      <p>Pide acceso a quien administra la cuenta.</p>
+      <button className="button button-primary" onClick={onHome} type="button">
+        Volver a Inicio
+      </button>
+    </section>
+  )
 }
 
 export default App
