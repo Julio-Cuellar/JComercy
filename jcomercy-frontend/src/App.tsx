@@ -168,53 +168,60 @@ function App() {
   const canChooseBranch = session.branchIds.length > 1
   const pageTitle = visibleItems.find((item) => item.route === route)?.label
 
-  function renderRoute(currentRoute: AppRoute) {
+  function renderRoute(currentRoute: AppRoute, currentSession: CompanySession) {
     switch (currentRoute) {
       case 'inicio':
         return <HomeView items={visibleItems} onNavigate={navigate} />
       case 'productos':
         return (
           <ProductsView
-            session={session}
+            session={currentSession}
             runCompany={runCompany}
-            canCreate={can(session, 'inventory.products.manage')}
-            canSetPrice={can(session, 'sales.prices.write')}
-            canReadPrice={can(session, 'sales.read')}
-            canReadStock={can(session, 'inventory.stock.read')}
+            canCreate={can(currentSession, 'inventory.products.manage')}
+            canSetPrice={can(currentSession, 'sales.prices.write')}
+            canReadPrice={can(currentSession, 'sales.read')}
+            canReadStock={can(currentSession, 'inventory.stock.read')}
           />
         )
       case 'almacenes':
         return (
           <WarehousesView
-            session={session}
+            session={currentSession}
             runCompany={runCompany}
-            canManage={can(session, 'inventory.warehouses.manage')}
-            canRead={can(session, 'inventory.warehouses.read')}
+            canManage={can(currentSession, 'inventory.warehouses.manage')}
+            canRead={can(currentSession, 'inventory.warehouses.read')}
           />
         )
       case 'inventario':
         return (
           <InventoryView
-            session={session}
+            session={currentSession}
             runCompany={runCompany}
             branchId={branchId}
-            canRead={can(session, 'inventory.stock.read')}
-            canWrite={can(session, 'inventory.stock.write')}
-            canAdjust={can(session, 'inventory.stock.adjust')}
+            canRead={can(currentSession, 'inventory.stock.read')}
+            canWrite={can(currentSession, 'inventory.stock.write')}
+            canAdjust={can(currentSession, 'inventory.stock.adjust')}
           />
         )
       case 'vender':
         return (
           <PointOfSaleView
-            session={session}
+            session={currentSession}
             runCompany={runCompany}
             branchId={branchId}
-            canReadStock={can(session, 'inventory.stock.read')}
+            canReadStock={can(currentSession, 'inventory.stock.read')}
             onNavigate={navigate}
           />
         )
       case 'ventas':
-        return <SalesView session={session} runCompany={runCompany} branchId={branchId} canCancel={can(session, 'sales.cancel')} />
+        return (
+          <SalesView
+            session={currentSession}
+            runCompany={runCompany}
+            branchId={branchId}
+            canCancel={can(currentSession, 'sales.cancel')}
+          />
+        )
       default:
         return <ComingSoon route={currentRoute} />
     }
@@ -288,7 +295,7 @@ function App() {
           ) : null}
         </header>
         <section className="content-area">
-          {allowedRoute(route, session) ? renderRoute(route) : <AccessDenied onHome={() => navigate('inicio')} />}
+          {allowedRoute(route, session) ? renderRoute(route, session) : <AccessDenied onHome={() => navigate('inicio')} />}
         </section>
       </main>
     </div>

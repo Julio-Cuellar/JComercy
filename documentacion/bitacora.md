@@ -1589,6 +1589,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** los datos sintéticos permanecen en la base H2 mientras sigan activos los servicios. El listado de inventario muestra 5 G existentes y 0 apartados, pero «Disponible NaN G»; corresponde a ERR-067. La navegación móvil recortada se registra en ERR-068.
 - **Sin verificar:** lector de pantalla real; entrega de eventos Outbox/RabbitMQ; diferencias frente a PostgreSQL; navegadores físicos y otros tamaños móviles.
 
+### BIT-116 · Estrechamiento de sesión en el render de rutas
+
+- **Qué se hizo:** se tipó la sesión que recibe `renderRoute` como `CompanySession`, para que las props de cada pantalla reflejen el estado ya validado al entrar en la rama de empresa.
+- **Cómo se hizo:** el primer `./docker-node.sh npm run build` de T9 detectó 5 errores TS2322 porque el helper local capturaba el tipo unión `Session`. Se pasó la sesión de empresa como parámetro explícito. GREEN: `./docker-node.sh npm test -- --run` pasó 22 archivos y 281 pruebas; `npm run build` compiló TypeScript y generó el bundle; `npm run lint` terminó con 0 errores y 2 advertencias conocidas en `preview-auth.tsx`.
+- **Afectaciones:** solo tipos internos de `App.tsx`; conserva las rutas, props y permisos existentes.
+- **Sin verificar:** ninguno adicional al alcance de este ajuste de tipos; la suite de backend finaliza en T9.
+
 ### ERR-066 · La activación de un almacén compartido muestra un error genérico si no tiene sucursales autorizadas
 
 - **De qué trata:** al activar un almacén con servicio «Toda la empresa» sin acceso concedido a ninguna sucursal, Inventory responde 409 con la condición de dominio, pero la pantalla muestra «No pudimos activar el almacén. Revisa tu conexión e inténtalo de nuevo».
