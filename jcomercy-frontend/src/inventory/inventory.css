@@ -1,6 +1,6 @@
 .inventory-view { display: grid; gap: 20px; }
 .inventory-header h1 { font-size: clamp(28px, 4vw, 36px); line-height: 1.15; }
-.inventory-intro { margin-top: 7px; color: #50636B; font-size: 15px; }
+.inventory-intro { margin-top: 7px; color: var(--color-text-2); font-size: 15px; }
 .inventory-actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .inventory-actions .button { min-height: 43px; }
 .inventory-actions .button-secondary, .inventory-form-actions .button-secondary { border: 1px solid var(--tinta); background: transparent; color: var(--tinta); }
@@ -8,13 +8,13 @@
 .inventory-form-panel { padding: 20px 0; border-top: 1px solid var(--linea-fuerte); border-bottom: 1px solid var(--linea-fuerte); }
 .inventory-form-heading { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
 .inventory-form-heading h2 { font-size: 21px; }
-.inventory-form-heading p { margin-top: 4px; color: #50636B; }
+.inventory-form-heading p { margin-top: 4px; color: var(--color-text-2); }
 .inventory-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 18px; }
 .inventory-form > label { display: grid; gap: 6px; font-weight: 700; }
 .inventory-form input, .inventory-form select, .movement-heading select { width: 100%; min-height: 43px; padding: 8px 11px; border: 2px solid var(--linea-fuerte); border-radius: var(--radio-chico); background: var(--papel-alto); color: var(--tinta); }
 .inventory-form input:focus, .inventory-form select:focus, .movement-heading select:focus { border-color: var(--azul); outline: none; }
 .inventory-form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 9px; padding-top: 4px; }
-.inventory-state, .inventory-empty { padding: 19px 0; border-top: 1px solid var(--linea); color: #50636B; line-height: 1.5; }
+.inventory-state, .inventory-empty { padding: 19px 0; border-top: 1px solid var(--linea); color: var(--color-text-2); line-height: 1.5; }
 .inventory-empty h2 { color: var(--tinta); font-size: 20px; }
 .inventory-empty p { margin-top: 5px; }
 .inventory-feedback { padding: 9px 0 9px 12px; border-left: 3px solid var(--verde); color: var(--tinta); }
@@ -23,23 +23,23 @@
 .stock-row { display: grid; grid-template-columns: minmax(190px, 1.3fr) repeat(3, minmax(105px, .7fr)); gap: 18px; align-items: center; padding: 16px 4px; border-bottom: 1px solid var(--linea); }
 .stock-row-main { display: grid; justify-items: start; gap: 4px; }
 .stock-row-main h2 { font-size: 17px; }
-.stock-row-main code { color: #50636B; font-family: var(--mono); font-size: 12px; }
-.stock-row-main > span { color: #50636B; font-size: 13px; }
+.stock-row-main code { color: var(--color-text-2); font-family: var(--mono); font-size: 12px; }
+.stock-row-main > span { color: var(--color-text-2); font-size: 13px; }
 .stock-amount { display: grid; gap: 3px; }
-.stock-amount > span { color: #50636B; font-size: 12px; }
+.stock-amount > span { color: var(--color-text-2); font-size: 12px; }
 .stock-amount strong { font-size: 15px; }
-.stock-amount small { color: #50636B; font-size: 12px; font-weight: 600; }
+.stock-amount small { color: var(--color-text-2); font-size: 12px; font-weight: 600; }
 .movement-section { margin-top: 8px; }
 .movement-heading { display: flex; align-items: end; justify-content: space-between; gap: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--linea-fuerte); }
 .movement-heading h2 { font-size: 21px; }
-.movement-heading p { margin-top: 3px; color: #50636B; font-size: 14px; }
+.movement-heading p { margin-top: 3px; color: var(--color-text-2); font-size: 14px; }
 .movement-heading label { display: grid; width: min(100%, 300px); gap: 5px; font-weight: 700; }
 .movement-list { display: grid; padding: 0; margin: 0; list-style: none; }
 .movement-list li { display: grid; grid-template-columns: minmax(190px, 1fr) auto auto; gap: 18px; align-items: center; padding: 13px 4px; border-bottom: 1px solid var(--linea); }
 .movement-list li > div { display: grid; gap: 3px; }
-.movement-list li > div span { color: #50636B; font-size: 13px; }
+.movement-list li > div span { color: var(--color-text-2); font-size: 13px; }
 .movement-list li > strong { font-size: 14px; }
-.movement-list code { color: #50636B; font-family: var(--mono); font-size: 12px; }
+.movement-list code { color: var(--color-text-2); font-family: var(--mono); font-size: 12px; }
 
 @media (max-width: 720px) {
   .inventory-form { grid-template-columns: 1fr; }

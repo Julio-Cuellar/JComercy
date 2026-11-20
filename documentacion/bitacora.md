@@ -1567,6 +1567,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** lectura adicional de sucursales solo con `branches.read`; sin ese permiso, lectura de almacenes de las sucursales asignadas solo si hay `inventory.warehouses.read`. No cambia el token ni las asignaciones.
 - **Sin verificar:** cuentas con más de 20 sucursales, que requieren recorrer las páginas de `BranchPage`.
 
+### BIT-113 · Colores de texto por token (T5)
+
+- **Qué se hizo:** en los CSS de POS, ventas, inventario, almacenes y productos, `#50636B` ahora usa `var(--color-text-2)`. Se agregaron `--color-status-active-text` (`#1F7A56`) y `--color-status-pending-text` (`#2E6FA8`) a `index.css` y se reemplazaron sus repeticiones.
+- **Cómo se hizo:** capturas del mismo negocio de prueba en Productos y Punto de venta antes y después; ambas pantallas conservaron su apariencia. Con `docker-node.sh`: `npm test` pasó con 22 archivos y 276 pruebas; `npm run lint` terminó con 0 errores y 2 advertencias en `src/preview-auth.tsx`; `npm run build` generó el bundle correctamente.
+- **Afectaciones:** centraliza colores existentes, sin cambiar el valor visible ni el comportamiento.
+- **Sin verificar:** contraste sobre todos los estados dinámicos en hardware real; las capturas se tomaron en escritorio.
+
 ### ERR-066 · La activación de un almacén compartido muestra un error genérico si no tiene sucursales autorizadas
 
 - **De qué trata:** al activar un almacén con servicio «Toda la empresa» sin acceso concedido a ninguna sucursal, Inventory responde 409 con la condición de dominio, pero la pantalla muestra «No pudimos activar el almacén. Revisa tu conexión e inténtalo de nuevo».
