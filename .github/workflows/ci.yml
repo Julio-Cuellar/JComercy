@@ -107,3 +107,25 @@ jobs:
           name: surefire-reports-rabbitmq
           path: '**/target/surefire-reports'
           if-no-files-found: ignore
+
+  # El jar de la aplicación única, el que de verdad se despliega, contra un PostgreSQL y un RabbitMQ reales: arranca,
+  # recorre entrar → producto → almacén → entrada → venta → cancelación y comprueba que llegan eventos a las colas de los
+  # tres módulos. Ninguna de las pruebas de `test`, `postgres` o `rabbitmq` ejecuta el jar empaquetado.
+  jar:
+    name: jar
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Versión de Docker
+        run: docker version --format 'servidor {{.Server.Version}}'
+
+      - name: Recorrido contra el jar, PostgreSQL y RabbitMQ
+        run: e2e/recorrido-jar/ejecutar.sh
