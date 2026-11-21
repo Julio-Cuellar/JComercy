@@ -1,14 +1,18 @@
 package com.jcode.jcomercy.inventory.infra.security;
 
-import com.jcode.jcomercy.core.authorization.Permissions;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.Warehouse;
 import com.jcode.jcomercy.inventory.domain.port.WarehouseBranchAccessRepositoryPort;
+import com.jcode.jcomercy.resourcesecurity.JwtContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
+/**
+ * La autorización base del token de empresa, ampliada con lo propio de inventario: el acceso por almacén y los permisos
+ * heredados del primer JWT local. Es el único bean de autorización de la aplicación; la base compartida no lo es.
+ */
 @Component
-public class JwtAuthorizationService {
+public class JwtAuthorizationService extends com.jcode.jcomercy.resourcesecurity.JwtAuthorizationService {
     private static final String PERMISSION_PREFIX = "PERM_";
 
     private final WarehouseBranchAccessRepositoryPort accessRepository;
@@ -22,23 +26,11 @@ public class JwtAuthorizationService {
         this.accessRepository = accessRepository;
     }
 
-    public boolean canAccessCompany(Authentication authentication, String companyId) {
-        return JwtContext.from(authentication).canAccessCompany(companyId);
-    }
-
-    public boolean canAccessBranch(Authentication authentication, String branchId) {
-        return JwtContext.from(authentication).canAccessBranch(branchId);
-    }
-
+    @Override
     public boolean hasPermission(Authentication authentication, String permission) {
+        if (super.hasPermission(authentication, permission)) return true;
         if (authentication == null || permission == null) return false;
-        String normalized = permission.toUpperCase().replace('.', '_');
-        boolean direct = authentication.getAuthorities().stream()
-                .map(authority -> authority.getAuthority())
-                .filter(authority -> authority.startsWith(PERMISSION_PREFIX))
-                .map(authority -> authority.substring(PERMISSION_PREFIX.length()))
-                .anyMatch(granted -> Permissions.matches(granted, permission) || granted.equals(normalized));
-        if (direct) return true;
+        if (hasAuthority(authentication, PERMISSION_PREFIX + permission.toUpperCase().replace('.', '_'))) return true;
 
         // Compatibilidad temporal con los permisos heredados del primer JWT local.
         return switch (permission) {

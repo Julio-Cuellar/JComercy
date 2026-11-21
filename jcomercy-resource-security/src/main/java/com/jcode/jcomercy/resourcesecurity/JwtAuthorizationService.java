@@ -1,14 +1,15 @@
-package com.jcode.jcomercy.sales.infra.security;
+package com.jcode.jcomercy.resourcesecurity;
 
 import com.jcode.jcomercy.core.authorization.Permissions;
 import org.springframework.security.core.Authentication;
-import org.springframework.stereotype.Component;
 
 /**
- * Ventas decide con el token de empresa y nada más: sus empresas, sus sucursales y sus permisos. Que la persona siga
+ * Decide con el token de empresa y nada más: sus empresas, sus sucursales y sus permisos. Que la persona siga
  * perteneciendo a la empresa lo comprueba company-management al emitir el token (ver el modelo de autorización).
+ * <p>
+ * No es un bean: cada aplicación declara el suyo. Ventas usa esta clase tal cual; inventario la amplía con el acceso
+ * por almacén y con los permisos heredados.
  */
-@Component
 public class JwtAuthorizationService {
     private static final String PERMISSION_PREFIX = "PERM_";
 

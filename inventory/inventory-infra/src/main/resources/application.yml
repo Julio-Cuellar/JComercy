@@ -64,7 +64,7 @@ logging:
     root: INFO
     com.jcode.jcomercy.inventory: INFO
     com.jcode.jcomercy.inventory.infra.web.filter.WarehouseRequestLoggingFilter: INFO
-    com.jcode.jcomercy.inventory.infra.security.JwtAuthenticationFilter: INFO
+    com.jcode.jcomercy.resourcesecurity.JwtAuthenticationFilter: INFO
 
 outbox:
   publisher:

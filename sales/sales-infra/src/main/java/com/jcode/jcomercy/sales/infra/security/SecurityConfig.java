@@ -1,7 +1,11 @@
 package com.jcode.jcomercy.sales.infra.security;
 
+import com.jcode.jcomercy.resourcesecurity.JwtAuthenticationFilter;
+import com.jcode.jcomercy.resourcesecurity.JwtAuthorizationService;
+import com.jcode.jcomercy.resourcesecurity.ResourceSecurityConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -21,12 +25,19 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@Import(ResourceSecurityConfiguration.class)
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+    }
+
+    /** Ventas decide con el token y nada más: usa la autorización base tal cual. */
+    @Bean
+    JwtAuthorizationService jwtAuthorizationService() {
+        return new JwtAuthorizationService();
     }
 
     @Bean

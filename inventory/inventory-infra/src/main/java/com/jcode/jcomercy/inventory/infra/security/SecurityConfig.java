@@ -1,7 +1,10 @@
 package com.jcode.jcomercy.inventory.infra.security;
 
+import com.jcode.jcomercy.resourcesecurity.JwtAuthenticationFilter;
+import com.jcode.jcomercy.resourcesecurity.ResourceSecurityConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -19,6 +22,7 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@Import(ResourceSecurityConfiguration.class)
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;

@@ -1,4 +1,4 @@
-package com.jcode.jcomercy.sales.infra.security;
+package com.jcode.jcomercy.resourcesecurity;
 
 import org.springframework.security.core.Authentication;
 
