@@ -2137,3 +2137,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** `pom.xml` raíz (un módulo más). Ningún cambio de código de producción ni de contratos.
 - **Sin verificar:** que las reglas detecten un cruce hecho con reflexión o por nombre de clase en texto (ArchUnit solo ve dependencias de bytecode); que el módulo funcione cuando `jcomercy-app` exista (F5).
 - **Nota de proceso:** `codex exec` lanzado en segundo plano se quedó esperando la entrada estándar; se relanza con `< /dev/null`.
+
+### BIT-202 · Monolito modular, F2a: `module-info.java` en core y en las capas puras
+
+- **Qué se hizo:** `module-info.java` en `jcomercy-core` (lo escribió Claude) y en los seis módulos `*-domain` y `*-application` de los tres contextos (lo escribió Codex y lo revisó Claude). Nombres: `com.jcode.jcomercy.core`, `com.jcode.jcomercy.<contexto>.domain` y `.application`.
+- **Cómo se hizo:** `core` exporta sus ocho paquetes. Cada `domain` exporta solo los paquetes que usa otra capa (`exception`, `model.*`, `port`) y no requiere nada: ninguna capa usa tipos de core. Cada `application` hace `requires transitive` de su `domain`, `requires spring.tx` y, donde se usa, `org.slf4j`; exporta `exception`/`dto`/`port` sin calificar y `application.service` **calificado** a `com.jcode.jcomercy.<contexto>.infra` (módulo que nace en F2b; mientras la infra sea classpath, javac no avisa). No se tocó ningún pom ni código de producción. Surefire quedó con `useModulePath` por defecto en estas capas.
+  - **Prueba que protege (antes y después):** las suites de `core`, `domain` y `application`: 16, 8 + 8, 27, 0 y 37 + 44, iguales a F0.
+  - **RED a mano (registrada):** se quitó `exports ...inventory.domain.port` de `inventory-domain` y `inventory-application` dejó de compilar con «package com.jcode.jcomercy.inventory.domain.port is not visible». Se restauró y compila.
+- **Suites de la fase:** `mvn -B -ntp test` BUILD SUCCESS en 4 min 19 s y `-Ppostgres,rabbitmq test` BUILD SUCCESS en 6 min 40 s, con los mismos conteos que BIT-200 (core 16, resource-security 25, cm 8 + 8 + 218, inventory 27 + 0 + 120, sales 37 + 44 + 80, más 6 de arquitectura); omitidas 14 y 0.
+- **Afectaciones:** las `infra` siguen en el classpath, así que **todavía no reciben la frontera** (medido en el experimento); la aplican F2b y las pruebas de arquitectura de F1. Si una `infra` se vuelve módulo con otro nombre que `com.jcode.jcomercy.<contexto>.infra`, hay que corregir las exportaciones calificadas.
+- **Sin verificar:** que las exportaciones calificadas funcionen con la `infra` ya como módulo (se verifica en F2b); la prueba del jar empaquetado.
