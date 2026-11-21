@@ -1,0 +1,36 @@
+# ADR: de tres aplicaciones a un monolito modular con Java modular
+
+- **Estado:** aprobada el 2026-11-20 por quien dirige, con D1 a D7 tal como estaban recomendadas en `plan-monolito-modular.md` (sección 4).
+- **Contexto de la decisión:** el plan completo, las fases y los riesgos están en `plan-monolito-modular.md`. Este documento solo registra **qué se decidió y con qué evidencia**, y se completa fase por fase con lo que no salió como estaba previsto (sección final).
+
+## Decisiones
+
+| # | Decisión | Elegido | Por qué |
+|---|---|---|---|
+| D1 | Alcance de Java modular | **(a) todo, incluida `infra`, con caída a (b) por contexto** si una `infra` no se deja convertir | `module-info` da encapsulación de compilación; solo se aplica si **todo** módulo que cruza una frontera es un módulo con nombre. La excepción por contexto se anota abajo y la cubre ArchUnit |
+| D2 | Persistencia | **(a)** un `DataSource` y un `EntityManagerFactory`; esquema explícito en cada `@Table` | 20 de 21 `@Table` ya declaran su esquema; ningún módulo comparte transacción con otro; ventas usa JDBC |
+| D3 | Ventas ↔ inventario | **(a)** conservar apartar → confirmar → completar | El refactor no cambia comportamiento; una transacción única es una mejora posterior |
+| D4 | Seguridad | **Una** `SecurityFilterChain`; company-management emite el token, los demás lo leen con `jcomercy-resource-security` | Depende de la rama de seguridad compartida, ya fusionada en F0 |
+| D5 | Frontend | **Un** prefijo `/api` hacia **una** aplicación | Deja a CORS con un solo origen que configurar |
+| D6 | Eventos | Outbox + RabbitMQ por módulo, **sin** eventos en proceso | Nadie consume eventos hoy |
+| D7 | Interruptor ventas → inventario | **Con** `sales.inventory.mode=http|in-process`, solo de F3 a F5; se retira en F8 | Permite probar la misma batería contra las dos implementaciones |
+
+## Evidencia (experimento desechable, 2026-11-20)
+
+| Prueba | Resultado |
+|---|---|
+| `module-info.java` en `jcomercy-core`, `inventory-domain`, `inventory-application` | Compila; pasaron 27 pruebas de dominio y 16 de core |
+| `infra` **sin** `module-info` contra esos módulos | Compila y pasa, pero **no recibe la frontera**: quitar un `export` no rompe nada |
+| `infra` como `open module` | Compila tras corregir nombres de módulo automático (`jjwt.api`, `org.apache.tomcat.embed.core`, `com.graphqljava`, `reactor.core`, `spring.data.redis`) |
+| Pruebas de esa `infra` con surefire por defecto | Fallan al arrancar la capa de módulos; con `-Dsurefire.useModulePath=false` pasan |
+| El jar arrancado | Corre en el classpath: no hay aislamiento en tiempo de ejecución |
+
+**Consecuencia clara:** Java modular aporta encapsulación en **compilación** y dependencias declaradas, no aislamiento en ejecución. Por eso se agregan pruebas de arquitectura (ArchUnit) como segunda red.
+
+## Línea base (F0)
+
+Ramas fusionadas en `refactor/monolito-modular`, en este orden: `feat/company-accesses-logo` (BIT-090 a 095), `claude/seguridad-compartida-14e546` (BIT-080 a 088) y `codex/pantalla-venta` (BIT-100 a 120). Los conteos y tiempos de partida están en BIT-200 de `bitacora.md`.
+
+## Qué no salió como estaba previsto
+
+*(Se completa en cada fase.)*

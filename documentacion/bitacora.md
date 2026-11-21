@@ -1506,7 +1506,7 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 
 - **Qué se hizo:** se agregó `GET /api/v1/warehouses/{warehouseId}/locations`, protegido por acceso al almacén y permiso `inventory.warehouses.read` o `inventory.warehouses.manage`; el contrato documenta respuesta, permisos y 404.
 - **Cómo se hizo:** el controlador consulta `WarehouseApplicationService.listLocations`, que usa el puerto/repositorio existente. No requiere migración ni cambia datos. La prueba primero falló con 405 (RED); después comprobó listado y campos, token de lectura permitido y token sin permisos denegado (GREEN). `mvn -B -ntp -pl inventory/inventory-infra -am -Dtest=StockIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` pasó (1 integración, sin fallos).
-- **Fusión T1:** la implementación que queda es la de BIT-092 (ordenada por `code`); la implementación duplicada de este commit se retiró en la fusión.
+- **Fusión T1:** la implementación que queda es la de BIT-092 (ordenada por `code`); la implementación duplicada de este commit (6b6c438, H1) se retiró en la fusión de Codex (f00136a) y se confirmó en F0 del monolito: el árbol fusionado tiene un solo `listLocations` en `WarehouseController` y en `WarehouseApplicationService`, con `WarehouseLocationListIntegrationTest` (BIT-200).
 - **Afectaciones:** desbloquea el alta/listado de ubicaciones del frontend y permite seleccionar ubicaciones en entradas, salidas y ajustes. Añade un endpoint aditivo; no afecta eventos ni esquema.
 - **Sin verificar:** despliegue del backend y prueba contra una base de datos real; la integración usó el entorno H2 configurado por el módulo.
 
@@ -2082,7 +2082,7 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cuándo se manifiesta:** al mostrar las ubicaciones ya creadas de un almacén o al intentar recibir, retirar o ajustar mercancía sin una forma de conocer/seleccionar un `locationId` válido.
 - **Cómo mitigarlo:** antes de BIT-104, completar únicamente la administración de almacenes y no presentar formularios que exigían ubicación; no inventar IDs ni seleccionar ubicaciones inexistentes.
 - **Cómo se resolvió:** por decisión de quien dirige, se agregó el endpoint de listado y se actualizó `documentacion/openapi-inventory-v1.yaml`; integración GREEN con permiso de lectura y denegación sin permiso (BIT-104).
-- **Fusión T1:** la implementación que queda es la de BIT-092; la implementación duplicada de BIT-104 se retiró en la fusión.
+- **Fusión T1:** la implementación que queda es la de BIT-092; la implementación duplicada de BIT-104 (commit 6b6c438) se retiró en la fusión; ver BIT-200.
 
 ### ERR-064 · Escrituras de operación desde la interfaz devuelven 403 en la prueba local
 
@@ -2112,3 +2112,17 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** el endpoint de empresa requiere la cuenta autenticada y una `Idempotency-Key`; se agregaron llamadas para crearla y activarla, un formulario con datos fiscales y domicilio, y la recarga de empresas. RED: la prueba nueva de company-management falló por ausencia de `createCompany` (1 fallo, 6 pruebas existentes pasaron). GREEN: `jcomercy-frontend/docker-node.sh npm test -- --run` pasó 22 archivos y 285 pruebas; `npm run build` compiló TypeScript y creó el bundle; `npm run lint` pasó con 0 advertencias y 0 errores.
 - **Afectaciones:** no cambia el backend ni su contrato. La empresa se crea bajo la cuenta titular y se activa al completar el formulario; `Idempotency-Key` permite reintentar la misma creación si falla la activación.
 - **Sin verificar:** recorrido completo contra los servicios locales, duplicidad de RFC desde la pantalla, lector de pantalla y dispositivo móvil físico.
+
+## 2026-11-20: monolito modular (BIT-200 en adelante, ERR-100 en adelante)
+
+### BIT-200 · Monolito modular, F0: ramas fusionadas, línea base y ADR de D1 a D7
+
+- **Qué se hizo:** se creó `refactor/monolito-modular` desde `origin/main` (`c0d9f26`) y se fusionaron, en orden, `feat/company-accesses-logo` (BIT-090 a 095, trae el plan), `claude/seguridad-compartida-14e546` (BIT-080 a 088, crea `jcomercy-resource-security`) y `codex/pantalla-venta` (BIT-100 a 120). Se anotó la línea base de pruebas y tiempos y se escribió `documentacion/adr-monolito-modular.md` (D1 a D7, aprobadas como estaban recomendadas).
+- **Cómo se hizo:** tres `git merge --no-ff`. Único conflicto de Git: el texto de `documentacion/bitacora.md` en la segunda fusión (se conservaron las entradas de las dos ramas, BIT-080 a 107 y todos los ERR). `documentacion/openapi-inventory-v1.yaml` no chocó. **El fallo silencioso de los dos `listLocations` no ocurrió:** `codex/pantalla-venta` ya traía su propia fusión (`f00136a`) que retiró la implementación de BIT-104 y dejó la de BIT-092; se verificó con `grep` que hay un solo `listLocations` en `WarehouseController` y en `WarehouseApplicationService`, con `WarehouseLocationListIntegrationTest`, y se anotó en BIT-104 y ERR-063 qué commit (`6b6c438`) fue el retirado. `codex/pantalla-venta` trae el recorrido T0 a T9 de `plan-correcciones-frontend.md` en la parte que alcanzó; ERR-066, 067 y 068 siguen abiertos en esa rama y no se tocaron (son aparte).
+- **Línea base medida en esta rama (Java 21, `mvn -B -ntp`):**
+  - `test` (H2): BUILD SUCCESS en 216,7 s. core 16; resource-security 25; company-management domain 8 + application 8 + infra 218 (6 omitidas); inventory domain 27 + application 0 + infra 120 (7 omitidas); sales domain 37 + application 44 + infra 80 (1 omitida). Total 583 ejecutadas, 14 omitidas.
+  - `-Ppostgres,rabbitmq test` (Docker): BUILD SUCCESS en 394,2 s. Mismos 583, con **0 omitidas** (las 14 se ejecutan).
+  - Frontend `jcomercy-frontend/docker-node.sh npm test`: 285 pruebas pasan en 22 archivos, 8,6 s de pruebas (10,4 s en total con Docker).
+  - Ningún conteo posterior debe bajar de estos.
+- **Afectaciones:** ninguna sobre código nuevo; solo fusiones y documentación (`adr-monolito-modular.md`, esta entrada, notas en BIT-104 y ERR-063). Contratos, eventos y datos, tal como llegaron.
+- **Sin verificar:** el CI de GitHub (no hay push ni PR); `lint` y `build` del frontend (solo se corrió `npm test`); que las correcciones de `plan-correcciones-frontend.md` estén completas (no se compararon una a una).
