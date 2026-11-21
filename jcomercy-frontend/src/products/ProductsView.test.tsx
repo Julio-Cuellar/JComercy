@@ -87,7 +87,7 @@ describe('ProductsView', () => {
     await user.clear(priceInput)
     await user.type(priceInput, '99.90')
     await user.click(screen.getByRole('button', { name: 'Guardar precio' }))
-    await waitFor(() => expect(fetcher.mock.calls.map(([url, init]) => [String(url), init?.method])).toContainEqual(['/api/sales/api/v1/companies/company-1/products/product-1/price', 'PUT']))
+    await waitFor(() => expect(fetcher.mock.calls.map(([url, init]) => [String(url), init?.method])).toContainEqual(['/api/v1/companies/company-1/products/product-1/price', 'PUT']))
     const priceCall = fetcher.mock.calls.find(([url, init]) => String(url).endsWith('/price') && init?.method === 'PUT')
     expect(JSON.parse(String(priceCall?.[1]?.body))).toEqual({ amount: 99.9, currency: 'MXN' })
     expect(await screen.findByText('$99.90')).toBeVisible()

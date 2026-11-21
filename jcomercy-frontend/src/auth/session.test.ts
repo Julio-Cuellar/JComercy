@@ -62,7 +62,7 @@ describe('in-memory sign-in and company session', () => {
       refreshToken: 'refresh-account-1',
       accountExpiresAt: NOW + 3_600_000,
     })
-    expect(String(fetcher.calls[0].input)).toBe('/api/cm/api/v1/auth/login')
+    expect(String(fetcher.calls[0].input)).toBe('/api/v1/auth/login')
   })
 
   it('loads company accesses with the account token and refuses a signed-out session', async () => {
@@ -70,7 +70,7 @@ describe('in-memory sign-in and company session', () => {
     const fetcher = queuedFetcher(jsonResponse([companyAccess('com_123')]))
 
     await expect(loadCompanies(fetcher, session)).resolves.toEqual([companyAccess('com_123')])
-    expect(String(fetcher.calls[0].input)).toBe('/api/cm/api/v1/accounts/acct_public_1/company-accesses')
+    expect(String(fetcher.calls[0].input)).toBe('/api/v1/accounts/acct_public_1/company-accesses')
     expect(authorization(fetcher.calls[0].init)).toBe(`Bearer ${session.accountToken}`)
     await expect(loadCompanies(fetcher, signedOut)).rejects.toThrow(/sesión|iniciar sesión/i)
   })
@@ -256,8 +256,8 @@ describe('in-memory sign-in and company session', () => {
       branchIds: ['branch_new'],
       permissions: ['sales.read', 'sales.create'],
     })
-    expect(String(fetcher.calls[0].input)).toBe('/api/cm/api/v1/auth/refresh')
-    expect(String(fetcher.calls[1].input)).toBe('/api/cm/api/v1/accounts/acct_public_1/company-accesses/com_123/session')
+    expect(String(fetcher.calls[0].input)).toBe('/api/v1/auth/refresh')
+    expect(String(fetcher.calls[1].input)).toBe('/api/v1/accounts/acct_public_1/company-accesses/com_123/session')
     expect(authorization(fetcher.calls[1].init)).toBe(`Bearer ${freshAccountJwt}`)
     expect(current.companyToken).toBe(oldCompanyJwt)
     expect(current.refreshToken).toBe('refresh-account-1')

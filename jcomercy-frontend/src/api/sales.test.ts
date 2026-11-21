@@ -45,7 +45,7 @@ describe('sales endpoints', () => {
 
     expect(result.data).toEqual(price)
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/sales/api/v1/companies/company-1/products/product-1/price')
+    expect(url).toBe('/api/v1/companies/company-1/products/product-1/price')
     expect(init?.method).toBe('PUT')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(JSON.parse(String(init?.body))).toEqual({ amount: 25.5, currency: 'MXN' })
@@ -59,7 +59,7 @@ describe('sales endpoints', () => {
 
     expect(result).toEqual({ data: prices, status: 200 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/sales/api/v1/companies/company-1/prices')
+    expect(url).toBe('/api/v1/companies/company-1/prices')
     expect(init?.method).toBe('GET')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(result.data[0].amount).toBe(45.5)
@@ -78,7 +78,7 @@ describe('sales endpoints', () => {
 
     expect(result).toEqual({ sale, status: 201 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/sales/api/v1/companies/company-1/branches/branch-1/sales')
+    expect(url).toBe('/api/v1/companies/company-1/branches/branch-1/sales')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(headers(init).get('content-type')).toBe('application/json')
@@ -105,7 +105,7 @@ describe('sales endpoints', () => {
 
     expect(result).toEqual({ data: [sale], status: 200 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/sales/api/v1/companies/company-1/branches/branch-1/sales')
+    expect(url).toBe('/api/v1/companies/company-1/branches/branch-1/sales')
     expect(init?.method).toBe('GET')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(init?.body).toBeUndefined()
@@ -118,7 +118,7 @@ describe('sales endpoints', () => {
 
     expect(result).toEqual({ data: sale, status: 200 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/sales/api/v1/companies/company-1/branches/branch-1/sales/sale-1')
+    expect(url).toBe('/api/v1/companies/company-1/branches/branch-1/sales/sale-1')
     expect(init?.method).toBe('GET')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
   })
@@ -131,7 +131,7 @@ describe('sales endpoints', () => {
 
     expect(result).toEqual({ data: cancelled, status: 200 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/sales/api/v1/companies/company-1/branches/branch-1/sales/sale-1/cancellation')
+    expect(url).toBe('/api/v1/companies/company-1/branches/branch-1/sales/sale-1/cancellation')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(headers(init).get('content-type')).toBe('application/json')

@@ -13,9 +13,7 @@ docker image inspect "$IMAGEN" >/dev/null 2>&1 || docker build -f Dockerfile.dev
 
 opciones=(--rm -i --cap-drop=ALL --security-opt=no-new-privileges
   --add-host=host.docker.internal:host-gateway
-  -e "CM_URL=${CM_URL:-http://host.docker.internal:8080}"
-  -e "INV_URL=${INV_URL:-http://host.docker.internal:8081}"
-  -e "SALES_URL=${SALES_URL:-http://host.docker.internal:8082}"
+  -e "APP_URL=${APP_URL:-http://host.docker.internal:8080}"
   -v "$PWD":/app -v jcomercy-frontend-node_modules:/app/node_modules)
 [ -t 0 ] && opciones+=(-t)
 [ "${PUBLICAR:-}" = 1 ] && opciones+=(-p "127.0.0.1:${PUERTO_FRONTEND:-5173}:5173")

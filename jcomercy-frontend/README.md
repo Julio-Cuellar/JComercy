@@ -5,7 +5,7 @@ Aplicación de operación comercial para entrar a una empresa y administrar prod
 ## Requisitos
 
 - Docker con el script `docker-node.sh` disponible.
-- Servicios de company-management, inventory y sales accesibles para el contenedor del frontend. Por defecto se esperan en los puertos `8080`, `8081` y `8082` del host.
+- La aplicación JComercy accesible para el contenedor del frontend. Por defecto se espera en el puerto `8080` del host.
 
 Node y npm se ejecutan dentro del contenedor; no hace falta instalarlos en el equipo.
 
@@ -23,16 +23,14 @@ Abre `http://localhost:5173`. Si ese puerto está ocupado, puedes publicar otro 
 PUERTO_FRONTEND=5174 PUBLICAR=1 ./docker-node.sh npm run dev -- --host 0.0.0.0
 ```
 
-Vite envía las rutas `/api/cm`, `/api/inv` y `/api/sales` a los servicios de empresa, inventario y ventas. Para usar otros destinos, define `CM_URL`, `INV_URL` y `SALES_URL` al ejecutar el script. Ejemplo:
+Vite envía las rutas `/api` a la aplicación única, que por defecto escucha en el puerto `8080`. Para usar otro destino, define `APP_URL` al ejecutar el script. Ejemplo:
 
 ```bash
-CM_URL=http://host.docker.internal:18080 \
-INV_URL=http://host.docker.internal:8081 \
-SALES_URL=http://host.docker.internal:8082 \
+APP_URL=http://host.docker.internal:18080 \
 PUBLICAR=1 ./docker-node.sh npm run dev -- --host 0.0.0.0
 ```
 
-Inventario y Ventas permiten por defecto los orígenes locales `http://localhost:5173` y `http://127.0.0.1:5173`. Si usas otro puerto (por ejemplo, `5174`), define `SECURITY_CORS_ALLOWED_ORIGINS` al arrancar ambos servicios con la lista de orígenes separados por comas. Por ejemplo, en las terminales donde inicias Inventory y Sales:
+Si usas otro puerto del frontend (por ejemplo, `5174`), asegúrate de que la aplicación permita los orígenes locales `http://localhost:5174` y `http://127.0.0.1:5174`. Puedes configurarlos con `SECURITY_CORS_ALLOWED_ORIGINS` al iniciar la aplicación:
 
 ```bash
 export SECURITY_CORS_ALLOWED_ORIGINS=http://localhost:5174,http://127.0.0.1:5174

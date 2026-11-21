@@ -38,7 +38,7 @@ describe('company-management endpoints', () => {
 
     expect(created).toEqual({ data: company, status: 201 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/cm/api/v1/accounts/acct_1/companies')
+    expect(url).toBe('/api/v1/accounts/acct_1/companies')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('authorization')).toBe('Bearer account-jwt')
     expect(headers(init).get('idempotency-key')).toBe('crear-empresa-1')
@@ -48,7 +48,7 @@ describe('company-management endpoints', () => {
     const activateFetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(active))
     await activateCompany(activateFetcher, 'com_1', 'account-jwt', 'activar-empresa-1')
     const [activateUrl, activateInit] = activateFetcher.mock.calls[0]
-    expect(activateUrl).toBe('/api/cm/api/v1/companies/com_1/activation')
+    expect(activateUrl).toBe('/api/v1/companies/com_1/activation')
     expect(activateInit?.method).toBe('POST')
     expect(headers(activateInit).get('authorization')).toBe('Bearer account-jwt')
     expect(headers(activateInit).get('idempotency-key')).toBe('activar-empresa-1')
@@ -69,7 +69,7 @@ describe('company-management endpoints', () => {
 
     expect(result).toEqual({ data: account, status: 201 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/cm/api/v1/accounts/registration')
+    expect(url).toBe('/api/v1/accounts/registration')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('content-type')).toBe('application/json')
     expect(headers(init).get('idempotency-key')).toBe('registro-intento-1')
@@ -91,7 +91,7 @@ describe('company-management endpoints', () => {
     expect(result).toEqual({ data: account, status: 200 })
     expect(fetcher).toHaveBeenCalledOnce()
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/cm/api/v1/auth/login')
+    expect(url).toBe('/api/v1/auth/login')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('content-type')).toBe('application/json')
     expect(init?.body).toBe(JSON.stringify({ email: 'caja@example.com', password: 'clave-cuenta' }))
@@ -106,7 +106,7 @@ describe('company-management endpoints', () => {
 
     expect(result).toEqual({ data: accesses, status: 200 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/cm/api/v1/accounts/acct_public_1/company-accesses')
+    expect(url).toBe('/api/v1/accounts/acct_public_1/company-accesses')
     expect(init?.method).toBe('GET')
     expect(headers(init).get('authorization')).toBe('Bearer account-jwt')
     expect(init?.body).toBeUndefined()
@@ -120,7 +120,7 @@ describe('company-management endpoints', () => {
 
     expect(result).toEqual({ data: branches, status: 200 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/cm/api/v1/companies/com_123/branches')
+    expect(url).toBe('/api/v1/companies/com_123/branches')
     expect(init?.method).toBe('GET')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(init?.body).toBeUndefined()
@@ -139,7 +139,7 @@ describe('company-management endpoints', () => {
 
     expect(result).toEqual({ data: session, status: 200 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/cm/api/v1/accounts/acct_public_1/company-accesses/com_123/session')
+    expect(url).toBe('/api/v1/accounts/acct_public_1/company-accesses/com_123/session')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('authorization')).toBe('Bearer account-jwt')
     expect(headers(init).get('content-type')).toBe('application/json')
@@ -161,7 +161,7 @@ describe('company-management endpoints', () => {
 
     expect(result).toEqual({ data: renewed, status: 200 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/cm/api/v1/auth/refresh')
+    expect(url).toBe('/api/v1/auth/refresh')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('content-type')).toBe('application/json')
     expect(headers(init).has('authorization')).toBe(false)

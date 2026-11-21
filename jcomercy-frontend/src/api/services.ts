@@ -1,7 +1,9 @@
+export const API_BASE = ''
+
 export const services = {
-  cm: '/api/cm',
-  inv: '/api/inv',
-  sales: '/api/sales',
+  cm: API_BASE,
+  inv: API_BASE,
+  sales: API_BASE,
 } as const
 
 export type Service = keyof typeof services

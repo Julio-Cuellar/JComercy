@@ -57,10 +57,10 @@ describe('loadCatalog', () => {
 
     expect(requested).toHaveLength(4)
     expect(requested).toEqual(expect.arrayContaining([
-      '/api/inv/api/v1/companies/company-1/products',
-      '/api/sales/api/v1/companies/company-1/prices',
-      '/api/inv/api/v1/branches/branch-1/warehouses',
-      '/api/inv/api/v1/companies/company-1/stock/availability',
+      '/api/v1/companies/company-1/products',
+      '/api/v1/companies/company-1/prices',
+      '/api/v1/branches/branch-1/warehouses',
+      '/api/v1/companies/company-1/stock/availability',
     ]))
     expect(pending).toHaveLength(4)
 

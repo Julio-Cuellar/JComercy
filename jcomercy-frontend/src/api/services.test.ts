@@ -1,22 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { serviceUrl, services } from './services'
+import { API_BASE, serviceUrl, services } from './services'
 
 describe('services', () => {
-  it('centralizes the same-origin prefixes for each backend', () => {
+  it('uses one empty base for every backend service', () => {
+    expect(API_BASE).toBe('')
     expect(services).toEqual({
-      cm: '/api/cm',
-      inv: '/api/inv',
-      sales: '/api/sales',
+      cm: API_BASE,
+      inv: API_BASE,
+      sales: API_BASE,
     })
   })
 
-  it('joins service prefixes and paths without doubling slashes', () => {
+  it('returns same-origin API paths without doubling slashes', () => {
     expect(serviceUrl('sales', '/api/v1/companies/x')).toBe(
-      '/api/sales/api/v1/companies/x',
+      '/api/v1/companies/x',
     )
-    expect(serviceUrl('cm', 'api/v1/companies')).toBe(
-      '/api/cm/api/v1/companies',
-    )
-    expect(serviceUrl('inv', '/')).toBe('/api/inv/')
+    expect(serviceUrl('cm', 'api/v1/companies')).toBe('/api/v1/companies')
+    expect(serviceUrl('inv', '/')).toBe('/')
   })
 })

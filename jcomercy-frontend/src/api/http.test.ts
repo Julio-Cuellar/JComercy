@@ -51,7 +51,7 @@ describe('requestJson', () => {
     })
 
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/cm/api/v1/accounts/account-7/company-accesses')
+    expect(url).toBe('/api/v1/accounts/account-7/company-accesses')
     expect(String(url)).not.toContain(accountToken)
     expect(asHeaders(init).get('authorization')).toBe(`Bearer ${accountToken}`)
     for (const spy of logSpies) {

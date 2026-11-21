@@ -41,7 +41,7 @@ describe('inventory endpoints', () => {
     const result = await getBalances(fetcher, 'company-1', 'company-jwt', { productId: 'p/1' })
 
     expect(result.data).toEqual(balances)
-    expect(fetcher.mock.calls[0][0]).toBe('/api/inv/api/v1/companies/company-1/stock/balances?productId=p%2F1')
+    expect(fetcher.mock.calls[0][0]).toBe('/api/v1/companies/company-1/stock/balances?productId=p%2F1')
     expect(headers(fetcher.mock.calls[0][1]).get('authorization')).toBe('Bearer company-jwt')
   })
 
@@ -52,7 +52,7 @@ describe('inventory endpoints', () => {
     const result = await getMovements(fetcher, 'company-1', 'company-jwt', { productId: 'p1' })
 
     expect(result.data).toEqual(movements)
-    expect(fetcher.mock.calls[0][0]).toBe('/api/inv/api/v1/companies/company-1/stock/movements?productId=p1')
+    expect(fetcher.mock.calls[0][0]).toBe('/api/v1/companies/company-1/stock/movements?productId=p1')
   })
 
   it('receives inventory with the branch, company token and idempotency key', async () => {
@@ -63,7 +63,7 @@ describe('inventory endpoints', () => {
     await receiveStock(fetcher, 'company-1', 'branch-1', 'company-jwt', 'key-receive', request)
 
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/companies/company-1/branches/branch-1/stock/receipts')
+    expect(url).toBe('/api/v1/companies/company-1/branches/branch-1/stock/receipts')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(headers(init).get('idempotency-key')).toBe('key-receive')
@@ -76,7 +76,7 @@ describe('inventory endpoints', () => {
 
     await issueStock(fetcher, 'company-1', 'branch-1', 'company-jwt', 'key-issue', request)
 
-    expect(fetcher.mock.calls[0][0]).toBe('/api/inv/api/v1/companies/company-1/branches/branch-1/stock/issues')
+    expect(fetcher.mock.calls[0][0]).toBe('/api/v1/companies/company-1/branches/branch-1/stock/issues')
     expect(headers(fetcher.mock.calls[0][1]).get('idempotency-key')).toBe('key-issue')
   })
 
@@ -87,7 +87,7 @@ describe('inventory endpoints', () => {
     await adjustStock(fetcher, 'company-1', 'branch-1', 'company-jwt', 'key-adjust', request)
 
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/companies/company-1/branches/branch-1/stock/adjustments')
+    expect(url).toBe('/api/v1/companies/company-1/branches/branch-1/stock/adjustments')
     expect(headers(init).get('idempotency-key')).toBe('key-adjust')
     expect(JSON.parse(String(init?.body))).toEqual(request)
   })
@@ -100,7 +100,7 @@ describe('inventory endpoints', () => {
 
     expect(result.data).toEqual(warehouse)
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/companies/company-1/warehouses')
+    expect(url).toBe('/api/v1/companies/company-1/warehouses')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(headers(init).get('idempotency-key')).toBe('key-wh')
@@ -115,7 +115,7 @@ describe('inventory endpoints', () => {
     await createBranchWarehouse(fetcher, 'company-1', 'branch-1', 'company-jwt', 'key-branch', request)
 
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/companies/company-1/branches/branch-1/warehouses')
+    expect(url).toBe('/api/v1/companies/company-1/branches/branch-1/warehouses')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('idempotency-key')).toBe('key-branch')
     expect(JSON.parse(String(init?.body))).toEqual(request)
@@ -128,7 +128,7 @@ describe('inventory endpoints', () => {
     await activateWarehouse(fetcher, 'wh-1', 'company-jwt', 'key-active')
 
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/warehouses/wh-1/activate')
+    expect(url).toBe('/api/v1/warehouses/wh-1/activate')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(headers(init).get('idempotency-key')).toBe('key-active')
@@ -140,7 +140,7 @@ describe('inventory endpoints', () => {
     await authorizeBranch(fetcher, 'wh-shared', 'company-jwt', 'key-grant', { branchId: 'branch-1', assignedBy: 'account-1' })
 
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/warehouses/wh-shared/branches')
+    expect(url).toBe('/api/v1/warehouses/wh-shared/branches')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('idempotency-key')).toBe('key-grant')
     expect(JSON.parse(String(init?.body))).toEqual({ branchId: 'branch-1', assignedBy: 'account-1' })
@@ -155,7 +155,7 @@ describe('inventory endpoints', () => {
 
     expect(result.data).toEqual(location)
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/warehouses/wh-1/locations')
+    expect(url).toBe('/api/v1/warehouses/wh-1/locations')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(headers(init).get('idempotency-key')).toBe('key-location')
@@ -170,7 +170,7 @@ describe('inventory endpoints', () => {
 
     expect(result.data).toEqual(locations)
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/warehouses/wh-1/locations')
+    expect(url).toBe('/api/v1/warehouses/wh-1/locations')
     expect(init?.method).toBe('GET')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
   })
@@ -184,7 +184,7 @@ describe('inventory endpoints', () => {
 
     expect(result.data).toEqual(product)
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/companies/company-1/products')
+    expect(url).toBe('/api/v1/companies/company-1/products')
     expect(init?.method).toBe('POST')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(headers(init).get('idempotency-key')).toBe('key-1')
@@ -198,7 +198,7 @@ describe('inventory endpoints', () => {
     const result = await listUnits(fetcher, 'company-1', 'company-jwt')
 
     expect(result.data).toEqual(units)
-    expect(fetcher.mock.calls[0][0]).toBe('/api/inv/api/v1/companies/company-1/units-of-measure')
+    expect(fetcher.mock.calls[0][0]).toBe('/api/v1/companies/company-1/units-of-measure')
     expect(headers(fetcher.mock.calls[0][1]).get('authorization')).toBe('Bearer company-jwt')
   })
 
@@ -215,7 +215,7 @@ describe('inventory endpoints', () => {
 
     expect(result).toEqual({ data: products, status: 200 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/companies/company-1/products')
+    expect(url).toBe('/api/v1/companies/company-1/products')
     expect(init?.method).toBe('GET')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(init?.body).toBeUndefined()
@@ -230,7 +230,7 @@ describe('inventory endpoints', () => {
 
     expect(result).toEqual({ data: warehouses, status: 200 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/companies/company-1/warehouses')
+    expect(url).toBe('/api/v1/companies/company-1/warehouses')
     expect(init?.method).toBe('GET')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
   })
@@ -243,7 +243,7 @@ describe('inventory endpoints', () => {
 
     expect(result).toEqual({ data: warehouses, status: 200 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/branches/branch-1/warehouses')
+    expect(url).toBe('/api/v1/branches/branch-1/warehouses')
     expect(init?.method).toBe('GET')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
   })
@@ -256,13 +256,13 @@ describe('inventory endpoints', () => {
 
     expect(result).toEqual({ data: availability, status: 200 })
     const [url, init] = fetcher.mock.calls[0]
-    expect(url).toBe('/api/inv/api/v1/companies/company-1/stock/availability?productId=product-1')
+    expect(url).toBe('/api/v1/companies/company-1/stock/availability?productId=product-1')
     expect(init?.method).toBe('GET')
     expect(headers(init).get('authorization')).toBe('Bearer company-jwt')
     expect(result.data[0].available).toBe(6.25)
 
     const withoutFilter = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(availability))
     await getStockAvailability(withoutFilter, 'company-1', 'company-jwt')
-    expect(withoutFilter.mock.calls[0][0]).toBe('/api/inv/api/v1/companies/company-1/stock/availability')
+    expect(withoutFilter.mock.calls[0][0]).toBe('/api/v1/companies/company-1/stock/availability')
   })
 })
