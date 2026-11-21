@@ -139,6 +139,24 @@ La capa de infraestructura de un módulo no podrá reutilizar repositorios de ot
 
 ## 10. Estado
 
-**Estado: PROPUESTA PENDIENTE DE APROBACIÓN.**
+**Estado al redactar esta propuesta:** pendiente de aprobación. La implementación actual se describe en la sección 11.
 
 Esta estructura deberá aprobarse antes de crear módulos nuevos, modificar el `pom.xml` raíz o cambiar la configuración de ejecución de Flyway.
+
+## 11. Implementación actual: monolito modular
+
+El monolito modular ya está implementado. La propuesta conceptual de este documento describe una dirección futura; la aplicación que existe hoy usa los módulos Maven siguientes y arranca como una sola aplicación, `jcomercy-app` (puerto `8080`, configurable con `SERVER_PORT`):
+
+```text
+jcomercy-core
+jcomercy-resource-security
+company-management/{company-management-domain,company-management-application,company-management-infra}
+inventory/{inventory-domain,inventory-application,inventory-infra,inventory-api}
+sales/{sales-domain,sales-application,sales-infra}
+jcomercy-app
+jcomercy-architecture
+```
+
+Cada módulo es también un módulo Java. `domain` y `application` declaran sus capas; `infra` es `open module` para que Spring y JPA puedan usar reflexión. Esto limita dependencias durante la compilación; el jar corre en el classpath y no hay aislamiento entre módulos durante la ejecución.
+
+Las reglas vigentes son: `domain` no conoce `application`, `infra` ni otros contextos; un contexto solo usa otro mediante su API (por ahora, Ventas usa `inventory-api`); las capas `infra` de contextos distintos no dependen entre sí. Cada contexto es dueño de su esquema (`company_management`, `inventory` o `sales`) y de sus migraciones en `src/main/resources/db/migration/<modulo>/`; no hay claves foráneas entre esquemas. Consulta la [decisión del monolito modular](adr-monolito-modular.md) para el detalle.

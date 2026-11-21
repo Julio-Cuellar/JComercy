@@ -4,9 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
 import com.jcode.jcomercy.sales.infra.SalesTokens;
-import com.jcode.jcomercy.sales.infra.inventory.FakeInventoryServer;
+import com.jcode.jcomercy.sales.infra.inventory.FakeInventoryFacade;
 import org.assertj.core.api.SoftAssertions;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.core.Message;
@@ -21,12 +20,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.yaml.snakeyaml.Yaml;
 
-import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -57,31 +53,12 @@ class SaleOutboxEventsContractIntegrationTest {
 
     private static final String CONTRACT = "asyncapi-sales-v1.yaml";
     private static final Set<String> EMITTED = Set.of("sales.sale.completed", "sales.sale.cancelled");
-    private static final FakeInventoryServer INVENTORY;
-
-    static {
-        try {
-            INVENTORY = FakeInventoryServer.start();
-        } catch (IOException e) {
-            throw new ExceptionInInitializerError(e);
-        }
-    }
-
-    @DynamicPropertySource
-    static void inventoryUrl(DynamicPropertyRegistry registry) {
-        registry.add("sales.inventory.base-url", INVENTORY::baseUrl);
-        registry.add("sales.inventory.read-timeout-ms", () -> "2000");
-    }
-
-    @AfterAll
-    static void stopInventory() {
-        INVENTORY.close();
-    }
 
     private record Sent(String routingKey, Message message) { }
 
     private final List<Sent> sent = new CopyOnWriteArrayList<>();
 
+    @Autowired private FakeInventoryFacade inventory;
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper objectMapper;
@@ -90,12 +67,13 @@ class SaleOutboxEventsContractIntegrationTest {
     @DisplayName("Cada evento que ventas emite está declarado en el AsyncAPI y se publica como el sobre que el contrato exige")
     @SuppressWarnings("unchecked")
     void everyEmittedEventIsDeclaredAndPublishedAsTheContractRequires() throws Exception {
+        inventory.reset();
         jdbc.update("DELETE FROM sales.outbox_event");
         String company = "cmp_ctr_" + UUID.randomUUID().toString().substring(0, 8);
         String seller = SalesTokens.bearer("usr_cajera", company, List.of("br_1"), "sales.create sales.read");
         String manager = SalesTokens.bearer("usr_gerente", company, List.of("br_1"), "sales.cancel sales.read sales.prices.write");
         UUID cafe = UUID.randomUUID();
-        INVENTORY.product(cafe, company, "CAFE", "Café", "10");
+        inventory.product(cafe, company, "CAFE", "Café", "10");
         mockMvc.perform(put("/api/v1/companies/{c}/products/{p}/price", company, cafe).header("Authorization", manager)
             .contentType(MediaType.APPLICATION_JSON).content("{\"amount\":45.50,\"currency\":\"MXN\"}")).andExpect(status().isOk());
         String body = mockMvc.perform(post("/api/v1/companies/{c}/branches/{b}/sales", company, "br_1").header("Authorization", seller)

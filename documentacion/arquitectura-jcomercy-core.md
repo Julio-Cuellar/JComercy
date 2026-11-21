@@ -305,3 +305,11 @@ Antes de implementar módulos operativos se debe definir:
 3. Contrato de integración entre JComercy Core y Clinerya.
 4. Convención de nombres para paquetes, tablas, APIs y eventos.
 5. Estructura base del repositorio y del monolito modular.
+
+## Implementación actual: monolito modular
+
+El monolito modular ya está implementado. `jcomercy-app` es la única aplicación arrancable (puerto `8080`, configurable con `SERVER_PORT`) y reúne cuentas y empresas, inventario y ventas. Se apoya en `jcomercy-core`, `jcomercy-resource-security`, `company-management`, `inventory` (incluido `inventory-api`) y `sales`; `jcomercy-architecture` contiene las pruebas de arquitectura con ArchUnit y la línea base de contratos.
+
+Cada contexto se organiza en `domain`, `application` e `infra`. `domain` no conoce las otras capas ni otros contextos; el único acceso actual de un contexto a otro es Ventas mediante `inventory-api`, la única parte de Inventario que pueden usar otros módulos. Una infraestructura no depende de la infraestructura de otro contexto. Los módulos Java de `domain` y `application` conservan la separación durante la compilación; `infra` usa `open module` para Spring y JPA. El jar corre en el classpath, sin aislamiento entre módulos durante la ejecución.
+
+Cada contexto es dueño de su esquema (`company_management`, `inventory` o `sales`) y guarda sus migraciones en `src/main/resources/db/migration/<modulo>/`. No hay claves foráneas entre esquemas. La seguridad usa una sola cadena y CORS se configura una sola vez para la aplicación. Más detalle en la [decisión del monolito modular](adr-monolito-modular.md).

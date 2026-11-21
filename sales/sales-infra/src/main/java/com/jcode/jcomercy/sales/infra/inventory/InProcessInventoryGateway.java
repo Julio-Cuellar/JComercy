@@ -17,8 +17,8 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * Habla con inventario dentro del mismo proceso, por su API ({@link InventoryFacade}), y traduce igual que
- * {@code HttpInventoryGateway}: falta de stock es {@code InsufficientStockException}; una respuesta de negocio de
+ * Habla con inventario dentro del mismo proceso, por su API ({@link InventoryFacade}): falta de stock es
+ * {@code InsufficientStockException}; una respuesta de negocio de
  * inventario (sin permiso, no existe, regla incumplida, llave reusada con otro cuerpo) es {@code InventoryRejectedException};
  * cualquier otra falla es «no disponible», que se puede reintentar con la misma llave.
  */

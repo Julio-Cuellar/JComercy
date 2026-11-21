@@ -2,8 +2,7 @@ package com.jcode.jcomercy.sales.infra.web;
 
 import com.jayway.jsonpath.JsonPath;
 import com.jcode.jcomercy.sales.infra.SalesTokens;
-import com.jcode.jcomercy.sales.infra.inventory.FakeInventoryServer;
-import org.junit.jupiter.api.AfterAll;
+import com.jcode.jcomercy.sales.infra.inventory.FakeInventoryFacade;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -11,12 +10,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
@@ -35,26 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class SaleCancellationIntegrationTest {
 
-    private static final FakeInventoryServer INVENTORY;
-
-    static {
-        try {
-            INVENTORY = FakeInventoryServer.start();
-        } catch (IOException e) {
-            throw new ExceptionInInitializerError(e);
-        }
-    }
-
-    @DynamicPropertySource
-    static void inventoryUrl(DynamicPropertyRegistry registry) {
-        registry.add("sales.inventory.base-url", INVENTORY::baseUrl);
-        registry.add("sales.inventory.read-timeout-ms", () -> "2000");
-    }
-
-    @AfterAll
-    static void stopInventory() {
-        INVENTORY.close();
-    }
+    @Autowired private FakeInventoryFacade inventory;
 
     @Autowired private MockMvc mockMvc;
 
@@ -68,8 +45,7 @@ class SaleCancellationIntegrationTest {
 
     @BeforeEach
     void aCompanyWithTwoProducts() throws Exception {
-        INVENTORY.failAllWith(0);
-        INVENTORY.healPaths();
+        inventory.reset();
         company = "cmp_cnc_" + UUID.randomUUID();
         branch = "br_1";
         seller = SalesTokens.bearer("usr_cajera", company, List.of(branch), "sales.create sales.read");
@@ -77,8 +53,8 @@ class SaleCancellationIntegrationTest {
         cafe = UUID.randomUUID();
         galleta = UUID.randomUUID();
         warehouse = UUID.randomUUID();
-        INVENTORY.product(cafe, company, "CAFE", "Café", "10");
-        INVENTORY.product(galleta, company, "GALLETA", "Galleta", "5");
+        inventory.product(cafe, company, "CAFE", "Café", "10");
+        inventory.product(galleta, company, "GALLETA", "Galleta", "5");
         setPrice(cafe, "45.50");
         setPrice(galleta, "10.00");
     }
@@ -87,7 +63,7 @@ class SaleCancellationIntegrationTest {
     @DisplayName("Cancelar una venta completada responde 200, la deja cancelada con su folio y su motivo, y el stock vuelve")
     void cancellingACompletedSaleReturnsTheStock() throws Exception {
         String saleId = sell();
-        assertThat(INVENTORY.available(cafe)).isEqualByComparingTo("8");
+        assertThat(inventory.available(cafe)).isEqualByComparingTo("8");
 
         cancel(manager, saleId, "El cliente devolvió todo")
             .andExpect(status().isOk())
@@ -96,8 +72,8 @@ class SaleCancellationIntegrationTest {
             .andExpect(jsonPath("$.cancelledAt").exists())
             .andExpect(jsonPath("$.folio").value("TCK-000001"));
 
-        assertThat(INVENTORY.available(cafe)).isEqualByComparingTo("10");
-        assertThat(INVENTORY.available(galleta)).isEqualByComparingTo("5");
+        assertThat(inventory.available(cafe)).isEqualByComparingTo("10");
+        assertThat(inventory.available(galleta)).isEqualByComparingTo("5");
         mockMvc.perform(get("/api/v1/companies/{c}/branches/{b}/sales/{s}", company, branch, saleId).header("Authorization", seller))
             .andExpect(jsonPath("$.status").value("CANCELLED"));
     }
@@ -106,15 +82,15 @@ class SaleCancellationIntegrationTest {
     @DisplayName("La devolución a inventario lleva el token de quien cancela y una llave que sale de la venta")
     void theReturnCarriesTheCancellerTokenAndASaleKey() throws Exception {
         String saleId = sell();
-        INVENTORY.requests.clear();
+        inventory.clearCalls();
 
         cancel(manager, saleId, "Se pasó el precio").andExpect(status().isOk());
 
-        var returns = INVENTORY.requestsTo("/stock/returns");
+        var returns = inventory.calls().stream().filter(call -> call.method().equals("returnStock")).toList();
         assertThat(returns).hasSize(2);
-        assertThat(returns).allSatisfy(request -> assertThat(request.headers()).containsEntry("authorization", manager));
-        assertThat(returns.get(0).headers().get("idempotency-key")).isEqualTo("sale-" + saleId + "-return-1");
-        assertThat(returns.get(0).body()).contains("\"reason\":\"Se pasó el precio\"");
+        assertThat(returns).allSatisfy(call -> assertThat(call.caller().authorization()).isEqualTo(manager));
+        assertThat(returns.get(0).idempotencyKey()).isEqualTo("sale-" + saleId + "-return-1");
+        assertThat(returns.get(0).reason()).isEqualTo("Se pasó el precio");
     }
 
     @Test
@@ -127,7 +103,7 @@ class SaleCancellationIntegrationTest {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.message").value("La venta ya está cancelada."));
 
-        assertThat(INVENTORY.available(cafe)).isEqualByComparingTo("10");
+        assertThat(inventory.available(cafe)).isEqualByComparingTo("10");
     }
 
     @Test
@@ -141,7 +117,7 @@ class SaleCancellationIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"x\"}"))
             .andExpect(status().isUnauthorized());
 
-        assertThat(INVENTORY.available(cafe)).isEqualByComparingTo("8");
+        assertThat(inventory.available(cafe)).isEqualByComparingTo("8");
     }
 
     @Test
@@ -163,14 +139,14 @@ class SaleCancellationIntegrationTest {
                 .header("Authorization", manager).contentType(MediaType.APPLICATION_JSON).content("no es json"))
             .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
 
-        assertThat(INVENTORY.available(cafe)).isEqualByComparingTo("8");
+        assertThat(inventory.available(cafe)).isEqualByComparingTo("8");
     }
 
     @Test
     @DisplayName("Si inventario no responde, responde 503, la venta sigue completada y repetir la cancelación la termina")
     void anUnavailableInventoryLeavesTheSaleCompletedAndTheCancellationCanBeRepeated() throws Exception {
         String saleId = sell();
-        INVENTORY.failPath("/stock/returns", 503);
+        inventory.failReturns(503);
 
         cancel(manager, saleId, "El cliente devolvió todo")
             .andExpect(status().isServiceUnavailable())
@@ -178,19 +154,19 @@ class SaleCancellationIntegrationTest {
         mockMvc.perform(get("/api/v1/companies/{c}/branches/{b}/sales/{s}", company, branch, saleId).header("Authorization", seller))
             .andExpect(jsonPath("$.status").value("COMPLETED"));
 
-        INVENTORY.healPaths();
+        inventory.heal();
         cancel(manager, saleId, "El cliente devolvió todo").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
 
         // Se devolvió una sola vez, aunque la cancelación se pidió dos veces.
-        assertThat(INVENTORY.available(cafe)).isEqualByComparingTo("10");
-        assertThat(INVENTORY.available(galleta)).isEqualByComparingTo("5");
+        assertThat(inventory.available(cafe)).isEqualByComparingTo("10");
+        assertThat(inventory.available(galleta)).isEqualByComparingTo("5");
     }
 
     @Test
     @DisplayName("Si inventario rechaza devolver, responde 409 con la razón y la venta sigue completada")
     void aRejectedReturnKeepsTheSaleCompleted() throws Exception {
         String saleId = sell();
-        INVENTORY.failPath("/stock/returns", 403);
+        inventory.failReturns(403);
 
         cancel(manager, saleId, "x")
             .andExpect(status().isConflict())
@@ -203,7 +179,7 @@ class SaleCancellationIntegrationTest {
     @Test
     @DisplayName("Una venta que se está confirmando no se cancela: 409")
     void aConfirmingSaleCannotBeCancelled() throws Exception {
-        INVENTORY.failPath("/reservations/commit", 503);
+        inventory.failCommit(503);
         String pending = sellRaw(UUID.randomUUID().toString()).andExpect(status().isServiceUnavailable())
             .andReturn().getResponse().getContentAsString();
         String saleId = JsonPath.read(pending, "$.saleId");

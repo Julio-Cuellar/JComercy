@@ -29,9 +29,11 @@ Hoy solo existe la política de mostrador, y no hay ningún endpoint externo. El
 
 ## 3. Cómo se comunican Ventas e Inventario
 
-- **Sales no toca las tablas, repositorios ni entidades de Inventory.** Le hace peticiones por su API REST y reenvía el token de quien vende, así que Inventory sigue decidiendo con sus propios permisos.
-- **Apartar, confirmar y liberar stock** va por REST síncrono, porque quien cobra necesita la respuesta en ese momento.
+- **Desde el monolito modular:** Ventas llama a `inventory-api` dentro del mismo proceso para apartar, confirmar, liberar y devolver stock. Pasa el token de quien vende; Inventario revisa sus propios permisos. La llamada conserva las mismas llaves de idempotencia y cuerpos estables. No hay llamada HTTP ni interruptor entre Ventas e Inventario.
+- **Apartar, confirmar y liberar stock** sigue siendo una llamada síncrona: quien cobra necesita la respuesta en ese momento. El orden apartar → confirmar → completar no cambió.
 - **Avisar lo ya ocurrido** va por eventos: `sales.sale.completed` y `sales.sale.cancelled`, por Outbox y RabbitMQ.
+
+Antes del monolito modular, Ventas e Inventario se comunicaban por HTTP; las referencias de las etapas S1–S9 describen ese trabajo histórico. El transporte interno cambió, pero el flujo de la venta y sus llaves de idempotencia se conservaron.
 
 ## 4. Decisiones
 
@@ -40,7 +42,7 @@ Hoy solo existe la política de mostrador, y no hay ningún endpoint externo. El
 | D1 | Quién puede vender | `STAFF`: `sales.create` y `sales.read`. `BRANCH_MANAGER`: además `sales.cancel` y `sales.prices.write`. `COMPANY_ADMIN`: `sales.*` |
 | D2 | Dónde vive el precio | En Sales (`sales.product_price`); la petición de mostrador no trae precios |
 | D3 | Permiso hacia Inventory | `inventory.reservations.write`, nuevo y angosto, aceptado por las rutas de reserva además de `inventory.stock.write` |
-| D4 | Validación del token | Se copia el filtro JWT de Inventory; extraerlo a `jcomercy-core` queda como deuda |
+| D4 | Validación del token | En las etapas iniciales, Sales copiaba el filtro JWT de Inventory; hoy la aplicación usa `jcomercy-resource-security` compartido |
 | D5 | Almacén de la venta | La petición lleva `warehouseId`; ligar sucursal con almacén es otro frente |
 | D6 | IVA | Los precios son finales, con IVA incluido y sin desglose |
 
@@ -56,7 +58,7 @@ Hoy solo existe la política de mostrador, y no hay ningún endpoint externo. El
 
 ## 6. Etapas
 
-Todas hechas (la rama `feat/ventas`, un commit por etapa); el detalle y la evidencia de cada una están en la bitácora.
+Todas hechas (la rama `feat/ventas`, un commit por etapa); el detalle y la evidencia de cada una están en la bitácora. La tabla conserva la historia de implementación anterior al monolito modular.
 
 | Etapa | Qué se hizo | Bitácora |
 |---|---|---|
@@ -71,7 +73,13 @@ Todas hechas (la rama `feat/ventas`, un commit por etapa); el detalle y la evide
 | S8 | Eventos con Outbox y RabbitMQ | BIT-067 |
 | S9 | Cierre: prueba a mano con las tres aplicaciones y suite completa con servicios reales | BIT-068 |
 
-Lo que quedó abierto (ventas atoradas en confirmándose, reembolsos y caja, la lista de ventas con intentos fallidos, frontend, consumidores de eventos y las copias del filtro JWT, del Outbox y de la idempotencia) está listado al final de BIT-068.
+### Desde el monolito modular
+
+`jcomercy-app` reúne cuentas y empresas, inventario y ventas en el puerto `8080`; ya no hay tres aplicaciones ni puertos `8080/8081/8082`. Ventas usa `inventory-api` en el mismo proceso y con el token de quien vende, que Inventario valida con sus permisos. Las operaciones de apartar, confirmar, liberar y devolver mantienen sus llaves de idempotencia. El orden apartar → confirmar → completar sigue igual. No hay adaptador HTTP hacia Inventario, URL de Inventario ni tiempos de espera de red entre esos contextos.
+
+Outbox y RabbitMQ siguen siendo la salida de eventos de cada módulo. La aplicación arranca incluso si RabbitMQ no está disponible.
+
+Al cierre de S9, BIT-068 registró como pendientes las ventas atoradas en confirmándose, reembolsos y caja, la lista de ventas con intentos fallidos, frontend, consumidores de eventos y las copias del filtro JWT, del Outbox y de la idempotencia. Desde entonces, el filtro JWT quedó reunido en `jcomercy-resource-security`.
 
 ## 7. Riesgos
 
@@ -80,6 +88,6 @@ Lo que quedó abierto (ventas atoradas en confirmándose, reembolsos y caja, la 
 | Ventas e Inventory no comparten transacción | Estado `CONFIRMING`, llaves deterministas y cuerpos estables hacia inventario, y reentrada repitiendo la petición con la misma llave. Una venta a la que inventario rechaza confirmar queda en `CONFIRMING` sin salida automática: pendiente de resolver a mano |
 | Productos con lote o serie: la devolución no sabría a qué saldo volver | La primera versión solo vende productos sin seguimiento; los demás se rechazan con un mensaje claro |
 | La política por canal se sobrediseña sin un segundo canal real | Solo un parámetro con tres reglas y una sola implementación |
-| Tercera copia del filtro JWT, del Outbox y de la idempotencia | Deuda anotada en la bitácora; extraerlo es otro frente |
+| Copias de Outbox e idempotencia entre contextos | La validación de acceso ya está reunida en `jcomercy-resource-security`; las otras piezas siguen siendo responsabilidad de cada módulo |
 | Los roles propios que ya existan no reciben `sales.*` | Solo se siembran los roles del sistema; cada empresa concede lo demás |
 | El frontend es un mock | Fuera de alcance; la pantalla de venta va en una sesión aparte |

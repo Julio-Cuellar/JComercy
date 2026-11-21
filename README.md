@@ -4,7 +4,7 @@ JComercy es un ecosistema modular de productos de software para PyMEs mexicanas 
 
 ## Estado actual
 
-El repositorio se encuentra en la fase de diseño y definición arquitectónica. La implementación comenzará con el núcleo empresarial y sus módulos base.
+JComercy ya cuenta con backend y frontend en desarrollo. El backend arranca como una sola aplicación (`jcomercy-app`) con cuentas y empresas, inventario y ventas.
 
 ## Documentación
 
@@ -22,6 +22,18 @@ La documentación aprobada se encuentra en [`documentacion/`](documentacion/), i
 
 Clinerya conserva su repositorio y operación independiente. Sus módulos se incorporarán posteriormente de manera individual, mediante contratos de JComercy y sin compartir tablas directamente.
 
-## Ejecución local
+## Cómo arrancar
 
-Las instrucciones para iniciar los servicios y el frontend están en la [guía de ejecución local](documentacion/guia-ejecucion-local.md) y en [`jcomercy-frontend/README.md`](jcomercy-frontend/README.md).
+Backend, desde la raíz del repositorio:
+
+```bash
+mvn -B -ntp clean package -DskipTests && java -jar jcomercy-app/target/jcomercy-app.jar
+```
+
+Frontend, desde la raíz:
+
+```bash
+cd jcomercy-frontend && ./docker-node.sh npm ci --ignore-scripts && PUBLICAR=1 ./docker-node.sh npm run dev -- --host 0.0.0.0
+```
+
+La guía de [ejecución local](documentacion/guia-ejecucion-local.md) explica la base de datos, RabbitMQ, correo, configuración del navegador y pruebas.

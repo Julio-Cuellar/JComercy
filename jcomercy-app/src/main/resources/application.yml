@@ -87,12 +87,6 @@ outbox:
     sales-staging-queue: ${OUTBOX_RABBIT_SALES_STAGING_QUEUE:jcomercy.events.sales.pending}
 
 sales:
-  inventory:
-    # Ventas le pide apartar, confirmar y devolver stock a inventario dentro de este mismo proceso (transición D7: se retira en F8).
-    mode: ${SALES_INVENTORY_MODE:in-process}
-    base-url: ${SALES_INVENTORY_URL:http://localhost:8080}
-    connect-timeout-ms: ${SALES_INVENTORY_CONNECT_TIMEOUT_MS:2000}
-    read-timeout-ms: ${SALES_INVENTORY_READ_TIMEOUT_MS:5000}
   checkout:
     # Cuánto tiempo se aparta el stock de una venta que no se termina de cobrar; después inventario lo libera solo.
     reservation-minutes: 15

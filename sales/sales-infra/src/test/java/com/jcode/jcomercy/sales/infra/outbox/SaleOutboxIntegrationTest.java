@@ -5,8 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
 import com.jcode.jcomercy.sales.application.port.SaleEventsPort;
 import com.jcode.jcomercy.sales.infra.SalesTokens;
-import com.jcode.jcomercy.sales.infra.inventory.FakeInventoryServer;
-import org.junit.jupiter.api.AfterAll;
+import com.jcode.jcomercy.sales.infra.inventory.FakeInventoryFacade;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,12 +16,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -42,26 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class SaleOutboxIntegrationTest {
 
-    private static final FakeInventoryServer INVENTORY;
-
-    static {
-        try {
-            INVENTORY = FakeInventoryServer.start();
-        } catch (IOException e) {
-            throw new ExceptionInInitializerError(e);
-        }
-    }
-
-    @DynamicPropertySource
-    static void inventoryUrl(DynamicPropertyRegistry registry) {
-        registry.add("sales.inventory.base-url", INVENTORY::baseUrl);
-        registry.add("sales.inventory.read-timeout-ms", () -> "2000");
-    }
-
-    @AfterAll
-    static void stopInventory() {
-        INVENTORY.close();
-    }
+    @Autowired private FakeInventoryFacade inventory;
 
     @Autowired private MockMvc mockMvc;
     @Autowired private JdbcTemplate jdbc;
@@ -78,8 +55,7 @@ class SaleOutboxIntegrationTest {
 
     @BeforeEach
     void aCompanyWithTwoProducts() throws Exception {
-        INVENTORY.failAllWith(0);
-        INVENTORY.healPaths();
+        inventory.reset();
         Mockito.reset(events);
         company = "cmp_evt_" + UUID.randomUUID();
         branch = "br_1";
@@ -88,8 +64,8 @@ class SaleOutboxIntegrationTest {
         cafe = UUID.randomUUID();
         galleta = UUID.randomUUID();
         warehouse = UUID.randomUUID();
-        INVENTORY.product(cafe, company, "CAFE", "Café", "10");
-        INVENTORY.product(galleta, company, "GALLETA", "Galleta", "5");
+        inventory.product(cafe, company, "CAFE", "Café", "10");
+        inventory.product(galleta, company, "GALLETA", "Galleta", "5");
         setPrice(cafe, "45.50");
         setPrice(galleta, "10.00");
     }

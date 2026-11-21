@@ -19,10 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Lo que Ventas espera de Inventario, sin importar cómo le hable: por HTTP o dentro del mismo proceso. Es la batería de
- * {@code HttpInventoryGatewayIntegrationTest} que no depende del transporte (encabezados, cuerpos escritos, tiempos de
- * espera), escrita una vez y corrida contra cada implementación de {@link InventoryGatewayPort}. Cada subclase aporta su
- * inventario de mentira y la forma de hacerlo fallar.
+ * Lo que Ventas espera de Inventario dentro del mismo proceso, sin depender de detalles de transporte. Cada subclase
+ * aporta su inventario de mentira y la forma de hacerlo fallar.
  */
 abstract class InventoryGatewayContract {
 

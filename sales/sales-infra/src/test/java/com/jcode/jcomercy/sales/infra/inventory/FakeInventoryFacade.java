@@ -12,14 +12,18 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Un inventario de mentira detrás de la API en proceso, con el mismo comportamiento que {@code FakeInventoryServer}:
+ * Un inventario de mentira detrás de la API en proceso:
  * apartar descuenta, falta de stock y referencias desconocidas se rechazan, y una llave repetida con el mismo cuerpo no
  * repite el efecto mientras que con otro cuerpo se rechaza. Los fallos provocados usan los mismos números de estado que
  * el HTTP, para que las dos subclases de la batería se escriban igual.
  */
-final class FakeInventoryFacade implements InventoryFacade {
+public final class FakeInventoryFacade implements InventoryFacade {
+
+    public record Call(String method, InventoryCaller caller, String idempotencyKey, String referenceId, String reason) { }
 
     private final Map<UUID, ProductSummary> products = new HashMap<>();
     private final Map<UUID, BigDecimal> available = new HashMap<>();
@@ -27,39 +31,72 @@ final class FakeInventoryFacade implements InventoryFacade {
     private final Map<String, BigDecimal> reservedByReference = new HashMap<>();
     private final Map<String, UUID> productByReference = new HashMap<>();
     private final Map<String, BigDecimal> committedByReference = new HashMap<>();
+    private final List<Call> calls = new CopyOnWriteArrayList<>();
     private int failEverything;
     private int failProductLookup;
     private int failReservations;
+    private int failCommit;
+    private int failReturns;
 
-    synchronized void product(UUID id, String companyId, String sku, String name, String stock) {
+    public List<Call> calls() {
+        return List.copyOf(calls);
+    }
+
+    public synchronized void clearCalls() {
+        calls.clear();
+    }
+
+    public synchronized void reset() {
+        products.clear();
+        available.clear();
+        bodiesByKey.clear();
+        reservedByReference.clear();
+        productByReference.clear();
+        committedByReference.clear();
+        calls.clear();
+        heal();
+    }
+
+    public synchronized void product(UUID id, String companyId, String sku, String name, String stock) {
         products.put(id, new ProductSummary(id, companyId, sku, name, "PZA", "NONE", "ACTIVE"));
         available.put(id, new BigDecimal(stock));
     }
 
-    synchronized BigDecimal available(UUID id) {
+    public synchronized BigDecimal available(UUID id) {
         return available.get(id);
     }
 
-    void failProductLookup(int status) {
+    public synchronized void failProductLookup(int status) {
         this.failProductLookup = status;
     }
 
-    void failReservations(int status) {
+    public synchronized void failReservations(int status) {
         this.failReservations = status;
     }
 
-    void failEverything(int status) {
+    public synchronized void failEverything(int status) {
         this.failEverything = status;
     }
 
-    void heal() {
+    public synchronized void failCommit(int status) {
+        this.failCommit = status;
+    }
+
+    public synchronized void failReturns(int status) {
+        this.failReturns = status;
+    }
+
+    public synchronized void heal() {
         failEverything = 0;
         failProductLookup = 0;
         failReservations = 0;
+        failCommit = 0;
+        failReturns = 0;
     }
 
     @Override
     public synchronized Optional<ProductSummary> findProduct(InventoryCaller caller, UUID productId) {
+        calls.add(new Call("findProduct", caller, null, null, null));
         fail(failEverything);
         fail(failProductLookup);
         return Optional.ofNullable(products.get(productId));
@@ -67,6 +104,7 @@ final class FakeInventoryFacade implements InventoryFacade {
 
     @Override
     public synchronized void reserve(InventoryCaller caller, StockReservationRequest request) {
+        calls.add(new Call("reserve", caller, request.idempotencyKey(), request.referenceId(), null));
         fail(failEverything);
         fail(failReservations);
         String body = request.productId() + "|" + request.quantity().stripTrailingZeros().toPlainString() + "|"
@@ -87,6 +125,7 @@ final class FakeInventoryFacade implements InventoryFacade {
 
     @Override
     public synchronized void release(InventoryCaller caller, StockReferenceRequest request) {
+        calls.add(new Call("release", caller, request.idempotencyKey(), request.referenceId(), request.reason()));
         fail(failEverything);
         if (replay(caller, request.idempotencyKey(), "release|" + request.referenceId() + "|" + request.reason())) {
             return;
@@ -101,7 +140,9 @@ final class FakeInventoryFacade implements InventoryFacade {
 
     @Override
     public synchronized void commit(InventoryCaller caller, StockReferenceRequest request) {
+        calls.add(new Call("commit", caller, request.idempotencyKey(), request.referenceId(), request.reason()));
         fail(failEverything);
+        fail(failCommit);
         if (replay(caller, request.idempotencyKey(), "commit|" + request.referenceId() + "|" + request.reason())) {
             return;
         }
@@ -115,7 +156,9 @@ final class FakeInventoryFacade implements InventoryFacade {
 
     @Override
     public synchronized void returnStock(InventoryCaller caller, StockReferenceRequest request) {
+        calls.add(new Call("returnStock", caller, request.idempotencyKey(), request.referenceId(), request.reason()));
         fail(failEverything);
+        fail(failReturns);
         if (replay(caller, request.idempotencyKey(), "return|" + request.referenceId() + "|" + request.reason())) {
             return;
         }

@@ -1,8 +1,7 @@
 package com.jcode.jcomercy.sales.infra.web;
 
 import com.jcode.jcomercy.sales.infra.SalesTokens;
-import com.jcode.jcomercy.sales.infra.inventory.FakeInventoryServer;
-import org.junit.jupiter.api.AfterAll;
+import com.jcode.jcomercy.sales.infra.inventory.FakeInventoryFacade;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -10,12 +9,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,26 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class SaleCheckoutIntegrationTest {
 
-    private static final FakeInventoryServer INVENTORY;
-
-    static {
-        try {
-            INVENTORY = FakeInventoryServer.start();
-        } catch (IOException e) {
-            throw new ExceptionInInitializerError(e);
-        }
-    }
-
-    @DynamicPropertySource
-    static void inventoryUrl(DynamicPropertyRegistry registry) {
-        registry.add("sales.inventory.base-url", INVENTORY::baseUrl);
-        registry.add("sales.inventory.read-timeout-ms", () -> "2000");
-    }
-
-    @AfterAll
-    static void stopInventory() {
-        INVENTORY.close();
-    }
+    @Autowired private FakeInventoryFacade inventory;
 
     @Autowired private MockMvc mockMvc;
 
@@ -69,8 +46,7 @@ class SaleCheckoutIntegrationTest {
 
     @BeforeEach
     void aCompanyWithTwoProducts() throws Exception {
-        INVENTORY.failAllWith(0);
-        INVENTORY.healPaths();
+        inventory.reset();
         company = "cmp_chk_" + UUID.randomUUID();
         branch = "br_1";
         seller = SalesTokens.bearer(company, List.of(branch), "sales.create sales.read");
@@ -78,8 +54,8 @@ class SaleCheckoutIntegrationTest {
         cafe = UUID.randomUUID();
         galleta = UUID.randomUUID();
         warehouse = UUID.randomUUID();
-        INVENTORY.product(cafe, company, "CAFE", "Café", "10");
-        INVENTORY.product(galleta, company, "GALLETA", "Galleta", "5");
+        inventory.product(cafe, company, "CAFE", "Café", "10");
+        inventory.product(galleta, company, "GALLETA", "Galleta", "5");
         setPrice(manager, cafe, "45.50");
         setPrice(manager, galleta, "10.00");
     }
@@ -104,22 +80,22 @@ class SaleCheckoutIntegrationTest {
             .andExpect(jsonPath("$.lines[0].lineTotal").value(91.0))
             .andExpect(jsonPath("$.payments[0].method").value("CASH"));
 
-        assertThat(INVENTORY.available(cafe)).isEqualByComparingTo("8");
-        assertThat(INVENTORY.available(galleta)).isEqualByComparingTo("4");
+        assertThat(inventory.available(cafe)).isEqualByComparingTo("8");
+        assertThat(inventory.available(galleta)).isEqualByComparingTo("4");
     }
 
     @Test
     @DisplayName("Cada petición a inventario lleva el token de quien vende y una llave que sale de la venta")
     void everyInventoryRequestCarriesTheSellerTokenAndASaleKey() throws Exception {
         String key = UUID.randomUUID().toString();
-        INVENTORY.requests.clear();
+        inventory.clearCalls();
 
         checkout(seller, key, body(List.of(line(cafe, "1")), "{\"method\":\"CASH\",\"amount\":50}")).andExpect(status().isCreated());
 
-        assertThat(INVENTORY.requests).isNotEmpty().allSatisfy(request ->
-            assertThat(request.headers()).containsEntry("authorization", seller));
-        assertThat(INVENTORY.requestsTo("/stock/").stream().map(r -> r.headers().get("idempotency-key")))
-            .allSatisfy(k -> assertThat(k).startsWith("sale-"));
+        assertThat(inventory.calls()).isNotEmpty().allSatisfy(call ->
+            assertThat(call.caller().authorization()).isEqualTo(seller));
+        assertThat(inventory.calls()).extracting(FakeInventoryFacade.Call::idempotencyKey).filteredOn(java.util.Objects::nonNull)
+            .allSatisfy(k -> assertThat((String) k).startsWith("sale-"));
     }
 
     @Test
@@ -128,14 +104,14 @@ class SaleCheckoutIntegrationTest {
         String key = UUID.randomUUID().toString();
         String body = body(List.of(line(cafe, "1")), "{\"method\":\"CASH\",\"amount\":50}");
         String first = checkout(seller, key, body).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
-        int requestsBefore = INVENTORY.requests.size();
+        int requestsBefore = inventory.calls().size();
 
         checkout(seller, key, body).andExpect(status().isOk())
             .andExpect(jsonPath("$.saleId").value(com.jayway.jsonpath.JsonPath.<String>read(first, "$.saleId")))
             .andExpect(jsonPath("$.folio").value("TCK-000001"));
 
-        assertThat(INVENTORY.requests).hasSize(requestsBefore);
-        assertThat(INVENTORY.available(cafe)).isEqualByComparingTo("9");
+        assertThat(inventory.calls()).hasSize(requestsBefore);
+        assertThat(inventory.available(cafe)).isEqualByComparingTo("9");
         checkout(seller, UUID.randomUUID().toString(), body).andExpect(jsonPath("$.folio").value("TCK-000002"));
     }
 
@@ -143,7 +119,7 @@ class SaleCheckoutIntegrationTest {
     @DisplayName("Una cantidad con decimales se cobra con su importe redondeado y llega a inventario tal cual")
     void aDecimalQuantityIsChargedAndSentAsIs() throws Exception {
         UUID queso = UUID.randomUUID();
-        INVENTORY.product(queso, company, "QUESO", "Queso", "10");
+        inventory.product(queso, company, "QUESO", "Queso", "10");
         setPrice(SalesTokens.bearer(company, List.of(branch), "sales.prices.write"), queso, "33.33");
 
         checkout(seller, UUID.randomUUID().toString(), body(List.of(line(queso, "0.5")), "{\"method\":\"CASH\",\"amount\":20}"))
@@ -151,34 +127,34 @@ class SaleCheckoutIntegrationTest {
             .andExpect(jsonPath("$.total").value(16.67))
             .andExpect(jsonPath("$.lines[0].quantity").value(0.5));
 
-        assertThat(INVENTORY.available(queso)).isEqualByComparingTo("9.5");
+        assertThat(inventory.available(queso)).isEqualByComparingTo("9.5");
     }
 
     @Test
     @DisplayName("Un producto sin precio responde 400 con qué hacer y no toca el stock")
     void aProductWithoutAPriceIsRejected() throws Exception {
         UUID agua = UUID.randomUUID();
-        INVENTORY.product(agua, company, "AGUA", "Agua", "5");
+        inventory.product(agua, company, "AGUA", "Agua", "5");
 
         checkout(seller, UUID.randomUUID().toString(), body(List.of(line(agua, "1")), "{\"method\":\"CASH\",\"amount\":20}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.code").value("SALES_RULE_VIOLATION"))
             .andExpect(jsonPath("$.message").value("Fija el precio de AGUA antes de venderlo."));
 
-        assertThat(INVENTORY.available(agua)).isEqualByComparingTo("5");
+        assertThat(inventory.available(agua)).isEqualByComparingTo("5");
     }
 
     @Test
     @DisplayName("Un pago que no cubre el total responde 400 y no aparta nada")
     void aPaymentThatDoesNotCoverTheTotalIsRejected() throws Exception {
-        INVENTORY.requests.clear();
+        inventory.clearCalls();
 
         checkout(seller, UUID.randomUUID().toString(), body(List.of(line(cafe, "2")), "{\"method\":\"CASH\",\"amount\":50}"))
             .andExpect(status().isBadRequest())
             .andExpect(jsonPath("$.message").value("Faltan 41.00 para cubrir el total de 91.00."));
 
-        assertThat(INVENTORY.requestsTo("/stock/")).isEmpty();
-        assertThat(INVENTORY.available(cafe)).isEqualByComparingTo("10");
+        assertThat(inventory.calls()).noneMatch(call -> call.method().equals("reserve"));
+        assertThat(inventory.available(cafe)).isEqualByComparingTo("10");
     }
 
     @Test
@@ -189,8 +165,8 @@ class SaleCheckoutIntegrationTest {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.message").value("No alcanza el stock de GALLETA. Revisa las existencias o baja la cantidad."));
 
-        assertThat(INVENTORY.available(cafe)).isEqualByComparingTo("10");
-        assertThat(INVENTORY.available(galleta)).isEqualByComparingTo("5");
+        assertThat(inventory.available(cafe)).isEqualByComparingTo("10");
+        assertThat(inventory.available(galleta)).isEqualByComparingTo("5");
         mockMvc.perform(get("/api/v1/companies/{c}/branches/{b}/sales", company, branch).header("Authorization", seller))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$", hasSize(1)))
@@ -201,7 +177,7 @@ class SaleCheckoutIntegrationTest {
     @Test
     @DisplayName("Si inventario no responde, responde 503 y no queda ninguna venta guardada")
     void anUnavailableInventoryRespondsServiceUnavailable() throws Exception {
-        INVENTORY.failAllWith(503);
+        inventory.failEverything(503);
 
         checkout(seller, UUID.randomUUID().toString(), body(List.of(line(cafe, "1")), "{\"method\":\"CASH\",\"amount\":50}"))
             .andExpect(status().isServiceUnavailable())
@@ -216,7 +192,7 @@ class SaleCheckoutIntegrationTest {
     void aFailedConfirmationIsFinishedByRepeatingTheRequest() throws Exception {
         String key = UUID.randomUUID().toString();
         String body = body(List.of(line(cafe, "2"), line(galleta, "1")), "{\"method\":\"CASH\",\"amount\":101}");
-        INVENTORY.failPath("/reservations/commit", 503);
+        inventory.failCommit(503);
 
         String pending = checkout(seller, key, body)
             .andExpect(status().isServiceUnavailable())
@@ -228,7 +204,7 @@ class SaleCheckoutIntegrationTest {
             .andExpect(jsonPath("$.status").value("CONFIRMING"))
             .andExpect(jsonPath("$.folio").doesNotExist());
 
-        INVENTORY.healPaths();
+        inventory.heal();
         checkout(seller, key, body)
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.saleId").value(saleId))
@@ -236,11 +212,10 @@ class SaleCheckoutIntegrationTest {
             .andExpect(jsonPath("$.folio").value("TCK-000001"));
 
         // Lo apartado en el primer intento no se apartó otra vez, y la llave estable evitó un 409 de inventario.
-        assertThat(INVENTORY.available(cafe)).isEqualByComparingTo("8");
-        assertThat(INVENTORY.available(galleta)).isEqualByComparingTo("4");
+        assertThat(inventory.available(cafe)).isEqualByComparingTo("8");
+        assertThat(inventory.available(galleta)).isEqualByComparingTo("4");
         // Solo las peticiones de esta empresa: el inventario falso lo comparten todas las pruebas de la clase.
-        assertThat(INVENTORY.requestsTo("/companies/" + company + "/").stream()
-            .filter(r -> r.path().endsWith("/stock/reservations")).count()).isEqualTo(2);
+        assertThat(inventory.calls().stream().filter(call -> call.method().equals("reserve")).count()).isEqualTo(2);
     }
 
     @Test
@@ -256,7 +231,7 @@ class SaleCheckoutIntegrationTest {
                 .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON).content(body))
             .andExpect(status().isUnauthorized());
 
-        assertThat(INVENTORY.available(cafe)).isEqualByComparingTo("10");
+        assertThat(inventory.available(cafe)).isEqualByComparingTo("10");
     }
 
     @Test
