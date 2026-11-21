@@ -1,0 +1,420 @@
+.auth-page {
+  min-height: 100svh;
+  padding: 32px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--papel);
+}
+
+.auth-panel {
+  width: min(100%, 430px);
+  padding: 34px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  background: var(--papel-alto);
+}
+
+.auth-register-panel {
+  width: min(100%, 680px);
+}
+
+.auth-panel h1 {
+  margin-top: 12px;
+  font-size: 32px;
+  line-height: 1.1;
+}
+
+.auth-brand {
+  color: var(--azul);
+  font-family: var(--display);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.auth-intro {
+  margin-top: 8px;
+  color: var(--tinta);
+  line-height: 1.5;
+}
+
+.auth-form {
+  display: grid;
+  gap: 18px;
+  margin-top: 26px;
+}
+
+.auth-field {
+  display: grid;
+  gap: 7px;
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.auth-field label {
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.auth-field input {
+  width: 100%;
+  min-height: 47px;
+  padding: 0 12px;
+  border: 2px solid var(--linea-fuerte);
+  border-radius: var(--radio-chico);
+  background: var(--papel-alto);
+  color: var(--tinta);
+}
+
+.auth-field input:focus {
+  border-color: var(--azul);
+}
+
+.auth-field input[aria-invalid='true'] {
+  border-color: var(--rojo);
+}
+
+/* El texto del error va en tinta (contraste AA); el rojo marca el campo y la barra lateral, no las letras. */
+.auth-field-error {
+  color: var(--tinta);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.auth-request-error,
+.auth-load-error,
+.company-entry-error {
+  margin: 0;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--rojo);
+  color: var(--tinta);
+}
+
+.auth-submit {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 2px;
+}
+
+.auth-switch {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.auth-link {
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--tinta);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.auth-link:hover {
+  color: var(--azul);
+}
+
+.auth-link:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--azul);
+  outline-offset: 3px;
+}
+
+.auth-back {
+  display: block;
+  margin: 14px auto 0;
+}
+
+.auth-success {
+  margin-top: 20px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--verde);
+  background: var(--verde-suave);
+  color: var(--tinta);
+}
+
+.auth-registration-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.auth-registration-wide {
+  grid-column: 1 / -1;
+}
+
+.auth-field-hint {
+  color: var(--tinta);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.company-registration {
+  margin-top: 24px;
+}
+
+.company-registration h2 {
+  font-size: 24px;
+}
+
+.company-registration-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+}
+
+.company-registration-section {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--linea);
+  font-size: 18px;
+}
+
+.company-registration-wide {
+  grid-column: 1 / -1;
+}
+
+.company-optional {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.auth-company-panel {
+  width: min(100%, 600px);
+}
+
+.auth-load-error {
+  display: block;
+  margin-top: 24px;
+}
+
+.auth-load-error p {
+  color: var(--tinta);
+}
+
+.auth-load-error .small-secondary {
+  min-height: 44px;
+  margin-top: 12px;
+}
+
+.auth-empty-state {
+  display: grid;
+  gap: 5px;
+  margin-top: 25px;
+  padding: 18px 0;
+  border-top: 1px solid var(--linea);
+  border-bottom: 1px solid var(--linea);
+}
+
+.auth-empty-state p:first-child {
+  font-weight: 700;
+}
+
+/* Selector de negocios: un círculo por negocio, con su logo (o sus iniciales) y el nombre debajo. */
+.company-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 26px 14px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.company-tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+}
+
+.company-pick {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 8px 6px 10px;
+  border: 0;
+  border-radius: var(--radio);
+  background: transparent;
+  color: var(--tinta);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.company-pick:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.company-logo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  border: 2px solid var(--linea-fuerte);
+  border-radius: 50%;
+  background: var(--menta-suave);
+  transition: border-color 0.15s ease;
+}
+
+.company-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.company-initials {
+  color: var(--tinta);
+  font-family: var(--display);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.company-logo-busy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--papel-alto);
+}
+
+.company-pick:hover:not(:disabled) .company-logo {
+  border-color: var(--azul);
+}
+
+/* El negocio elegido (el que está pidiendo su contraseña) lleva un anillo azul, no solo otro color. */
+.company-pick[aria-expanded='true'] .company-logo {
+  border-color: var(--azul);
+  outline: 3px solid var(--azul);
+  outline-offset: 3px;
+}
+
+.company-name {
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.company-role {
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.company-inactive-note {
+  max-width: 160px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.company-skeleton {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+
+.company-skeleton span {
+  background: var(--linea);
+  animation: pulse 1.1s ease-in-out infinite alternate;
+}
+
+.company-skeleton span:first-child {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+}
+
+.company-skeleton span:last-child {
+  width: 90px;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.company-password-panel {
+  display: grid;
+  gap: 14px;
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--linea);
+}
+
+.company-password-field {
+  width: 100%;
+}
+
+.company-entry-error {
+  margin-top: 12px;
+}
+
+.auth-footer {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 22px;
+}
+
+.auth-sign-out {
+  min-height: 44px;
+}
+
+@media (max-width: 480px) {
+  .auth-registration-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auth-registration-wide {
+    grid-column: auto;
+  }
+
+  .company-registration-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .company-registration-wide {
+    grid-column: auto;
+  }
+
+  .company-registration-section {
+    grid-column: auto;
+  }
+  .auth-page {
+    padding: 16px;
+    align-items: flex-start;
+  }
+
+  .auth-panel {
+    margin: auto 0;
+    padding: 25px 20px;
+  }
+
+  .auth-panel h1 {
+    font-size: 29px;
+  }
+
+  .auth-submit {
+    width: 100%;
+  }
+
+  .company-grid {
+    grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+    gap: 22px 8px;
+  }
+
+  .company-logo,
+  .company-skeleton span:first-child {
+    width: 84px;
+    height: 84px;
+  }
+
+  .company-initials {
+    font-size: 28px;
+  }
+}

@@ -1,32 +1,51 @@
-# React + TypeScript + Vite
+# JComercy frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Aplicación de operación comercial para entrar a una empresa y administrar productos, almacenes, existencias, punto de venta y ventas según los permisos de la sesión.
 
-Currently, two official plugins are available:
+## Requisitos
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Docker con el script `docker-node.sh` disponible.
+- Servicios de company-management, inventory y sales accesibles para el contenedor del frontend. Por defecto se esperan en los puertos `8080`, `8081` y `8082` del host.
 
-## React Compiler
+Node y npm se ejecutan dentro del contenedor; no hace falta instalarlos en el equipo.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Desarrollo
 
-## Expanding the Oxlint configuration
+Desde esta carpeta:
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+PUBLICAR=1 ./docker-node.sh npm run dev -- --host 0.0.0.0
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Abre `http://localhost:5173`. Si ese puerto está ocupado, puedes publicar otro puerto del equipo; el script publica la interfaz solo en `127.0.0.1`:
+
+```bash
+PUERTO_FRONTEND=5174 PUBLICAR=1 ./docker-node.sh npm run dev -- --host 0.0.0.0
+```
+
+Vite envía las rutas `/api/cm`, `/api/inv` y `/api/sales` a los servicios de empresa, inventario y ventas. Para usar otros destinos, define `CM_URL`, `INV_URL` y `SALES_URL` al ejecutar el script. Ejemplo:
+
+```bash
+CM_URL=http://host.docker.internal:18080 \
+INV_URL=http://host.docker.internal:8081 \
+SALES_URL=http://host.docker.internal:8082 \
+PUBLICAR=1 ./docker-node.sh npm run dev -- --host 0.0.0.0
+```
+
+Inventario y Ventas permiten por defecto los orígenes locales `http://localhost:5173` y `http://127.0.0.1:5173`. Si usas otro puerto (por ejemplo, `5174`), define `SECURITY_CORS_ALLOWED_ORIGINS` al arrancar ambos servicios con la lista de orígenes separados por comas. Por ejemplo, en las terminales donde inicias Inventory y Sales:
+
+```bash
+export SECURITY_CORS_ALLOWED_ORIGINS=http://localhost:5174,http://127.0.0.1:5174
+```
+
+## Verificaciones
+
+```bash
+./docker-node.sh npm test
+./docker-node.sh npm run lint
+./docker-node.sh npm run build
+```
+
+## Sesión y permisos
+
+Los tokens se mantienen en memoria. La sucursal elegida se conserva como preferencia de pantalla; no es una credencial. El menú y las acciones se muestran según los permisos del token de empresa. Las rutas de empresa se reintentan una vez cuando la sesión necesita volver a entrar.

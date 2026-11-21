@@ -21,6 +21,8 @@
   --mono: 'IBM Plex Mono', monospace;
   --color-text-2: #50636B;
   --color-text-3: #6E848C;
+  --color-status-active-text: #1F7A56;
+  --color-status-pending-text: #2E6FA8;
   font-family: var(--sans);
   color: var(--tinta);
   background: var(--papel);

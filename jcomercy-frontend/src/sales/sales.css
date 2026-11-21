@@ -1,0 +1,45 @@
+.sales-view { display: grid; gap: 18px; max-width: 850px; }
+.sales-heading { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; }
+.sales-heading .eyebrow { flex-basis: 100%; margin: 0; }
+.sales-heading h1 { font-size: clamp(28px, 4vw, 36px); line-height: 1.15; }
+.sales-heading > p:last-child { flex-basis: 100%; color: var(--color-text-2); }
+.sale-status { display: inline-flex; width: fit-content; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+.sale-status-completed { background: var(--verde-suave); color: var(--color-status-active-text); }
+.sale-status-cancelled { background: var(--rojo-suave); color: var(--rojo); }
+.sale-status-pending, .sale-status-confirming { background: var(--azul-suave); color: var(--color-status-pending-text); }
+.sales-list { padding: 0; margin: 0; list-style: none; border-top: 1px solid var(--linea-fuerte); }
+.sales-list li { border-bottom: 1px solid var(--linea); }
+.sale-row { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto auto 16px; gap: 16px; align-items: center; padding: 15px 4px; text-align: left; background: transparent; color: var(--tinta); border: 0; cursor: pointer; }
+.sale-row:hover { background: var(--menta-suave); }
+.sale-row > span:first-child { display: grid; gap: 4px; }
+.sale-row code, .sales-heading .eyebrow { color: var(--color-text-2); font: 500 13px var(--mono); }
+.sale-row small { color: var(--color-text-2); font-size: 13px; }
+.sales-empty, .sales-error, .sales-confirming { padding: 16px 0; border-top: 1px solid var(--linea); color: var(--color-text-2); }
+.sales-empty h2 { color: var(--tinta); font-size: 20px; }
+.sales-empty p { margin-top: 5px; }
+.sales-error { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-left: 3px solid var(--rojo); padding-left: 12px; color: var(--tinta); }
+.sales-feedback { border-left: 3px solid var(--verde); padding: 9px 0 9px 12px; }
+.sales-confirming { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.sales-back { justify-self: start; }
+.sale-meta { display: flex; flex-wrap: wrap; gap: 24px; padding: 0 0 14px; border-bottom: 1px solid var(--linea); }
+.sale-meta div { display: grid; gap: 3px; }
+.sale-meta dt, .sale-totals dt { color: var(--color-text-2); font-size: 13px; }
+.sale-ticket { max-width: 620px; padding: 18px 0; border-top: 1px dashed var(--linea-fuerte); border-bottom: 1px dashed var(--linea-fuerte); }
+.sale-ticket h2, .sale-cancellation h2, .cancel-form h2 { margin-bottom: 8px; font-size: 18px; }
+.sale-ticket ul { display: grid; padding: 0; margin: 0 0 18px; list-style: none; }
+.sale-ticket li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+.sale-ticket li div { display: grid; gap: 3px; }
+.sale-ticket li span { color: var(--color-text-2); font-size: 14px; }
+.sale-payments li { padding: 7px 0; }
+.sale-totals { display: grid; gap: 7px; max-width: 320px; margin-left: auto; }
+.sale-totals div { display: flex; justify-content: space-between; }
+.sale-totals div:first-child { padding-top: 8px; border-top: 1px solid var(--linea-fuerte); font-weight: 700; }
+.sale-cancellation { padding: 14px 0; border-top: 1px solid var(--linea); }
+.sale-cancellation p + p { margin-top: 4px; }
+.cancel-form { display: grid; gap: 10px; max-width: 620px; padding: 18px 0; border-top: 1px solid var(--linea-fuerte); }
+.cancel-form > p { color: var(--color-text-2); }
+.cancel-form label { font-weight: 700; }
+.cancel-form textarea { min-height: 90px; padding: 9px 11px; border: 2px solid var(--linea-fuerte); border-radius: var(--radio-chico); font: inherit; color: var(--tinta); }
+.cancel-form textarea:focus { border-color: var(--azul); outline: none; }
+.cancel-form > div { display: flex; justify-content: flex-end; gap: 9px; flex-wrap: wrap; }
+@media(max-width: 560px) { .sale-row { grid-template-columns: 1fr auto 14px; gap: 9px; } .sale-row .sale-status { grid-column: 1; grid-row: 2; } .sale-row > strong { grid-column: 2; grid-row: 1 / span 2; } .sale-row > span:last-child { grid-column: 3; grid-row: 1 / span 2; } }

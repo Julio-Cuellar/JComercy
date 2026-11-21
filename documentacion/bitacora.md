@@ -56,6 +56,15 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-029 | La recuperación de contraseña genera su código pero no lo entrega por ningún medio | RESUELTO (BIT-053) |
 | ERR-030 | Con PostgreSQL real, la suite de company-management se queda sin conexiones («too many clients already») | RESUELTO (BIT-057) |
 | ERR-050 | La entidad de empresa declara `logo_url` como no nulo, pero la columna de la migración V015 admite nulos | ABIERTO |
+| ERR-060 | Una ruta directa se perdía antes de revisar los permisos al entrar a una empresa | RESUELTO (BIT-100) |
+| ERR-061 | El puerto 5173 ya está ocupado y no se pudo iniciar otra vista local | RESUELTO (BIT-107) |
+| ERR-062 | El campo para fijar precio no estaba asociado a su etiqueta | RESUELTO (BIT-101) |
+| ERR-063 | El backend no permite consultar las ubicaciones de un almacén | RESUELTO (BIT-104) |
+| ERR-064 | Escrituras de operación desde la interfaz devuelven 403 en la prueba local | RESUELTO (BIT-110, BIT-111) |
+| ERR-065 | Maven toma Java 25 y Byte Buddy no puede instrumentar algunas pruebas | ABIERTO (BIT-108) |
+| ERR-066 | La activación de un almacén compartido muestra un error genérico si no tiene sucursales autorizadas | ABIERTO (BIT-111) |
+| ERR-067 | La existencia disponible aparece como `NaN` después de registrar una entrada | ABIERTO (BIT-111) |
+| ERR-068 | La navegación principal requiere desplazamiento horizontal a 375 px | ABIERTO (BIT-115) |
 
 ---
 
@@ -1299,6 +1308,110 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre el código.
 - **Hallazgo:** `main` **no tiene protección de rama ni reglas** (la API de GitHub responde «Branch not protected» y la lista de reglas está vacía). Ningún chequeo es obligatorio para fusionar, ni siquiera `test`. Esta vez pasaron los tres, pero nada impide fusionar con el CI en rojo. Conviene exigir `test`, `postgres` y `rabbitmq` en `main`; es un ajuste del repositorio en GitHub que corresponde a quien lo administra.
 
+### BIT-070 · Frontend: pruebas con Vitest y proxy de Vite hacia los tres servicios (T1 de la pantalla de venta)
+
+- **Qué se hizo:** el frontend ya tiene un ejecutor de pruebas (Vitest con jsdom y Testing Library) y un proxy de desarrollo con un solo origen: `/api/cm` va a company-management (:8080), `/api/inv` a inventario (:8081) y `/api/sales` a ventas (:8082), quitando el prefijo al reenviar. Es la base de la pantalla de venta; todavía no hay pantalla.
+- **Cómo se hizo:** rama `codex/pantalla-venta`. Todo comando de Node se corrió dentro de un contenedor Docker (Node 24.22.2, usuario sin privilegios), no en el equipo.
+  - `src/api/services.ts`: un solo lugar con los tres prefijos y `serviceUrl(servicio, ruta)`, que une sin duplicar barras.
+  - `vite.config.ts`: `server.proxy` con destinos que se cambian con `CM_URL`, `INV_URL` y `SALES_URL` (por defecto los puertos de arriba), y bloque `test` con `jsdom` y `src/test/setup.ts`. `package.json` suma los scripts `test` y `test:watch` y las dependencias de prueba; `package-lock.json` cambia en consecuencia.
+  - Por qué un proxy: company-management no tiene CORS, ventas solo acepta `localhost:3000` y `:8082`, e inventario `:8080` y `:8081`; Vite sirve en `:5173`. Así el navegador ve un solo origen y no se toca el backend.
+  - **RED:** `src/api/services.test.ts` y `vite.config.test.ts` (escritas antes que el código) fallaron: 2 archivos de prueba en rojo; `services` no podía importarse porque `services.ts` no existía, y las 2 pruebas de la configuración fallaban porque aún no había proxy.
+  - **GREEN:** `npm test`, 2 archivos y 4 pruebas pasan. `npm run build` (`tsc -b && vite build`) termina bien, con 17 módulos transformados; `npm run lint` da 0 advertencias y 0 errores.
+  - **Un error de la prueba, no del código:** `vite.config.test.ts` armaba la ruta de `vite.config.ts` con `new URL(..., import.meta.url)` y, bajo `jsdom`, esa ruta salía como `/vite.config.ts`, así que las 2 pruebas fallaban antes de leer la configuración. Se le fijó el entorno `node` con `// @vitest-environment node`; no cambia lo que comprueba.
+- **Afectaciones:** no cambia ningún módulo del backend ni `src/App.tsx`. Las llamadas a los servicios deben hacerse por `serviceUrl` y no con rutas absolutas. El proxy solo existe en desarrollo (`vite`); en producción un servidor web con las mismas rutas tendrá que hacer lo mismo. **Sin verificar:** `vite.config.test.ts` no está en ningún `include` de TypeScript (`tsconfig.node.json` solo cubre `vite.config.ts`), así que `tsc` no revisa sus tipos; solo se comprobó que corre. Tampoco se probó el proxy contra los tres servicios levantados. `npm audit` marca 2 vulnerabilidades altas, en `vite` (8.2.0 a 8.2.2) y `source-map-js`: ya estaban antes de este cambio, no afectan a las dependencias de producción (0) y no se corrigieron aquí.
+
+### BIT-071 · Frontend: dinero en centavos y máquina de intentos de cobro (T0 y T2 de la pantalla de venta)
+
+- **Qué se hizo:** el frontend ya sabe calcular el dinero de una venta sin errores de redondeo y llevar un cobro sin duplicarlo. `src/ventas/money.ts` calcula totales, cambio y pagos con centavos enteros; `src/ventas/attempt.ts` es la máquina de un «intento de cobro» (llave de idempotencia más el cuerpo exacto que se mandó). Todavía no hay pantalla: nada usa estos módulos.
+- **Cómo se hizo:** todo comando de Node corrió en el contenedor Docker del frontend.
+  - **Reglas del dinero, tomadas de `Sale.java`, `SaleLine.java` y `Payment.java`:** cada línea es cantidad × precio redondeada a centavos «mitad hacia arriba»; el total es la suma de líneas ya redondeadas, no un redondeo de la suma; los pagos con tarjeta o transferencia no pueden pasar del total, y el cambio sale del efectivo; una referencia con 13 dígitos o más se rechaza por parecer un número de tarjeta. Las cantidades decimales se multiplican de forma exacta con `BigInt`, nunca con coma flotante (`1005 × 0.1` da 101 centavos y no 100).
+  - **Reglas del intento:** una llave por intento, con una copia congelada del cuerpo. Un 201 es venta nueva y un 200 es la misma llave que ya había cobrado. Si el intento **pudo quedar cobrado** (503 `SALE_CONFIRMATION_PENDING`, error de red o 5xx sin código) el ticket queda bloqueado y el reintento usa la misma llave y el mismo cuerpo; solo una respuesta definitiva del servidor (200, 201, 400, 403, 409 o 503 `INVENTORY_UNAVAILABLE`) lo libera. Un 401 por token vencido no libera nada. El doble clic no manda dos veces.
+  - **RED:** las dos pruebas (`money.test.ts` y `attempt.test.ts`, escritas antes que el código) fallaron: 2 archivos sin poder importar `./money` y `./attempt`.
+  - **GREEN:** con la implementación, las 88 pruebas (60 de dinero, 28 de intentos) pasaron.
+  - **Un hueco de la especificación, encontrado al revisar:** las pruebas no decían qué hacer con un 500, 502, 504 o un 503 sin código, y la primera implementación los trataba como rechazo definitivo, lo que habría dejado cambiar el ticket y cobrarlo con otra llave. Se agregaron 8 pruebas: **RED** con 4 fallos (los 4 casos de 5xx) y 4 aciertos (404, 415, 422 y 429, rechazos definitivos); se añadió la rama en `applyOutcome` y quedó **GREEN** con 36 pruebas de intentos.
+  - **Suite completa del frontend:** `npm test` con 8 archivos y 123 pruebas en verde; `npm run build` termina bien; `npm run lint` da 0 advertencias y 0 errores.
+- **Afectaciones:** ningún backend ni `src/App.tsx`. La pantalla de venta deberá cobrar con `settle`, mandar importes con `centsFromAmount` y no habilitar editar el ticket mientras `canEditTicket` sea falso.
+- **Hallazgo:** el diseño (`diseno-modulo-ventas.md` §5, punto 4) dice que «tarjeta y transferencia deben ser exactas». El código de `Sale.java` dice otra cosa: pueden ser **menores** que el total si el resto va en efectivo, y solo no pueden pasarlo. La pantalla sigue al código. Conviene corregir esa frase del documento; no se hizo aquí.
+- **Sin verificar:** las reglas de dinero e intentos se probaron contra pruebas, no contra los tres servicios levantados.
+
+### BIT-072 · Frontend: cliente HTTP de los tres servicios (T3 de la pantalla de venta)
+
+- **Qué se hizo:** `src/api/` ya tiene el cliente que llamará a company-management, inventario y ventas: un envoltorio de `fetch` (`http.ts`), un módulo por servicio y los tipos de las respuestas (`types.ts`), todo con las rutas del proxy de BIT-070.
+- **Cómo se hizo:** contenedor Docker para todo Node. Las pruebas se escribieron primero y las rutas, cabeceras y campos se contrastaron con `openapi-company-management-v1.yaml`, `openapi-inventory-v1.yaml` y `openapi-sales-v1.yaml`.
+  - **El envoltorio:** el token viaja solo en la cabecera `Authorization` y se tacha de los mensajes de error; `Idempotency-Key` se manda solo cuando se da; un error del servidor lanza `ApiError` con `status`, `code` y mensaje (con `application/problem+json`, JSON simple o texto); una conexión caída lanza `NetworkError`, distinto del anterior. `createSale` devuelve el estado HTTP para distinguir el 201 del 200.
+  - **RED:** 4 archivos de pruebas nuevos (`http`, `companyManagement`, `inventory`, `sales`) fallaron por no poder importar sus módulos; `services.test.ts` siguió pasando.
+  - **GREEN:** 25 pruebas en 5 archivos.
+  - **Correcciones tras comprobar contra el contrato:** `CreateSaleRequest` traía dos campos que el contrato no tiene en esa petición (`channel` y `externalReference`), y el método de pago, el estado de la venta y el canal estaban como `string`; ahora son listas cerradas (`CASH | CARD | TRANSFER`, `PENDING | CONFIRMING | COMPLETED | CANCELLED` y `MOSTRADOR`). El chequeo de tipos (`tsc`) además encontró 5 errores en los archivos de prueba, ya corregidos sin cambiar ninguna aserción.
+- **Afectaciones:** ninguna sobre el backend. Los importes y cantidades se quedan como `number`, tal como los define el contrato; la conversión a centavos vive en `src/ventas/money.ts` (BIT-071).
+- **Sin verificar:** el contrato de `refresh` no tiene esquema de respuesta, así que se supone que devuelve los mismos campos que el inicio de sesión. Si una respuesta exitosa trae un JSON mal formado, el cliente devuelve el texto en crudo sin avisar. No se probó contra los tres servicios levantados (eso es la prueba a mano, T8).
+
+### BIT-073 · Frontend: sesión en memoria y lectura del token (T4 de la pantalla de venta)
+
+- **Qué se hizo:** `src/auth/token.ts` lee un token de empresa o de cuenta y decide permisos y vencimiento; `src/auth/session.ts` lleva la sesión de quien vende: entrar, ver sus empresas, entrar a una empresa, renovar la cuenta y volver a entrar cuando el token de empresa vence. Todavía no hay pantalla.
+- **Cómo se hizo:** todo Node en el contenedor Docker del frontend; pruebas escritas antes que el código.
+  - **El token, comprobado en el backend** (`JwtTokenService`, `AuthController`, `CompanyAccessService`): el campo `sub` de los dos tokens es el **identificador público de la cuenta**, que la API pide en la ruta de «mis empresas»; el inicio de sesión no lo devuelve aparte, así que se lee del token. `permissions` viaja como **una sola cadena con espacios**, no como lista; `exp` e `iat` vienen en segundos. Los comodines de permisos siguen `Permissions.matches` del núcleo: `*` concede todo, `familia.*` concede lo que empiece por `familia.` y sea más largo, y un `*` en otro lugar no es comodín.
+  - **La sesión:** los tokens viven **solo en memoria** (no se toca `localStorage`, `sessionStorage` ni cookies; recargar la página obliga a entrar otra vez). La contraseña de acceso a una empresa nunca queda en la sesión. Cada valor se congela y ninguna operación muta su entrada. Si una operación falla (contraseña incorrecta, empresa sin acceso, renovación rechazada) la sesión anterior queda intacta, sin versiones a medias. Al entrar a una empresa se comprueba que el token recibido sea de la misma cuenta y de la misma empresa pedida; al cambiar de empresa no queda nada de la anterior. Renovar la cuenta rota el token de cuenta y el de renovación, y **no** renueva el token de empresa, como dice el contrato.
+  - **RED:** `token.test.ts` y `session.test.ts` fallaron: 2 archivos sin poder importar `./token` ni `./session`.
+  - **GREEN:** 28 pruebas (13 del token y 15 de la sesión).
+  - **Lo que encontró el chequeo de tipos (`tsc`):** `renewAccountToken` devolvía siempre la unión `AccountSession | CompanySession`, aunque se le diera una sesión de empresa; ahora devuelve el mismo tipo que recibe (sobrecarga). `enterCompanySession` recibía un reloj que no usa (el vencimiento sale del token), y su parámetro pasó a llamarse `_now`. A `hasPermission` se le añadió la comprobación de que la familia no contenga `*`, igual que `Permissions.matches`.
+  - **Suite completa del frontend:** `npm test` con 11 archivos y 168 pruebas en verde (incluidas las del catálogo de BIT-074); `tsc`, `npm run build` y `npm run lint` sin errores.
+- **Afectaciones:** ninguna sobre el backend. La pantalla de venta deberá preguntar `needsReentry` antes de cada cobro y, si el acceso tiene contraseña, volver a pedirla. Como nada se guarda, recargar o cerrar la pestaña cierra la sesión.
+- **Sin verificar:** no se probó contra los tres servicios levantados (T8). El contrato de `refresh` no tiene esquema de respuesta y se supone que devuelve los campos del inicio de sesión (ver BIT-072).
+
+### BIT-074 · Frontend: catálogo de venta, con productos, precios y existencias (T5 de la pantalla de venta)
+
+- **Qué se hizo:** `src/ventas/catalog.ts` junta, para la sucursal de quien vende, los productos de inventario, los precios de ventas, las existencias y los almacenes, y dice qué se puede vender y por qué no. Todavía no hay pantalla.
+- **Cómo se hizo:** Node en el contenedor; pruebas primero.
+  - **Se cruza por `Product.id`, no por `publicProductId`.** Inventario crea los dos con `UUID.randomUUID()` distintos, y las existencias, las reservas, los movimientos, los precios y las líneas de venta apuntan a `inventory.product(id)`; ventas consulta `GET /products/{productId}`, que busca por `findById`. El contrato OpenAPI expone los dos campos y no dice cuál es el que usan los demás servicios. **Las primeras pruebas de este paso cruzaban por `publicProductId`**, lo que habría dejado todos los productos «sin precio» y sin existencias; se corrigieron antes de implementar, dejando a `publicProductId` con un valor distinto para que un uso accidental falle.
+  - **Reglas:** un producto es `inactive` si su estado no es `ACTIVE`, `tracked` si tiene lote o serie (esta versión no los vende), `no-price` si la lista de precios no lo trae (ventas lo rechazaría), y `sellable` si no. En ese orden de prioridad. Cada motivo está escrito para quien vende, que no puede activar productos ni poner precios: dice que se lo pida a su encargado. Los vendibles van primero y cada grupo se ordena por nombre en español, sin distinguir mayúsculas ni acentos.
+  - **Fallos:** las cuatro consultas salen en paralelo. Si fallan los productos, los precios o los almacenes, se rechaza con el error original sin envolverlo. Si falla solo la consulta de existencias, no se cae: se devuelve `availabilityOk: false`, porque inventario decide al cobrar. Un producto sin fila de existencias queda con `{}` y no con cero, para distinguir «sin dato» de «sin stock». `isStale` marca como posiblemente desactualizadas las existencias de más de un minuto.
+  - **Nombre de la sucursal:** quien vende no tiene `branches.read`; se muestra el nombre del almacén de su sucursal (`branchLabel`) y, a falta de uno, «Tu sucursal».
+  - **RED:** `catalog.test.ts` falló por no poder importar `./catalog`.
+  - **GREEN:** 17 pruebas. La primera implementación fallaba 5 por un `ReferenceError`: un parámetro se llamaba `availabilityByWarehouse` y el objeto devuelto usaba `availableByWarehouse`. Se corrigió el nombre. Además, `tsc` encontró 2 errores de tipos en la propia prueba (campos `id` y `name` repetidos en un auxiliar), ya corregidos.
+  - **Suite completa del frontend:** ver BIT-073 (11 archivos, 168 pruebas, `tsc`, `build` y `lint` limpios).
+- **Afectaciones:** ninguna sobre el backend. La pantalla debe mostrar el `reason` de lo no vendible y no presentar las existencias como una garantía.
+- **Hallazgo:** conviene que `openapi-inventory-v1.yaml` y `openapi-sales-v1.yaml` digan que el `productId` de precios, existencias y ventas es `Product.id`; hoy no lo dicen. No se hizo aquí.
+- **Sin verificar:** no se probó contra los tres servicios levantados (T8). El orden alfabético usa `Intl.Collator('es')` y se probó con Node 24; falta comprobarlo en un navegador.
+
+### BIT-075 · Frontend: el ticket de venta, con totales, avisos de existencias y validación del cobro (T6a de la pantalla de venta)
+
+- **Qué se hizo:** `src/ventas/ticket.ts` arma el ticket de quien vende (agregar, cambiar cantidad, quitar), calcula sus totales, avisa si la cantidad rebasa la existencia conocida y revisa todo antes de cobrar, devolviendo la petición lista para mandar a ventas. Todavía no hay pantalla; es la capa que une el catálogo (BIT-074), el dinero (BIT-071) y los intentos de cobro.
+- **Cómo se hizo:** Node en el contenedor; pruebas primero. Reglas tomadas de `Sale.java`:
+  - **Una venta no admite el mismo producto en dos líneas** (el servidor la rechaza), así que agregar un producto que ya está en el ticket **suma la cantidad** en la línea que ya existía. Las cantidades son texto decimal y se suman y comparan con aritmética exacta (`0.1 + 0.2` da `0.3`); solo en el cuerpo de la petición pasan a número.
+  - Solo se agregan productos del catálogo con estado `sellable`; si no, el error es el motivo del propio catálogo. Cada línea redondea a centavos «mitad hacia arriba» y el total es la suma de las líneas (`money.ts`).
+  - `checkout` junta **todos** los problemas en un orden estable, cada uno con lo que pasa y qué hacer: ticket vacío, sin almacén, sin pago, pago de cero, referencia con 13 dígitos o más que parece un número de tarjeta, faltante para cubrir el total, y tarjeta o transferencia por encima del total. El importe de cada pago se manda como centavos entre 100 (`9150` → `91.5`) y la petición sale congelada.
+  - **RED:** `ticket.test.ts` falló por no poder importar `./ticket`. **GREEN:** 33 pruebas a la primera, con `tsc` en 0 errores.
+  - **Dos huecos encontrados al revisar el código:** (1) `stockWarnings` pasaba la existencia a texto con `String(...)` y exigía un decimal simple; con una existencia **negativa** (inventario permite stock negativo en algunos productos y `available` es existencia menos apartado) o de notación científica lanzaba un `TicketError` en pleno cobro. Se agregaron 5 pruebas (**RED**: las 5 fallaron) y ahora una existencia negativa cuenta como cero y un dato raro o infinito se ignora sin error. (2) Cuando la tarjeta pasaba del total, el mensaje solo decía «Cobra el excedente en efectivo.»; ahora dice también qué pasó. Quedaron 38 pruebas del ticket.
+  - **Suite completa del frontend:** `npm test` con 12 archivos y 206 pruebas en verde; `tsc`, `npm run build` y `npm run lint` sin errores.
+- **Afectaciones:** ninguna sobre el backend. La pantalla debe tratar los avisos de existencias como pistas, no como bloqueo (inventario decide al cobrar), y pasar la petición de `checkout` a `createAttempt` (BIT-071) con una llave nueva por intento.
+- **Sin verificar:** no se probó contra los tres servicios levantados (T8). Los avisos muestran la existencia con hasta seis decimales sin ceros sobrantes.
+
+### BIT-076 · Frontend: pantallas de entrar y de elegir empresa (T6b de la pantalla de venta)
+
+- **Qué se hizo:** `src/auth/SignInView.tsx` (correo y contraseña), `src/auth/CompanyPickerView.tsx` (elegir la empresa a la que se entra, con su contraseña de acceso si la pide) y `src/auth/auth.css`. Los componentes reciben todo por propiedades (no conocen la sesión ni hacen llamadas): todavía no están conectados a la aplicación.
+- **Cómo se hizo:** Node en el contenedor; pruebas primero, y revisión visual en el navegador integrado, en escritorio (1100 px) y móvil (375 px).
+  - **Diseño:** solo tokens (`--tinta`, `--azul`, `--rojo`, `--linea`…), ningún color suelto, sin sombras ni gradientes ni mayúsculas ni bordes punteados; un solo botón principal azul por vista (en la lista de empresas es el de la primera empresa activa); campos de 2 px con etiqueta siempre visible; la lista de empresas son filas con divisores, no tarjetas; en móvil los botones ocupan todo el ancho y miden 44 px, sin desborde horizontal.
+  - **RED:** `SignInView.test.tsx` y `CompanyPickerView.test.tsx` fallaron por no poder importar sus módulos. **GREEN:** 24 pruebas a la primera, con `tsc` en 0 errores.
+  - **Defectos que encontró la revisión (las pruebas pasaban):** (1) un rol sin traducción propia salía como «Personal», porque Codex solo tradujo el único caso que la prueba usaba; ahora hay una regla general («ROL_NUEVO» → «Rol nuevo») y se tradujeron los roles que el modelo de autorización tiene previstos. (2) Cada empresa llevaba una etiqueta «Activa»: era ruido; ahora solo se marca la inactiva. (3) El efecto que carga las empresas dependía de la identidad de la función recibida, y un padre que la creara de nuevo en cada repintado la habría recargado sin parar; ahora usa la última función recibida. Mi primera prueba de esto dio un **falso verde** (la recarga ocurre en una microtarea y la aserción corría antes); se corrigió esperando la cola y falló como debía. (4) Al pulsar «Entrar» en una empresa con contraseña, el campo aparecía **ya en rojo** con «Escribe la contraseña de acceso.»; ahora aparece con el foco y sin error, y el error sale solo si se intenta entrar con el campo vacío (la ambigüedad estaba en mi especificación y la prueba fijaba el defecto; se cambió). (5) El texto de los errores salía en el rojo de la marca, con un contraste medido de ≈3.7 a 1; ahora va en tinta (**12.9 a 1**, medido en pantalla) y el rojo queda en el borde del campo y en una barra lateral. (6) `lint` avisó de un `setState` dentro de un efecto; el «volver a cargar» pasó al clic de «Reintentar». (7) El botón de una empresa inactiva se veía igual de activo; ahora se ve apagado.
+  - **Suite completa del frontend:** `npm test` con 14 archivos y 233 pruebas en verde; `tsc`, `npm run build` y `npm run lint` sin errores ni advertencias.
+- **Afectaciones:** ninguna sobre el backend. Falta conectarlas: el código que guarde la sesión en memoria, decida qué pantalla toca (entrar, elegir empresa o la aplicación) y pase una función de carga estable. El encabezado es el texto «JComercy»; el logotipo de etiqueta se pondrá al integrarlas, para no duplicar el componente que ya existe en `App.tsx`.
+- **Hallazgo de diseño, sin resolver:** **el botón principal del propio sistema de diseño no cumple el contraste AA.** `AGENTS.md` §11 fija fondo `--azul` (`#4C9BE8`) con texto blanco, y el mock lo usa así; medido en pantalla da **2.93 a 1**, y AA pide 4.5 a 1 para texto normal (3 a 1 solo para texto grande). No se cambió porque es una regla de marca y no de esta pantalla. Opciones, a decidir por quien lleve el producto: texto en tinta sobre el mismo azul (≈4.4 a 1: mejora mucho pero queda a punto de llegar), usar para el fondo el azul más oscuro que ya existe en el sistema, `#2E6FA8` del chip «Pendiente» (≈5.3 a 1 con texto blanco; cifras calculadas a mano, sin medir en pantalla), o subir el texto del botón a 18.66 px en negrita, que baja el mínimo a 3 a 1. `AGENTS.md` §37 pide conservar la intención de marca con una alternativa accesible.
+- **Sin verificar:** no se probaron contra el backend real; no se probó con lector de pantalla; la revisión visual fue solo en el navegador integrado; el estado de carga de la lista de empresas se vio en las pruebas, no en pantalla.
+
+### BIT-077 · Frontend: el selector de empresas como círculos con el logo del negocio
+
+- **Qué se hizo:** por pedido de la persona usuaria, `CompanyPickerView` ya no lista las empresas en filas: cada negocio es un **círculo con su logo** y, debajo, su nombre y el rol de quien entra. Sin logo, el círculo lleva las iniciales del negocio. Un negocio sin contraseña de acceso se abre con un clic; uno que la pide queda marcado con un anillo azul y debajo aparece el campo de contraseña con el único botón principal, «Entrar».
+- **Cómo se hizo:** Node en el contenedor; pruebas primero; revisión en el navegador integrado en escritorio y móvil.
+  - **Tipo:** `CompanyAccess` gana `logoUrl?: string | null`, opcional porque el backend todavía no lo envía en esta lista (ver el hallazgo).
+  - **Iniciales:** las dos primeras palabras con contenido, sin artículos ni conectores («Pan del Centro» → «PC», «Café Laurel» → «CL»). Una imagen que no carga, un `logoUrl` nulo o vacío caen a las iniciales; nunca queda una imagen rota.
+  - **Accesibilidad:** cada círculo es un botón cuyo nombre es «Entrar a {negocio}» (y «Entrando a {negocio}…» mientras entra); los que piden contraseña llevan `aria-expanded`; la imagen lleva su texto alternativo; el texto del nombre y del rol va en tinta. Un negocio inactivo se ve apagado, con su etiqueta «Inactiva» y el aviso de qué hacer.
+  - **Diseño:** solo tokens, ningún color suelto, sin sombras, gradientes, mayúsculas ni bordes punteados. Una cuadrícula que se acomoda sola; en móvil, dos círculos por fila de 84 px. Medido en pantalla a 375 px: sin desborde horizontal y cada círculo es un objetivo táctil de unos 147 × 152 px.
+  - **RED:** al actualizar las pruebas fallaron 9 (las 4 nuevas y 5 que asumían un botón por fila). **GREEN:** 24 pruebas del selector; las nuevas cubren el logo, las iniciales, la imagen rota y la elección entre dos negocios con contraseña.
+  - **Suite completa del frontend:** `npm test` con 14 archivos y 237 pruebas en verde; `tsc` y `npm run build` sin errores; `npm run lint` sin advertencias en el código del producto.
+- **Afectaciones:** ninguna sobre el backend. Los botones por empresa ya no son azules: el único botón principal de la pantalla es el «Entrar» del panel de contraseña, que solo aparece cuando hace falta.
+- **Hallazgo, sin resolver:** el backend **sí guarda** el logo de cada empresa (`company.logo_url` desde la migración V015, `CompanyJpaEntity.logoUrl` y `logoUrl` al crear o actualizar el perfil), pero `GET /accounts/{id}/company-accesses`, el que alimenta esta pantalla, **no lo devuelve** (`CompanyAccess` solo trae identificador, nombre, estado, relación, roles y si pide contraseña). Sin un cambio en company-management, la pantalla mostrará siempre las iniciales. Propuesta, como tarea aparte con su contrato, su prueba y su bitácora: añadir `logoUrl` (puede ir vacío) a `CompanyAccess` en el OpenAPI, en el servicio y en su prueba de integración. Otro dato por revisar: la entidad declara `logo_url` como `nullable = false` aunque la columna admite nulos, así que habría que ver qué guarda hoy una empresa creada sin logo (la pantalla ya resiste el texto vacío).
+- **Sin verificar:** con logos reales (tamaño, formato, que carguen desde otro origen); contra la lista de empresas real; con lector de pantalla. El estado «entrando» del círculo (indicador de carga sobre el logo) se probó por pruebas, no se vio en pantalla porque dura menos de un segundo.
+
 ### BIT-090 · «Tus empresas» trae el logo de cada empresa (`logoUrl`)
 
 - **Qué se hizo:** `GET /api/v1/accounts/{publicAccountId}/company-accesses` devuelve en cada empresa un `logoUrl` (texto; vacío si la empresa no tiene logo), para que el selector de empresas del frontend pueda mostrar un círculo con la foto del negocio. Mismos permisos, mismo orden y mismos códigos de estado.
@@ -1334,26 +1447,189 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 
 ### BIT-092 · Inventario lista las ubicaciones de un almacén (`GET /warehouses/{id}/locations`)
 
-- **Qué se hizo:** inventario ahora responde `GET /api/v1/warehouses/{warehouseId}/locations` con las ubicaciones del almacén, ordenadas por código. Antes solo se podían crear (`POST`), y entradas, salidas y ajustes exigen `locationId`, así que ninguna pantalla podía ofrecer dónde guardar la mercancía. Cierra H1 de `plan-frontend-operacion-comercial.md` (BIT-091).
-- **Cómo se hizo:** misma rama `feat/company-accesses-logo`.
-  - `WarehouseApplicationService.listLocations(warehouseId)` (solo lectura, ordena por `code`) usa el puerto que ya existía (`findByWarehouseId`). `WarehouseController.listLocations`: 404 si el almacén no existe, 403 si el token no alcanza ese almacén (`canAccessWarehouse`) o no trae `inventory.warehouses.read` ni `inventory.warehouses.manage`, 200 con la lista en otro caso. Misma regla que `GET /warehouses/{id}`; el `POST` de ubicaciones no cambió.
-  - Contrato: `GET` y el esquema `WarehouseLocation` en `documentacion/openapi-inventory-v1.yaml`. `OpenApiContractTest` exige que toda operación implementada esté documentada.
-  - Plan de frontend: H1 marcado como resuelto.
-  - **RED:** `WarehouseLocationListIntegrationTest` nueva (7 pruebas: lista y orden sin ubicaciones de otro almacén; lista vacía; la ubicación listada sirve para una entrada de mercancía; lectura y administración la ven; con solo `inventory.stock.read` o `inventory.reservations.write` responde 403; token de otra empresa o de otra sucursal, 403; almacén inexistente, 404). Con `mvn -pl inventory/inventory-infra -am test -Dtest=WarehouseLocationListIntegrationTest`: `Tests run: 7, Failures: 6, Errors: 1`, las siete por `405 METHOD_NOT_ALLOWED` (la ruta `GET` no existía; el error fue la lectura de la lista en el JSON de ese 405).
-  - **GREEN:** misma orden tras el cambio: `tests="7" errors="0" failures="0"`.
-  - **Suites completas** sobre esta rama: `mvn -B -ntp test` y `mvn -B -ntp -Ppostgres,rabbitmq test`, ambas BUILD SUCCESS. inventory-infra **116** (antes 109, las 7 nuevas); company-management-infra 216 (las 3 de BIT-090); el resto igual: company application 8 y domain 8, inventory-domain 27, core 16, sales 44 / 37 / 77. Con `-Ppostgres,rabbitmq` sin pruebas omitidas. El punto de comparación es la medición de `origin/main` (`c0d9f26`) de BIT-090, no se volvió a correr. Ningún conteo bajó.
-- **Afectaciones:** ruta nueva y aditiva; ningún cliente existente cambia. La respuesta es el registro de dominio tal cual (`id`, `publicLocationId`, `warehouseId`, `parentLocationId`, `code`, `name`, `type`, `status`, `capacity`, `capacityUnitCode`), igual que la del `POST`. Sin cambios en datos, eventos ni permisos de los roles (los roles que ya leen almacenes la ven).
-- **Sin verificar:** contra la aplicación empaquetada y PostgreSQL (solo la suite); el frontend; sin paginación (un almacén real puede tener muchas ubicaciones; hoy se devuelven todas).
+- **Qué se hizo:** inventario responde `GET /api/v1/warehouses/{warehouseId}/locations` con las ubicaciones ordenadas por código. El identificador listado sirve como `locationId` para entradas, salidas y ajustes; H1 del plan BIT-091 queda resuelto.
+- **Cómo se hizo:** en `feat/company-accesses-logo`, `WarehouseApplicationService.listLocations` usa el repositorio existente y ordena por `code`. `WarehouseController.listLocations` devuelve 404 si el almacén no existe, 403 si no coincide el acceso o permiso y 200 con la lista; la respuesta documenta `WarehouseLocation`, incluido el enum de `type`.
+  - **RED:** `WarehouseLocationListIntegrationTest` añadió 7 pruebas de listado/orden, lista vacía, uso de la ubicación para una entrada, permisos de lectura y gestión, permisos insuficientes, otra empresa/sucursal y almacén inexistente. La primera corrida resultó en 6 fallos y 1 error por `405 METHOD_NOT_ALLOWED`.
+  - **GREEN:** las 7 pruebas pasan con el GET implementado. La suite de aquella rama reportó inventory-infra 116 (109 previas + 7); el baseline de este checkout se midió por separado en BIT-108.
+- **Afectaciones:** añade una operación REST aditiva sin migración, cambio de eventos ni cambio de permisos de roles.
+- **Sin verificar:** paginación para almacenes con muchas ubicaciones.
 
 ### BIT-093 · Plan de correcciones tras revisar el frontend F0 a F6 de Codex
 
-- **Qué se hizo:** se revisó `codex/pantalla-venta` (`58c3717`) y se escribió `documentacion/plan-correcciones-frontend.md`, una orden de nueve tareas (T0 a T9) para que Codex las ejecute. Solo documentación: no se tocó código ni `jcomercy-frontend/**`.
-- **Cómo se hizo:** lectura y mediciones, sin cambiar nada de esa rama.
-  - En Docker, sobre esa rama: `npm test` 22 archivos y 273 pruebas en verde; `npm run lint` 0 errores y 2 advertencias (los archivos sin seguimiento `preview-auth.*`); `npm run build` correcto.
-  - **ERR-064** (que Codex dejó abierto en su rama sin causa): se reprodujo el rechazo con el jar de inventario en `:18081`. `POST` sin `Origin` → 401; con `Origin: http://localhost:8081` → 401; con `Origin: http://localhost:5173` → **403 «Invalid CORS request»**. Inventario y ventas solo aceptan unos orígenes fijos (`SecurityConfig`) y el navegador manda `Origin` en los POST aunque el proxy de Vite haga que parezcan del mismo origen. Se comprobó en el servidor; **no** se comprobó en el navegador que sea la única causa.
-  - **Fusión**: `git merge-tree` entre `codex/pantalla-venta` y `feat/company-accesses-logo` da conflicto de texto en `bitacora.md` y `openapi-inventory-v1.yaml`, y **sin** conflicto en `WarehouseController.java` y `WarehouseApplicationService.java`, pero con dos `listLocations` en cada uno: no compilaría. Es la misma función que hicieron BIT-092 y BIT-104 por separado.
-- **Afectaciones:** ninguna sobre código, datos o contratos. Propone para Codex BIT-108 y ERR-065 en adelante.
-- **Sin verificar:** que el CORS sea la única causa del 403; el recorrido de la interfaz en el navegador; 375 px y lector de pantalla; la fusión (solo se simuló con `merge-tree`, no se compiló el resultado).
+- **Qué se hizo:** se agregó `documentacion/plan-correcciones-frontend.md`, el plan T0–T9 para corregir y verificar F0–F6.
+- **Cómo se hizo:** la revisión midió la sesión anterior del frontend (22 archivos y 273 pruebas; lint con 0 errores y 2 advertencias de `preview-auth.*`; build correcto). Reprodujo en el servidor inventario `POST` sin `Origin` y con `Origin: http://localhost:8081` como 401, pero con `Origin: http://localhost:5173` como 403 «Invalid CORS request». También anticipó que la fusión combinaría los dos métodos `listLocations` de BIT-092 y BIT-104.
+- **Afectaciones:** documentación de tareas correctivas; sin cambios de aplicación.
+- **Sin verificar:** que CORS sea la única causa del 403 de interfaz, recorrido en navegador, 375 px, teclado y lector de pantalla real.
+
+### BIT-100 · Frontend: sesión real, contexto y navegación por permisos (F0)
+
+- **Qué se hizo:** `App.tsx` ahora monta entrar → elegir empresa → operación. Retiré la maqueta con Café Laurel, Mariana, montos y movimientos inventados; añadí Inicio con accesos según permisos, Productos, Almacenes, Inventario, Punto de venta y Ventas. Empresas y Permisos salen del menú hasta que tengan datos reales. El menú activo y las rutas directas consultan `can(session, permiso)`, y las rutas sin acceso muestran el mensaje acordado. La sucursal asignada se conserva como preferencia de pantalla en `localStorage`, nunca se guarda ahí un token; cerrar sesión limpia sesión, empresa y preferencia.
+- **Cómo se hizo:** se reutilizaron `SignInView`, `CompanyPickerView` y `session.ts`; se añadieron `app/routes.ts` y `auth/companyRequest.ts`. No se agregó ninguna biblioteca. Para el selector de sucursal apliqué el respaldo de H2: etiquetas ordinales («Sucursal 1») basadas solo en `branchIds`, sin llamar a una ruta que `STAFF` no puede consultar. No se muestran nombres de personas, que el login no proporciona. El botón de empresa permite volver al selector y cambiar de empresa.
+  - **RED/GREEN de permisos:** `routes.test.ts` primero falló porque faltaba `routes.ts`; luego pasó con dueña (`*`), personal, permisos de inventario y encargada con permisos de venta/consulta. Incluye intento de ruta directa sin permiso.
+  - **RED/GREEN de sesión expirada:** `companyRequest.test.ts` primero falló porque faltaba el ayudante; después pasó: si el token venció vuelve a entrar y hace una petición, y ante un 401 reentra y reintenta solo una vez.
+  - **RED/GREEN de flujo integrado:** `App.test.tsx` encontró que una ruta directa se reemplazaba por Inicio durante el acceso; se conservó la ruta hasta tener la sesión y se muestra la pantalla de acceso denegado al validar permisos (ERR-060). También prueba entrar, ocultar Almacenes a quien no tiene permiso y cerrar sesión.
+  - **Suite completa:** `./docker-node.sh npm test` → 17 archivos, 243 pruebas, todas pasan. `npm run build` pasa. `npm run lint` no tiene errores; quedan dos advertencias en `src/preview-auth.tsx`, archivo sin seguimiento previo que no modifiqué.
+  - **Vista estrecha:** revisé el inicio de sesión a 375 px y no observé desborde horizontal. No pude iniciar un servidor propio para ver la aplicación conectada porque el puerto 5173 ya estaba ocupado (ERR-061); la vista del navegador disponible no tiene backend conectado.
+- **Afectaciones:** cambia el punto de entrada y el menú del frontend, ya no hay datos de demostración presentados como reales. Los destinos de F1–F5 muestran que estarán disponibles en una siguiente etapa. El acceso a la lista de empresas ahora puede consumir el `logoUrl` incorporado al fusionar `feat/company-accesses-logo` (BIT-090); el merge también trae este plan (BIT-091). No se cambió backend en F0. No se levantaron ni probaron los servicios reales.
+- **Sin verificar:** recorrido contra company-management real, renovación de un token real, sucursales con nombres visibles, revisión con lector de pantalla y menú autenticado en un navegador físico estrecho. La preferencia de sucursal usa el ID asignado sin exponerlo en pantalla.
+
+### BIT-101 · Frontend: productos, unidades y precios (F1)
+
+- **Qué se hizo:** la pantalla Productos lista, busca por nombre o SKU y muestra estado, precio y existencia disponible cuando el permiso lo permite. Permite agregar producto con unidades, control por lote/serie y existencia negativa dentro de «Opciones avanzadas»; también fijar precio. SKU duplicado se traduce a un mensaje claro y quien no tiene permiso para crear ve «Solo lectura».
+- **Cómo se hizo:** `src/api/inventory.ts` añade `createProduct` (con `Idempotency-Key`) y `listUnits`; `src/api/sales.ts` añade `setPrice`; `types.ts` suma los contratos tipados. `ProductsView` consume los endpoints con `companyToken` y `runWithCompanySession`, convierte precio mediante centavos de `money.ts` y separa permisos de lectura de precio, existencia, alta y fijación de precio. No se agregó ninguna biblioteca.
+  - **RED/GREEN de API:** primero fallaron tres pruebas por métodos ausentes (`createProduct`, `listUnits`, `setPrice`). **GREEN:** 13 pruebas API entre inventario y ventas.
+  - **RED/GREEN de pantalla:** las pruebas primero fallaron porque no existía `ProductsView`; durante la implementación también encontraron el campo de precio sin etiqueta accesible (ERR-062). Se corrigió y se probó búsqueda, solo lectura, precio, existencia, alta, envío con llave, opciones avanzadas y SKU duplicado. **GREEN:** tres pruebas de la pantalla.
+  - **Verificación:** build correcto; lint sin errores. Quedan dos advertencias en `src/preview-auth.tsx`, archivo sin seguimiento previo que no modifiqué. En el recorrido local, el endpoint público de unidades dio 401; se cambió `listUnits` a `/companies/{id}/units-of-measure` con token de empresa y su prueba primero falló por la ruta anterior y después pasó. Los comandos de Node se ejecutaron con `jcomercy-frontend/docker-node.sh`.
+- **Afectaciones:** agrega solicitudes de escritura a inventario y ventas. Alta de producto usa una llave de idempotencia nueva por envío. Fijar precio interpreta el campo en centavos y lo convierte al número decimal requerido por el contrato únicamente al enviar. El inventario y los precios se consultan solo con sus permisos; si falla la disponibilidad, los productos siguen visibles y la existencia se marca como no cargada. Ningún cambio de backend.
+- **Sin verificar:** códigos de unidad propios de otras empresas, diferentes monedas y navegador móvil físico. En la empresa local la lista y el precio del producto se mostraron; crear desde la interfaz recibió 403 (ERR-064), así que el producto de prueba se creó directamente por API.
+
+### BIT-102 · Frontend: almacenes (F2)
+
+- **Qué se hizo:** la pantalla Almacenes lista, agrega almacenes de empresa o sucursal, activa almacenes, consulta y crea ubicaciones, y autoriza una sucursal en un almacén compartido desde «Más opciones». Lee y escribe usando el token de empresa y permisos de lectura/gestión.
+- **Cómo se hizo:** se ampliaron `src/api/inventory.ts` y `types.ts` con las operaciones de almacén y ubicaciones; cada escritura usa `Idempotency-Key`. Se conectó `WarehousesView` a la ruta y al reingreso de sesión existentes, con estados de carga, error, vacío, éxito, solo lectura y adaptación móvil. No se agregó biblioteca.
+  - **RED/GREEN de API:** cuatro pruebas fallaron por la ausencia de los métodos de almacén; cinco nuevas pruebas de almacenes y una de ubicación pasaron al implementarlos.
+  - **RED/GREEN de pantalla:** las pruebas fallaron porque `WarehousesView` aún no existía y detectaron consultas ambiguas de botones en los casos de prueba. Se ajustaron los selectores; **GREEN:** cuatro pruebas de pantalla para alta, activación, permisos, acceso compartido y ubicaciones.
+  - **Verificación:** pruebas focalizadas de inventario/almacenes: 23 pruebas pasan en Docker; build correcto. El lint no tiene errores y conserva dos advertencias en `src/preview-auth.tsx`, archivo sin seguimiento previo.
+- **Afectaciones:** la vista usa el GET de ubicaciones incorporado por H1 (BIT-104). No requiere cambio de datos ni otra dependencia.
+- **Sin verificar:** servicios reales, nombres de sucursales y navegador móvil físico.
+
+### BIT-103 · Frontend: inventario, saldos, kárdex y movimientos (F3)
+
+- **Qué se hizo:** la pantalla Inventario muestra existe, apartado y disponible, consulta el kárdex y permite recibir mercancía, dar salida y ajustar con una ubicación elegida.
+- **Cómo se hizo:** se conectó la capa tipada ya probada a `InventoryView`, con permisos distintos para consulta, movimientos y ajustes, mensajes comerciales y llave de idempotencia por operación. La pantalla usa la sucursal activa y el GET de ubicaciones de BIT-104.
+  - **RED/GREEN de API:** cinco pruebas fallaron antes de crear las funciones; después pasaron las 16 pruebas de `src/api/inventory.test.ts`.
+  - **GREEN de pantalla:** `InventoryView.test.tsx` pasó 2 pruebas: saldos/kárdex en solo lectura y entrada con ubicación. La suite integrada final pasó 273 pruebas en 22 archivos dentro de Docker.
+- **Afectaciones:** se conecta inventario a la sesión y permisos existentes; no cambia persistencia ni contratos fuera del endpoint aditivo registrado en BIT-104.
+- **Sin verificar:** alta desde la interfaz con permisos reales y navegador móvil físico. En la sesión de prueba la pantalla de almacenes/ubicaciones quedó poblada usando las rutas de lectura; su alta se completó directamente por API durante el montaje del escenario.
+
+### BIT-104 · Inventario: consulta de ubicaciones por almacén (H1)
+
+- **Qué se hizo:** se agregó `GET /api/v1/warehouses/{warehouseId}/locations`, protegido por acceso al almacén y permiso `inventory.warehouses.read` o `inventory.warehouses.manage`; el contrato documenta respuesta, permisos y 404.
+- **Cómo se hizo:** el controlador consulta `WarehouseApplicationService.listLocations`, que usa el puerto/repositorio existente. No requiere migración ni cambia datos. La prueba primero falló con 405 (RED); después comprobó listado y campos, token de lectura permitido y token sin permisos denegado (GREEN). `mvn -B -ntp -pl inventory/inventory-infra -am -Dtest=StockIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` pasó (1 integración, sin fallos).
+- **Fusión T1:** la implementación que queda es la de BIT-092 (ordenada por `code`); la implementación duplicada de este commit se retiró en la fusión.
+- **Afectaciones:** desbloquea el alta/listado de ubicaciones del frontend y permite seleccionar ubicaciones en entradas, salidas y ajustes. Añade un endpoint aditivo; no afecta eventos ni esquema.
+- **Sin verificar:** despliegue del backend y prueba contra una base de datos real; la integración usó el entorno H2 configurado por el módulo.
+
+### BIT-105 · Frontend: punto de venta (F4)
+
+- **Qué se hizo:** se montó el flujo de caja para buscar productos, armar el ticket, revisar existencias disponibles y cobrar en efectivo, tarjeta, transferencia o combinación de pagos. Un cobro dudoso queda por confirmar y conserva su llave y cuerpo al reintentar.
+- **Cómo se hizo:** `PointOfSaleView` usa el catálogo, ticket, cálculo en centavos y máquina de intentos existentes; carga el almacén de la sucursal y deja editar el ticket bloqueado mientras cobra. En móvil el total permanece visible junto al panel del ticket. Prueba RED al faltar el módulo de pantalla; GREEN: 3 pruebas de pantalla (venta cobrada, motivos por los que no se vende y reintento idempotente). Build y suite integrada pasaron.
+- **Afectaciones:** añade la ruta de punto de venta bajo `sales.create`; lee catálogo y existencias con sus permisos. No altera el contrato de ventas ni imprime comprobantes.
+- **Verificación manual local:** con company-management (18080), inventario (8081), ventas (8082), Vite (5174) y bases H2 efímeras, la pantalla cargó el producto con precio y existencia. Reentrada fresca no cambió el resultado: cobrar desde el POS respondió 403; una solicitud directa al mismo proxy, con token de empresa, sí creó ventas. No se usó una cuenta ni datos de negocio reales.
+- **Sin verificar:** pagos mixtos, validación manual de número de tarjeta y permisos de escritura del POS desde la interfaz; abierto como ERR-064.
+
+### BIT-106 · Frontend: historial y cancelación de ventas (F5)
+
+- **Qué se hizo:** se añadió el historial de la sucursal, el detalle de venta tipo ticket y cancelación con motivo. Las ventas pendientes o confirmando permanecen visibles con acción para actualizar; cancelar explica que la mercancía vuelve al inventario.
+- **Cómo se hizo:** `SalesView` reutiliza `listSales`, `getSale`, `cancelSale` y formato monetario en centavos; los estados incluyen texto además de color y la acción de cancelar depende de `sales.cancel`. RED: la prueba no pudo resolver el módulo ausente. GREEN: 2 pruebas de historial/detalle y cancelación con motivo; 1 prueba de ruta y permiso desde `App`. La suite final pasó 273 pruebas, lint sin errores y build de producción.
+- **Afectaciones:** conecta `/ventas` a la sesión y la sucursal activa; al cancelar refresca el detalle devuelto por el servicio. El detalle muestra «Tú» para la persona activa o «Personal de la empresa», en vez de exponer el ID interno. No se agregaron dependencias ni se cambió el contrato de Sales.
+- **Verificación manual local:** el historial y el detalle cargaron ventas de prueba. Cancelar desde la interfaz respondió 403; la cancelación directa al proxy funcionó y devolvió la existencia. No se usó una cuenta ni datos de negocio reales.
+- **Sin verificar:** cancelación desde la interfaz por ERR-064; reconciliación visible posterior en el frontend.
+
+### BIT-107 · Frontend: guía de ejecución y verificación final (F6)
+
+- **Qué se hizo:** se reemplazó el README inicial de Vite por instrucciones de desarrollo, proxy a los tres servicios, variables de destino y comandos de validación en Docker. `docker-node.sh` permite publicar Vite en un puerto alternativo con `PUERTO_FRONTEND`.
+- **Cómo se hizo:** `./docker-node.sh npm test -- --run` pasó con 22 archivos y 273 pruebas; `npm run lint` acabó con 0 errores y 2 advertencias heredadas en `src/preview-auth.tsx`; `npm run build` generó el bundle de producción. `bash -n docker-node.sh` pasó, y `PUERTO_FRONTEND=5174 PUBLICAR=1 ./docker-node.sh npm run dev -- --host 0.0.0.0` sirvió HTML que se verificó con `curl` en 5174; se detuvo ese contenedor de prueba. Para la revisión conectada se levantaron las instancias locales en 18080/8081/8082 y Vite en 5174; el proceso del puerto 5173 quedó intacto (ERR-061).
+- **Afectaciones:** documentación exclusiva del frontend; no cambia la ejecución ni los servicios.
+- **Recorrido local:** se creó una cuenta y negocio sintéticos en H2; se prepararon almacén, ubicación, producto, precio y existencia. El frontend leyó producto/existencia e historial/detalle, pero las altas/cobro/cancelación desde interfaz recibieron 403 (ERR-064); se completaron escrituras de setup y cancelación por API directa para verificar servicios. RabbitMQ no estaba disponible, por lo que no se verificó la entrega de eventos Outbox. Se apagaron las tres aplicaciones locales y el contenedor temporal al terminar; la base H2 era efímera.
+- **Sin verificar:** el flujo de punta a punta con escritura desde la interfaz, navegador móvil físico a 375 px, lector de pantalla y broker RabbitMQ.
+
+### BIT-108 · Línea base para el plan de correcciones del frontend (T0)
+
+- **Qué se hizo:** se confirmó `codex/pantalla-venta`, se actualizó `origin` y se anotaron los conteos iniciales pedidos antes de T1.
+- **Cómo se hizo:** árbol limpio salvo `preview-auth.html` y `src/preview-auth.tsx`, conservados sin cambios. `git fetch origin` terminó correctamente. `mvn -B -ntp test` con el `JAVA_HOME` predeterminado (`/usr/lib/jvm/java-25-openjdk-amd64`) se detuvo en company-management-infra con 13 errores de Mockito/Byte Buddy, sin fallos de aserción; el proyecto declara Java 21. Se repitió el mismo comando con `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64`: **527 pruebas**, 0 fallos, 0 errores, 14 omitidas. `mvn -B -ntp -Ppostgres,rabbitmq test` con Java 21: **527**, 0 fallos, 0 errores, 0 omitidas. En ambas corridas exitosas: company-management-infra **217**, inventory-infra **109**, sales-infra **77**. `cd jcomercy-frontend && ./docker-node.sh npm test`: **22 archivos, 273 pruebas**, todo pasa.
+- **Afectaciones:** ninguna de código o datos. El conteo real de company-management-infra difiere por una prueba del 216 que estima la sección T1 del plan; se usará el conteo medido de 217 para comparar y evitar una reducción. El uso de Java 21 solo se aplicó a esas invocaciones Maven; no se cambió `JAVA_HOME` del entorno (ERR-065).
+
+### BIT-109 · Fusión de `feat/company-accesses-logo` sin duplicar el listado de ubicaciones (T1)
+
+- **Qué se hizo:** se integró la rama `feat/company-accesses-logo`; queda una sola implementación de `listLocations`, ordenada por código, un GET en el controlador y una definición de `WarehouseLocation` en OpenAPI. Se conservaron las siete pruebas `WarehouseLocationListIntegrationTest` y los registros BIT-092–BIT-108.
+- **Cómo se hizo:** se eliminó la variante previa sin orden y se resolvieron los conflictos de bitácora y OpenAPI, incluido el enum de `WarehouseLocation`. RED: `mvn -B -ntp -pl inventory/inventory-infra -am -DskipTests compile` falló por el método `listLocations(UUID)` duplicado. GREEN: prueba enfocada 7/7; `mvn -B -ntp test` terminó con BUILD SUCCESS; `mvn -B -ntp -Ppostgres,rabbitmq test` terminó con BUILD SUCCESS, 549 tests, 0 fallos, 0 errores, 0 omitidos. Las suites Maven usaron JDK 21, conforme a `java.version` del proyecto.
+- **Afectaciones:** integración de cambios backend y documentación de la rama; no se modificaron ni añadieron dependencias. Los dos archivos `preview-auth.*` sin seguimiento se conservaron intactos.
+- **Sin verificar:** la lista no se probó contra un despliegue externo; los archivos `preview-auth.*` quedan pendientes de decisión en T7.
+
+### BIT-110 · Orígenes CORS configurables para Inventario y Ventas (T2)
+
+- **Qué se hizo:** Inventory y Sales leen `security.cors.allowed-origins` desde `SECURITY_CORS_ALLOWED_ORIGINS`. Se conservan sus orígenes actuales y se agregan por defecto `http://localhost:5173` y `http://127.0.0.1:5173`. La decisión fue usar esos valores predeterminados recomendados por el plan. Se documentó el puerto alternativo `5174` en el README del frontend y la guía local de ejecución.
+- **Cómo se hizo:** RED: las pruebas con origen local fallaron con 403 en ambos servicios (2 tests por servicio, 4 fallos de aserción en total); el origen ajeno también se verifica como 403. GREEN focalizado: 2/2 tests de Inventory y 2/2 de Sales, incluyendo el reemplazo de la lista por `5174` y el bloqueo del `5173` cuando no está configurado. Suites completas con JDK 21: `mvn -B -ntp test` → 553 tests, 0 fallos, 0 errores, 14 omitidos; `mvn -B -ntp -Ppostgres,rabbitmq test` → 553, 0 fallos, 0 errores, 0 omitidos. En ambos comandos, company-management 216, inventory 118 y sales 79; ningún conteo bajó respecto de T1.
+- **Afectaciones:** cambia la configuración CORS de Inventory y Sales. No se alteran métodos, encabezados, `allowCredentials(false)` ni CORS de company-management.
+- **Sin verificar:** recorrido desde navegador con los servicios iniciados y causa completa del 403 de las tres escrituras de interfaz; se comprobará en T3 antes de cerrar ERR-064.
+
+### BIT-111 · Recorrido local de escrituras comerciales desde el navegador (T3)
+
+- **Qué se hizo:** se levantaron company-management (18080), Inventory (8081), Sales (8082) y Vite dentro de Docker en `http://localhost:5174`, con H2 y `SECURITY_CORS_ALLOWED_ORIGINS` configurado para `5174`. Se sembró por API una cuenta, empresa y sucursal activa. Desde la interfaz se creó un producto y precio, un almacén compartido, se autorizó la sucursal, se activó el almacén, se creó una ubicación, se recibieron 10 piezas, se cobró `TCK-000001`, se consultó su detalle y se canceló. El navegador confirmó «Venta cancelada. La mercancía volvió al inventario».
+- **Cómo se hizo:** recorrido por el navegador integrado y datos sintéticos efímeros. El alta de producto respondió 201; la entrada de inventario respondió 201; la activación posterior a autorizar la sucursal respondió 200; el cobro y la cancelación se confirmaron en la interfaz y sus servicios registraron la venta completada/cancelada. No reapareció el 403 de alta de producto, cobro ni cancelación. Esto resuelve ERR-064 en el entorno local tras permitir el origen del frontend (BIT-110).
+- **Afectaciones:** solo datos de prueba en bases H2 efímeras. El primer intento de activar el almacén devolvió 409 porque no tenía sucursales autorizadas; al autorizar la sucursal desde «Más opciones», la activación funcionó. El broker RabbitMQ no estaba disponible: los eventos Outbox quedaron pendientes y su entrega no se verificó.
+- **Sin verificar:** entrega de eventos RabbitMQ, pago mixto, prueba en dispositivo móvil físico y lector de pantalla real; se revisarán los puntos aplicables en T8.
+
+### BIT-112 · Nombres de sucursal en el selector (T4)
+
+- **Qué se hizo:** el selector muestra el `name` real de cada sucursal cuando la sesión tiene `branches.read`. Sin ese permiso, usa `branchLabel` a partir de los almacenes disponibles; si no encuentra uno, muestra «Sucursal N». Los nombres se cargan al entrar a la empresa y no se vuelven a pedir al cambiar de sucursal.
+- **Cómo se hizo:** se agregó `listBranches` con el contrato `BranchPage.items` y el campo `Branch.name` leído de `openapi-company-management-v1.yaml`. RED: `./docker-node.sh npm test -- src/App.test.tsx` pasó 4 de 6 pruebas; fallaron las dos nuevas porque se mostraban ordinales y no se consultaban sucursales/almacenes. GREEN focalizado: `./docker-node.sh npm test -- src/App.test.tsx src/api/companyManagement.test.ts` pasó 11/11; suite completa `./docker-node.sh npm test` pasó 22 archivos y 276 pruebas.
+- **Afectaciones:** lectura adicional de sucursales solo con `branches.read`; sin ese permiso, lectura de almacenes de las sucursales asignadas solo si hay `inventory.warehouses.read`. No cambia el token ni las asignaciones.
+- **Sin verificar:** cuentas con más de 20 sucursales, que requieren recorrer las páginas de `BranchPage`.
+
+### BIT-113 · Colores de texto por token (T5)
+
+- **Qué se hizo:** en los CSS de POS, ventas, inventario, almacenes y productos, `#50636B` ahora usa `var(--color-text-2)`. Se agregaron `--color-status-active-text` (`#1F7A56`) y `--color-status-pending-text` (`#2E6FA8`) a `index.css` y se reemplazaron sus repeticiones.
+- **Cómo se hizo:** capturas del mismo negocio de prueba en Productos y Punto de venta antes y después; ambas pantallas conservaron su apariencia. Con `docker-node.sh`: `npm test` pasó con 22 archivos y 276 pruebas; `npm run lint` terminó con 0 errores y 2 advertencias en `src/preview-auth.tsx`; `npm run build` generó el bundle correctamente.
+- **Afectaciones:** centraliza colores existentes, sin cambiar el valor visible ni el comportamiento.
+- **Sin verificar:** contraste sobre todos los estados dinámicos en hardware real; las capturas se tomaron en escritorio.
+
+### BIT-114 · Legibilidad de rutas y pantallas (T6)
+
+- **Qué se hizo:** se sustituyó el ternario de pantallas de `App.tsx` por un `switch` de rutas, se partieron líneas largas en las seis vistas solicitadas y se simplificó la clase duplicada de `ProductButton`. La búsqueda del POS ahora obtiene su nombre de la etiqueta visible, sin `aria-label` ni `role` redundantes.
+- **Cómo se hizo:** antes del refactor, la suite completa pasó con 22 archivos y 276 pruebas. Se agregaron cinco casos de caracterización de ruta directa y permiso; `App.test.tsx` pasó 11/11 sobre el código anterior al refactor. Después, `./docker-node.sh npm test -- --run` pasó 22 archivos y 281 pruebas. `./docker-node.sh npm run lint` terminó con 0 errores y las mismas 2 advertencias preexistentes en `preview-auth.tsx`. Se usó Prettier temporal dentro de Docker Node para partir JSX y expresiones; no se agregó dependencia al manifiesto.
+- **Afectaciones:** las rutas conservan el componente y permisos asociados; cambia el nombre accesible de la búsqueda de «Buscar producto para vender» a «Buscar producto», igual que su etiqueta visible. Se actualizó la consulta de su prueba.
+- **Sin verificar:** no se hizo una segunda revisión visual de todas las pantallas porque el refactor solo reordena JSX y formato; la verificación responsive y de accesibilidad está prevista en T8.
+
+### BIT-115 · Recorrido de operación y comprobaciones de interfaz (T8)
+
+- **Qué se hizo:** desde el navegador con servicios locales y H2, se creó producto y precio, almacén de sucursal, ubicación y entrada de 5 G; se cobró TCK-000002 con pago mixto ($5 efectivo y $5 tarjeta), se canceló y el inventario volvió a 5 G. Para comprobar teclado se cobró TCK-000003 con pago mixto y también se canceló; la existencia volvió otra vez a 5 G.
+- **Cómo se hizo:** CUA en `http://localhost:5174`: alta y precio de «Prueba T8 20261119», almacén «Almacén T8 20261119», ubicación `EST-T8`, entrada en G, venta desde el POS, revisión en Ventas y cancelación desde su detalle. A 375 px el POS mostró el total de $10; Ventas e Inventario conservaron el contenido, aunque el menú principal requiere desplazamiento horizontal y sus extremos se cortan del viewport. Con Tab el foco avanzó al botón de cobro y su contorno fue visible; Enter cobró. Después Tab continuó por la pantalla y Espacio activó «Nueva venta»; no observé un ciclo de foco atrapado. Árbol de accesibilidad revisado para nombres y etiquetas; el lector de pantalla real, sin verificar. La salida CUA no expuso el estado `aria-current` ni los roles `status`/`alert` como atributos, así que no los doy por verificados.
+- **Afectaciones:** los datos sintéticos permanecen en la base H2 mientras sigan activos los servicios. El listado de inventario muestra 5 G existentes y 0 apartados, pero «Disponible NaN G»; corresponde a ERR-067. La navegación móvil recortada se registra en ERR-068.
+- **Sin verificar:** lector de pantalla real; entrega de eventos Outbox/RabbitMQ; diferencias frente a PostgreSQL; navegadores físicos y otros tamaños móviles.
+
+### BIT-116 · Estrechamiento de sesión en el render de rutas
+
+- **Qué se hizo:** se tipó la sesión que recibe `renderRoute` como `CompanySession`, para que las props de cada pantalla reflejen el estado ya validado al entrar en la rama de empresa.
+- **Cómo se hizo:** el primer `./docker-node.sh npm run build` de T9 detectó 5 errores TS2322 porque el helper local capturaba el tipo unión `Session`. Se pasó la sesión de empresa como parámetro explícito. GREEN: `./docker-node.sh npm test -- --run` pasó 22 archivos y 281 pruebas; `npm run build` compiló TypeScript y generó el bundle; `npm run lint` terminó con 0 errores y 2 advertencias conocidas en `preview-auth.tsx`.
+- **Afectaciones:** solo tipos internos de `App.tsx`; conserva las rutas, props y permisos existentes.
+- **Sin verificar:** ninguno adicional al alcance de este ajuste de tipos; la suite de backend finaliza en T9.
+
+### BIT-117 · Cierre de plan de correcciones frontend (T9)
+
+- **Qué se hizo:** se compararon las suites de cierre con T0. No bajó ningún conteo: Maven sumó 554 pruebas frente a 527 en la línea base; frontend sumó 281 frente a 273.
+- **Cómo se hizo:** con Java 21, `mvn -B -ntp test` terminó `BUILD SUCCESS`: 554 pruebas, 0 fallos, 0 errores y 14 omitidas; company-management-infra 217, inventory-infra 118 y sales-infra 79. `mvn -B -ntp -Ppostgres,rabbitmq test` terminó `BUILD SUCCESS`: 554 pruebas, 0 fallos, 0 errores y 0 omitidas; módulos 217, 118 y 79. Con `jcomercy-frontend/docker-node.sh`: `npm test -- --run` pasó 22 archivos y 281 pruebas; `npm run lint` tuvo 0 errores y 2 advertencias ya existentes en `preview-auth.tsx`; `npm run build` compiló TypeScript y generó el bundle. ERR-064 queda RESUELTO según la comprobación de CORS y el recorrido local de BIT-110/111.
+- **Afectaciones:** no cambia código ni contratos en esta tarea. T7 sigue pendiente de respuesta: `preview-auth.*` permanece intacto y sin seguimiento; no se borró ni movió.
+- **Sin verificar:** lector de pantalla real, entrega Outbox/RabbitMQ desde el recorrido en navegador, y el destino de `preview-auth.*` hasta recibir respuesta a T7.
+
+### BIT-118 · Retiro de vistas previas de entrada (T7)
+
+- **Qué se hizo:** se borraron `jcomercy-frontend/preview-auth.html` y `jcomercy-frontend/src/preview-auth.tsx`, tras confirmar quien dirige que no se usan.
+- **Cómo se hizo:** eliminación de los dos archivos sin seguimiento. `./docker-node.sh npm run lint` pasó con 0 errores y 0 advertencias; desaparecieron las dos advertencias de exportación Fast Refresh que señalaba `preview-auth.tsx`.
+- **Afectaciones:** ya no se puede abrir la simulación de pantallas de acceso sin backend. No cambia la aplicación ni su bundle; se conservan los componentes de acceso reales.
+- **Sin verificar:** no se hizo una segunda ejecución de pruebas/build, pues no quedan referencias ni importaciones de estos archivos y el lint cubre su descubrimiento por el proyecto.
+
+### ERR-066 · La activación de un almacén compartido muestra un error genérico si no tiene sucursales autorizadas
+
+- **De qué trata:** al activar un almacén con servicio «Toda la empresa» sin acceso concedido a ninguna sucursal, Inventory responde 409 con la condición de dominio, pero la pantalla muestra «No pudimos activar el almacén. Revisa tu conexión e inténtalo de nuevo».
+- **Cuándo se manifiesta:** al crear un almacén de empresa y activar antes de autorizar una sucursal; observado en T3. El backend respondió `company-shared warehouse must have at least one authorized branch before activation`.
+- **Cómo mitigarlo:** en «Más opciones», dar acceso a por lo menos una sucursal y volver a activar el almacén.
+- **Estado:** ABIERTO.
+
+### ERR-067 · La existencia disponible aparece como `NaN` después de registrar una entrada
+
+- **De qué trata:** después de recibir 10 piezas, la pantalla de Inventario mostró `Existe 10 PZA`, `Apartado 0 PZA` y `Disponible NaN PZA`, aunque la entrada fue aceptada (201) y el servicio registró `onHand=10 reserved=0`.
+- **Cuándo se manifiesta:** en la vista Inventario, tras registrar una entrada para un producto con precio y ubicación; observado en T3.
+- **Cómo mitigarlo:** no basar decisiones en el valor «Disponible» mientras muestre `NaN`; consultar las existencias con el contrato de Inventory.
+- **Estado:** ABIERTO.
+
+### ERR-068 · La navegación principal requiere desplazamiento horizontal a 375 px
+
+- **De qué trata:** a 375 px el menú principal no muestra todas sus opciones a la vez; parte de los extremos queda fuera del viewport y es necesario desplazarlo horizontalmente.
+- **Cuándo se manifiesta:** al abrir las pantallas de operación con viewport de 375 px; observado en T8. La barra horizontal y sus flechas permiten recorrer las opciones.
+- **Cómo mitigarlo:** desplazar horizontalmente el menú hasta la opción deseada.
+- **Estado:** ABIERTO.
 
 ### BIT-094 · Plan para pasar a un monolito modular con Java modular
 
@@ -1773,3 +2049,66 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cuándo se manifiesta:** solo si una fila queda con `logo_url` nulo (empresas anteriores a V015 o SQL directo). Medido: esa fila se lee y se lista bien, con `logoUrl` vacío, porque el dominio la normaliza al leerla. **No se probó** qué hace Hibernate si se intenta persistir una entidad con `logoUrl` nulo directamente, saltándose el dominio.
 - **Cómo mitigarlo:** nada que hacer mientras todo pase por el dominio. Si se necesita, `UPDATE company_management.company SET logo_url='' WHERE logo_url IS NULL`.
 - **Para resolverlo (decisión):** rellenar los nulos y poner `NOT NULL DEFAULT ''` en una migración nueva, o quitar `nullable = false` de la entidad. Ninguno es imprescindible para BIT-090.
+
+### ERR-060 · Una ruta directa se perdía antes de revisar los permisos al entrar a una empresa
+
+- **Estado:** RESUELTO (BIT-100).
+- **De qué trata:** el flujo de acceso mandaba a Inicio si la app arrancaba en una ruta como `/almacenes`, por lo que el destino solicitado no llegaba a la validación de permisos.
+- **Cuándo se manifiesta:** al abrir una ruta interna sin sesión, entrar a la empresa y no tener el permiso de esa pantalla.
+- **Cómo mitigarlo:** mientras estaba abierto, navegar manualmente a la dirección después de entrar.
+- **Cómo se resolvió:** se conserva la ruta desde la carga inicial y se revisa con `allowedRoute` cuando el token de empresa está disponible; se agregó una prueba integrada que verifica el mensaje de acceso denegado.
+
+### ERR-061 · El puerto 5173 ya está ocupado y no se pudo iniciar otra vista local
+
+- **Estado:** RESUELTO (BIT-107). Es una condición de esta máquina durante la revisión, no un fallo de compilación.
+- **De qué trata:** `docker-node.sh` no pudo publicar otra instancia de Vite en `127.0.0.1:5173` porque ya había un proceso usando el puerto.
+- **Cuándo se manifiesta:** al intentar abrir un servidor local adicional del frontend en el puerto predeterminado.
+- **Cómo mitigarlo:** usar un puerto alternativo y publicarlo desde Docker.
+- **Cómo resolverlo:** identificar y coordinar con quien inició la instancia actual antes de detenerla; o adaptar el script para aceptar un puerto de publicación configurable.
+- **Cómo se resolvió:** `docker-node.sh` acepta `PUERTO_FRONTEND` para mantener intacto el proceso del puerto 5173 y publicar otro puerto de loopback; se comprobó con Vite en 5174 (BIT-107).
+
+### ERR-062 · El campo para fijar precio no estaba asociado a su etiqueta
+
+- **Estado:** RESUELTO (BIT-101).
+- **De qué trata:** el texto del precio estaba dentro de una etiqueta con contenido decorativo, y el campo no tenía un nombre accesible estable.
+- **Cuándo se manifiesta:** al abrir «Fijar precio» y consultar el campo por su etiqueta, especialmente con lector de pantalla o pruebas accesibles.
+- **Cómo mitigarlo:** mientras estaba abierto, usar el único campo de precio visible en el panel.
+- **Cómo se resolvió:** se separó la etiqueta del símbolo de moneda, se enlazó explícitamente con `htmlFor`/`id` y se añadió una prueba que consulta el campo por su nombre.
+
+### ERR-063 · El backend no permitía consultar las ubicaciones de un almacén
+
+- **Estado:** RESUELTO (BIT-104).
+- **De qué trata:** existe `POST /api/v1/warehouses/{warehouseId}/locations`, pero no `GET` para listar las ubicaciones; entradas, salidas y ajustes exigen `locationId`.
+- **Cuándo se manifiesta:** al mostrar las ubicaciones ya creadas de un almacén o al intentar recibir, retirar o ajustar mercancía sin una forma de conocer/seleccionar un `locationId` válido.
+- **Cómo mitigarlo:** antes de BIT-104, completar únicamente la administración de almacenes y no presentar formularios que exigían ubicación; no inventar IDs ni seleccionar ubicaciones inexistentes.
+- **Cómo se resolvió:** por decisión de quien dirige, se agregó el endpoint de listado y se actualizó `documentacion/openapi-inventory-v1.yaml`; integración GREEN con permiso de lectura y denegación sin permiso (BIT-104).
+- **Fusión T1:** la implementación que queda es la de BIT-092; la implementación duplicada de BIT-104 se retiró en la fusión.
+
+### ERR-064 · Escrituras de operación desde la interfaz devuelven 403 en la prueba local
+
+- **Estado:** RESUELTO (BIT-110, BIT-111).
+- **De qué trata:** al probar con una cuenta y empresa sintéticas en H2, las escrituras de alta de producto, cobro desde el POS y cancelación desde Ventas mostraron los mensajes de permiso denegado (HTTP 403). Una reentrada fresca no cambió el cobro. Las lecturas de catálogo, existencias, historial y detalle sí funcionaron. Solicitudes equivalentes enviadas directamente al proxy de Vite con un token de empresa funcionaron, incluida la cancelación que devolvió existencia.
+- **Cuándo se manifiesta:** durante la sesión de UI local en `http://127.0.0.1:5174`, después de entrar a la empresa de prueba y enviar una de esas tres operaciones; observado el 2026-11-19. Aún no se aisló qué diferencia provoca el 403, así que no se atribuye causa a un servicio específico.
+- **Cómo mitigarlo:** antes de T2, confirmar permisos y escrituras con una sesión de prueba; no repetir cobros a ciegas.
+- **Cómo se resolvió:** se añadieron orígenes Vite permitidos de forma configurable a Inventory y Sales; las pruebas MockMvc confirmaron el origen local permitido y el ajeno bloqueado (BIT-110), y desde la interfaz con origen `http://localhost:5174` funcionaron el alta de producto, el cobro y la cancelación con servicios locales y sucursal activa (BIT-111).
+
+### ERR-065 · Maven toma Java 25 y Byte Buddy no puede instrumentar algunas pruebas
+
+- **Estado:** ABIERTO (BIT-108).
+- **De qué trata:** el `JAVA_HOME` de la sesión apunta a Java 25, pero la versión de Byte Buddy incluida en Mockito soporta hasta Java 23. Las pruebas que crean mocks inline terminan con errores al instrumentar clases; el proyecto declara Java 21.
+- **Cuándo se manifiesta:** al ejecutar `mvn -B -ntp test` con el `JAVA_HOME` predeterminado. En T0 ocurrió en company-management-infra con 13 errores y el reactor paró antes de Inventory y Sales.
+- **Cómo mitigarlo:** ejecutar Maven con `/usr/lib/jvm/java-21-openjdk-amd64` en `JAVA_HOME` y su `bin` al inicio de `PATH`. Las dos líneas Maven de T0 pasaron así; el entorno global se dejó intacto.
+
+### BIT-119 · Registro de cuenta desde la pantalla de acceso
+
+- **Qué se hizo:** se agregó el flujo para crear una cuenta inicial desde «Crear cuenta» en el acceso. Recopila el nombre de cuenta y los datos de la persona titular, y al completar el registro indica que ya puede iniciar sesión.
+- **Cómo se hizo:** RED: las dos pruebas nuevas fallaron antes de la implementación; 12 pruebas previas pasaron. GREEN: se implementó `registerAccount` contra `POST /api/v1/accounts/registration` con `Idempotency-Key`, se conectó al formulario accesible y se cubrió la solicitud y el recorrido exitoso. Con `jcomercy-frontend/docker-node.sh`, el suite completo pasó 22 archivos y 283 pruebas; `npm run build` compiló TypeScript y produjo el bundle; `npm run lint` pasó con 0 advertencias y 0 errores.
+- **Afectaciones:** agrega una llamada pública de registro al backend de company-management. El formulario recoge datos personales y contraseña para crear la cuenta; no crea automáticamente una empresa ni inicia sesión tras el alta.
+- **Sin verificar:** envío contra un backend local, recorrido de correo duplicado desde el navegador, lector de pantalla y dispositivo móvil físico.
+
+### BIT-120 · Continuación del registro con creación de empresa
+
+- **Qué se hizo:** se corrigió el recorrido de alta para que, tras registrar la cuenta titular, se inicie sesión automáticamente y la persona pueda registrar su empresa desde el estado vacío del selector. Al terminar, la empresa se activa y aparece disponible para entrar.
+- **Cómo se hizo:** el endpoint de empresa requiere la cuenta autenticada y una `Idempotency-Key`; se agregaron llamadas para crearla y activarla, un formulario con datos fiscales y domicilio, y la recarga de empresas. RED: la prueba nueva de company-management falló por ausencia de `createCompany` (1 fallo, 6 pruebas existentes pasaron). GREEN: `jcomercy-frontend/docker-node.sh npm test -- --run` pasó 22 archivos y 285 pruebas; `npm run build` compiló TypeScript y creó el bundle; `npm run lint` pasó con 0 advertencias y 0 errores.
+- **Afectaciones:** no cambia el backend ni su contrato. La empresa se crea bajo la cuenta titular y se activa al completar el formulario; `Idempotency-Key` permite reintentar la misma creación si falla la activación.
+- **Sin verificar:** recorrido completo contra los servicios locales, duplicidad de RFC desde la pantalla, lector de pantalla y dispositivo móvil físico.

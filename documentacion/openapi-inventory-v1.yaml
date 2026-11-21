@@ -273,7 +273,7 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/WarehouseLocation' }
         '403':
-          description: Acceso no autorizado
+          description: Sin acceso al almacén o sin permiso de lectura/gestión
         '404':
           description: Almacén no encontrado
     post:
@@ -694,6 +694,17 @@ components:
         type: { type: string, enum: [INTERNAL, RECEIVING, PICKING, DISPATCH, TRANSIT, SUPPLIER, CUSTOMER, INVENTORY_LOSS, QUARANTINE, CUSTOM] }
         capacity: { type: number }
         capacityUnitCode: { type: string }
+    Warehouse:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        publicWarehouseId: { type: string, format: uuid }
+        companyId: { type: string }
+        scope: { type: string }
+        branchId: { type: string, nullable: true }
+        code: { type: string }
+        name: { type: string }
+        status: { type: string }
     WarehouseLocation:
       type: object
       properties:
@@ -707,17 +718,6 @@ components:
         status: { type: string }
         capacity: { type: number, nullable: true }
         capacityUnitCode: { type: string, nullable: true }
-    Warehouse:
-      type: object
-      properties:
-        id: { type: string, format: uuid }
-        publicWarehouseId: { type: string, format: uuid }
-        companyId: { type: string }
-        scope: { type: string }
-        branchId: { type: string, nullable: true }
-        code: { type: string }
-        name: { type: string }
-        status: { type: string }
     Product:
       type: object
       properties:

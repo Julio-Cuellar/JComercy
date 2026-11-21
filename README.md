@@ -21,3 +21,7 @@ La documentación aprobada se encuentra en [`documentacion/`](documentacion/), i
 ## Regla de separación
 
 Clinerya conserva su repositorio y operación independiente. Sus módulos se incorporarán posteriormente de manera individual, mediante contratos de JComercy y sin compartir tablas directamente.
+
+## Ejecución local
+
+Las instrucciones para iniciar los servicios y el frontend están en la [guía de ejecución local](documentacion/guia-ejecucion-local.md) y en [`jcomercy-frontend/README.md`](jcomercy-frontend/README.md).

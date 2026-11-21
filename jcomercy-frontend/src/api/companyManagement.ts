@@ -1,0 +1,91 @@
+import { requestJson, type Fetcher, type JsonResponse } from './http'
+import type {
+  AccountTokenResponse,
+  AccountRegistrationRequest,
+  CreateCompanyRequest,
+  BranchPage,
+  CompanyAccess,
+  CompanySessionResponse,
+  EnterCompanyRequest,
+  LoginRequest,
+  RefreshAccountTokenRequest,
+  RegisteredAccount,
+  RegisteredCompany,
+} from './types'
+
+export function login(fetcher: Fetcher, request: LoginRequest): Promise<JsonResponse<AccountTokenResponse>> {
+  return requestJson(fetcher, 'cm', '/api/v1/auth/login', { method: 'POST', body: request })
+}
+
+export function registerAccount(
+  fetcher: Fetcher,
+  request: AccountRegistrationRequest,
+  idempotencyKey: string,
+): Promise<JsonResponse<RegisteredAccount>> {
+  return requestJson(fetcher, 'cm', '/api/v1/accounts/registration', {
+    method: 'POST',
+    body: request,
+    idempotencyKey,
+  })
+}
+
+export function createCompany(
+  fetcher: Fetcher,
+  accountId: string,
+  accountToken: string,
+  request: CreateCompanyRequest,
+  idempotencyKey: string,
+): Promise<JsonResponse<RegisteredCompany>> {
+  return requestJson(fetcher, 'cm', `/api/v1/accounts/${encodeURIComponent(accountId)}/companies`, {
+    method: 'POST', token: accountToken, body: request, idempotencyKey,
+  })
+}
+
+export function activateCompany(
+  fetcher: Fetcher,
+  companyId: string,
+  accountToken: string,
+  idempotencyKey: string,
+): Promise<JsonResponse<RegisteredCompany>> {
+  return requestJson(fetcher, 'cm', `/api/v1/companies/${encodeURIComponent(companyId)}/activation`, {
+    method: 'POST', token: accountToken, idempotencyKey,
+  })
+}
+
+export function listCompanyAccesses(
+  fetcher: Fetcher,
+  accountId: string,
+  accountToken: string,
+): Promise<JsonResponse<CompanyAccess[]>> {
+  return requestJson(fetcher, 'cm', `/api/v1/accounts/${encodeURIComponent(accountId)}/company-accesses`, { token: accountToken })
+}
+
+export function listBranches(
+  fetcher: Fetcher,
+  companyId: string,
+  companyToken: string,
+): Promise<JsonResponse<BranchPage>> {
+  return requestJson(fetcher, 'cm', `/api/v1/companies/${encodeURIComponent(companyId)}/branches`, { token: companyToken })
+}
+
+export function enterCompany(
+  fetcher: Fetcher,
+  accountId: string,
+  companyId: string,
+  accountToken: string,
+  request?: EnterCompanyRequest,
+): Promise<JsonResponse<CompanySessionResponse>> {
+  return requestJson(fetcher, 'cm', `/api/v1/accounts/${encodeURIComponent(accountId)}/company-accesses/${encodeURIComponent(companyId)}/session`, {
+    method: 'POST',
+    token: accountToken,
+    body: request,
+  })
+}
+
+export function refreshAccountToken(
+  fetcher: Fetcher,
+  refreshToken: string,
+): Promise<JsonResponse<AccountTokenResponse>> {
+  const body: RefreshAccountTokenRequest = { refreshToken }
+  return requestJson(fetcher, 'cm', '/api/v1/auth/refresh', { method: 'POST', body })
+}

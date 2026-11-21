@@ -1,90 +1,388 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CompanyPickerView } from './auth/CompanyPickerView'
+import {
+  signIn,
+  loadCompanies,
+  enterCompanySession,
+  reenterCompany,
+  signOut,
+  can,
+  type AccountSession,
+  type CompanySession,
+  type Session,
+} from './auth/session'
+import type { CompanyAccess } from './api/types'
+import { activateCompany, createCompany, listBranches, registerAccount } from './api/companyManagement'
+import type { CreateCompanyRequest } from './api/types'
+import { listBranchWarehouses } from './api/inventory'
+import { branchLabel } from './ventas/catalog'
+import { allowedRoute, menuFor, routeForPath, routePath, type AppRoute } from './app/routes'
+import { runWithCompanySession } from './auth/companyRequest'
+import { SignInView } from './auth/SignInView'
+import { ProductsView } from './products/ProductsView'
+import { WarehousesView } from './warehouses/WarehousesView'
+import { InventoryView } from './inventory/InventoryView'
+import { PointOfSaleView } from './pos/PointOfSaleView'
+import { SalesView } from './sales/SalesView'
 import './App.css'
 
-type IconName = 'alert' | 'arrow-down' | 'arrow-right' | 'arrow-up' | 'bell' | 'branches' | 'building' | 'chart' | 'check' | 'chevron' | 'clock' | 'close' | 'grid' | 'help' | 'menu' | 'more' | 'pin' | 'plus' | 'receipt' | 'search' | 'settings' | 'tag' | 'users'
+const fetcher = (input: RequestInfo | URL, init?: RequestInit) => window.fetch(input, init)
+const branchPreferenceKey = (companyId: string) => `jcomercy.branch.${companyId}`
 
-function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
-  const paths: Record<IconName, string> = {
-    alert: 'M12 3 2.7 20h18.6L12 3Zm0 6v5m0 3h.01', 'arrow-down': 'M12 4v15m0 0 6-6m-6 6-6-6', 'arrow-right': 'M5 12h14m-6-6 6 6-6 6', 'arrow-up': 'M12 20V5m0 0 6 6m-6-6-6 6',
-    bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 13h2', branches: 'M12 21V5m0 0 6 3m-6-3L6 8m6 5 6 3m-6-3-6 3M6 8v3m12-3v3', building: 'M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M2 21h20M8 7h4M8 11h4M8 15h4M16 9h3a1 1 0 0 1 1 1v11', chart: 'M4 19V5m0 14h16M8 16v-5m4 5V7m4 9v-8',
-    check: 'm5 12 4 4L19 6', chevron: 'm9 18 6-6-6-6', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-14v5l3 2', close: 'm6 6 12 12M18 6 6 18', grid: 'M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Zm10 0h6v6h-6v-6Z', help: 'M9.5 9a2.7 2.7 0 1 1 4.8 1.7c-.7.8-2.3 1.3-2.3 3m0 3h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
-    menu: 'M4 6h16M4 12h16M4 18h16', more: 'M5 12h.01M12 12h.01M19 12h.01', pin: 'M12 21s7-6.05 7-11a7 7 0 1 0-14 0c0 4.95 7 11 7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z', plus: 'M12 5v14M5 12h14', receipt: 'M5 4h14v17l-3-2-4 2-4-2-3 2V4Zm3 5h8m-8 4h8m-8 4h5', search: 'm21 21-4.35-4.35m2.35-5.65a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z', settings: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm0-12v2m0 13v2M4.22 4.22l1.42 1.42m12.72 12.72 1.42 1.42M1.5 12h2m17 0h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42', tag: 'm4 7 7-4h7a2 2 0 0 1 2 2v7l-9 9L4 14V7Zm12 2h.01', users: 'M16 20v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-3 4v1m6-9a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm5-7a3 3 0 0 1 0 6m4 10v-1a4 4 0 0 0-3-3.87',
+function accountFrom(session: CompanySession): AccountSession {
+  return {
+    state: 'account',
+    accountId: session.accountId,
+    accountToken: session.accountToken,
+    refreshToken: session.refreshToken,
+    accountExpiresAt: session.accountExpiresAt,
   }
-  return <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size}><path d={paths[name]} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" /></svg>
 }
 
-function TagMark() { return <svg aria-hidden="true" className="tag-mark" viewBox="0 0 32 32"><rect fill="var(--azul)" height="18" rx="5" transform="rotate(45 16 16)" width="18" x="7" y="7" /><circle cx="16" cy="9.5" fill="var(--papel)" r="2" /></svg> }
+async function loadBranchLabels(session: CompanySession): Promise<Record<string, string>> {
+  if (can(session, 'branches.read')) {
+    try {
+      const response = await listBranches(fetcher, session.companyId, session.companyToken)
+      return Object.fromEntries(
+        response.data.items
+          .map((branch) => [branch.publicBranchId, branch.name?.trim() ?? ''] as const)
+          .filter(([branchId, name]) => session.branchIds.includes(branchId) && name)
+      )
+    } catch {
+      return {}
+    }
+  }
 
-type View = 'inicio' | 'empresas' | 'sucursal' | 'permisos'
-type SaveState = 'idle' | 'saving' | 'success'
-type Branch = { id: string; code: string; name: string; city: string; address: string; hours: string; manager: string; phone: string; status: 'active' | 'inactive'; people: number }
-type Company = { id: string; name: string; rfc: string; branches: Branch[] }
+  if (!can(session, 'inventory.warehouses.read')) return {}
 
-const initialCompanies: Company[] = [{ id: 'cafe-laurel', name: 'Café Laurel', rfc: 'CLA120903MI2', branches: [
-  { id: 'branch-001', code: 'SUC-001', name: 'Centro', city: 'Oaxaca de Juárez, Oax.', address: 'Av. Reforma 123, Col. Centro', hours: 'Lun–Sáb, 8:00–20:00', manager: 'Mariana López', phone: '951 218 9032', status: 'active', people: 8 },
-  { id: 'branch-002', code: 'SUC-002', name: 'Norte', city: 'Santa Lucía del Camino, Oax.', address: 'Carretera Internacional 45', hours: 'Lun–Dom, 9:00–21:00', manager: 'Diego Ramírez', phone: '951 376 2440', status: 'active', people: 5 },
-  { id: 'branch-003', code: 'SUC-003', name: 'Sur', city: 'Oaxaca de Juárez, Oax.', address: 'Blvd. Héroes del 5 de Mayo 890', hours: 'Horario por configurar', manager: 'Sin responsable', phone: 'Sin teléfono', status: 'inactive', people: 0 },
-] }]
-
-const attentionItems = [
-  { icon: 'alert' as IconName, tone: 'warning', title: '3 movimientos por categorizar', detail: 'Último: MOV-2047 · Hoy, 10:15 a. m.' },
-  { icon: 'clock' as IconName, tone: 'pending', title: '2 comprobantes por revisar', detail: 'Más reciente: MOV-2039 · Ayer, 7:42 p. m.' },
-  { icon: 'receipt' as IconName, tone: 'neutral', title: '1 gasto sin método de pago', detail: 'MOV-2033 · 29 de agosto, 3:18 p. m.' },
-  { icon: 'check' as IconName, tone: 'info', title: 'Conciliación diaria pendiente', detail: 'Caja Centro · Cierre recomendado' },
-]
-const movements = [
-  { kind: 'in', title: 'Venta mostrador', detail: 'Efectivo · Café Laurel · Centro', folio: 'MOV-2048', time: 'Hoy, 11:42 a. m.', amount: '+$1,250.00' },
-  { kind: 'in', title: 'Venta en línea', detail: 'Tarjeta · Visa · Café Laurel · Centro', folio: 'MOV-2047', time: 'Hoy, 10:15 a. m.', amount: '+$3,480.50' },
-  { kind: 'out', title: 'Compra de proveedores', detail: 'Transferencia · Café Laurel · Centro', folio: 'MOV-2046', time: 'Ayer, 6:35 p. m.', amount: '−$2,150.00' },
-  { kind: 'out', title: 'Devolución de cliente', detail: 'Efectivo · Café Laurel · Norte', folio: 'MOV-2045', time: 'Ayer, 4:22 p. m.', amount: '−$350.00' },
-]
-const people = [
-  { initials: 'ML', name: 'Mariana López', email: 'mariana@cafelaurel.com', role: 'Dueña', active: true },
-  { initials: 'JR', name: 'José Ramírez', email: 'jose.ramirez@cafelaurel.com', role: 'Administrador', active: true },
-  { initials: 'LF', name: 'Lucía Fernández', email: 'lucia.fernandez@cafelaurel.com', role: 'Encargada', active: true },
-  { initials: 'AC', name: 'Andrés Cabrera', email: 'andres.cabrera@cafelaurel.com', role: 'Vendedor', active: false },
-]
-
-function Brand() { return <div className="brand-lockup"><TagMark /><span>JComercy</span></div> }
-function PrimaryButton({ children, onClick, loading = false, type = 'button' }: { children: ReactNode; onClick?: () => void; loading?: boolean; type?: 'button' | 'submit' }) { return <button className="button button-primary" disabled={loading} onClick={onClick} type={type}>{loading ? <span className="loading-dot" aria-hidden="true" /> : <Icon name="plus" size={17} />}{loading ? 'Guardando…' : children}</button> }
-
-function Sidebar({ active, onNavigate, open, onClose }: { active: View; onNavigate: (view: View) => void; open: boolean; onClose: () => void }) {
-  const item = (view: View, icon: IconName, label: string) => <button className={`nav-item ${active === view || (view === 'empresas' && active === 'sucursal') ? 'is-active' : ''}`} onClick={() => onNavigate(view)} type="button"><Icon name={icon} size={19} /><span>{label}</span></button>
-  return <>{open && <button aria-label="Cerrar navegación" className="sidebar-scrim" onClick={onClose} type="button" />}<aside className={`sidebar ${open ? 'is-open' : ''}`}><div className="mobile-sidebar-head"><Brand /><button aria-label="Cerrar navegación" className="icon-button" onClick={onClose} type="button"><Icon name="close" size={20} /></button></div><Brand /><button className="company-switcher" type="button"><span className="company-avatar">CL</span><span className="company-switcher-copy"><small>Empresa activa</small><strong>Café Laurel</strong></span><Icon name="chevron" size={17} /></button><nav aria-label="Navegación principal" className="primary-nav"><p className="nav-label">Tu operación</p>{item('inicio', 'chart', 'Inicio')}{item('empresas', 'building', 'Empresas')}{item('permisos', 'users', 'Permisos')}</nav><div className="sidebar-bottom"><button className="nav-item" type="button"><Icon name="help" size={19} /><span>Ayuda</span></button><div className="user-menu"><span className="user-avatar">ML</span><span><strong>Mariana López</strong><small>Dueña</small></span><button aria-label="Más opciones de usuario" className="icon-button" type="button"><Icon name="more" size={19} /></button></div><small className="sidebar-version">DEMO · JComercy</small></div></aside></>
+  const labels = await Promise.all(
+    session.branchIds.map(async (branchId) => {
+      try {
+        const response = await listBranchWarehouses(fetcher, branchId, session.companyToken)
+        const label = branchLabel(response.data, branchId)
+        return label === 'Tu sucursal' ? null : ([branchId, label] as const)
+      } catch {
+        return null
+      }
+    })
+  )
+  return Object.fromEntries(labels.filter((label): label is readonly [string, string] => label !== null))
 }
 
-function Topbar({ onMenu, profileOpen, onProfile }: { onMenu: () => void; profileOpen: boolean; onProfile: () => void }) { return <header className="topbar"><button aria-label="Abrir navegación" className="icon-button mobile-menu-button" onClick={onMenu} type="button"><Icon name="menu" size={21} /></button><div className="topbar-context"><span>Empresa activa</span><strong>Café Laurel</strong></div><div className="topbar-actions"><button aria-label="Ver notificaciones" className="icon-button notification-button" type="button"><Icon name="bell" size={20} /><span aria-label="2 notificaciones" className="notification-dot" /></button><span className="topbar-divider" /><button aria-expanded={profileOpen} aria-label="Abrir menú de Mariana López" className="topbar-user" onClick={onProfile} type="button">ML</button>{profileOpen && <div className="profile-popover" role="menu"><strong>Mariana López</strong><span>Dueña · Café Laurel</span><button role="menuitem" type="button">Mi cuenta</button><button role="menuitem" type="button">Cerrar sesión</button></div>}</div></header> }
-
-function BranchSelector({ companies, value, onChange }: { companies: Company[]; value: string; onChange: (value: string) => void }) { return <label className="branch-selector"><span>Sucursal activa</span><span className="select-wrap"><Icon name="building" size={17} /><select onChange={(event) => onChange(event.target.value)} value={value}>{companies.flatMap((company) => company.branches.map((branch) => <option key={branch.id} value={branch.id}>{company.name} · {branch.name}</option>))}</select><Icon name="chevron" size={16} /></span></label> }
-
-function AttentionList() { return <section aria-labelledby="attention-title" className="sheet attention-sheet"><div className="sheet-heading"><div><h2 id="attention-title">Lo que requiere tu atención</h2><p>Cuatro pendientes para dejar la operación al día.</p></div><span className="sheet-count">4</span></div>{attentionItems.map((item) => <button className="attention-row" key={item.title} type="button"><span className={`attention-icon ${item.tone}`}><Icon name={item.icon} size={19} /></span><span className="row-copy"><strong>{item.title}</strong><small>{item.detail}</small></span><Icon name="chevron" size={17} /></button>)}</section> }
-
-function MovementsList() { const [loading, setLoading] = useState(false); const [error, setError] = useState(false); const refresh = () => { setError(false); setLoading(true); window.setTimeout(() => { setLoading(false); setError(true) }, 650) }; return <section aria-labelledby="movements-title" className="sheet movements-sheet"><div className="sheet-heading"><div><h2 id="movements-title">Movimientos recientes</h2><p>Las últimas entradas y salidas de tu negocio.</p></div><button className="text-action" disabled={loading} onClick={refresh} type="button">{loading ? <span className="inline-loader" /> : <Icon name="receipt" size={15} />}{error ? 'Reintentar' : 'Actualizar'}</button></div>{loading ? <div aria-label="Cargando movimientos" className="movement-skeletons">{[1, 2, 3].map((item) => <div className="skeleton-row" key={item}><span /><span /><span /></div>)}</div> : error ? <div className="inline-error" role="alert"><Icon name="alert" size={24} /><div><strong>No pudimos actualizar los movimientos</strong><p>Conservamos la información anterior. Intenta de nuevo.</p><button className="small-secondary" onClick={refresh} type="button">Reintentar</button></div></div> : <div className="movement-list">{movements.map((movement) => <div className="movement-row" key={movement.folio}><span className={`movement-icon ${movement.kind}`}><Icon name={movement.kind === 'in' ? 'arrow-down' : 'arrow-up'} size={18} /></span><span className="row-copy"><strong>{movement.title}</strong><small>{movement.detail}</small><code>{movement.folio}</code></span><span className="movement-time">{movement.time}</span><strong className={`movement-amount ${movement.kind}`}>{movement.amount}</strong></div>)}</div>}<button className="sheet-footer-action" type="button">Ver todos los movimientos <Icon name="arrow-right" size={16} /></button></section> }
-
-function MovementForm({ state, onClose, onSave }: { state: SaveState; onClose: () => void; onSave: () => void }) { return <section aria-labelledby="movement-form-title" className="movement-form"><div className="form-heading"><div><h2 id="movement-form-title">Registrar movimiento</h2><p>Agrega una entrada o salida para Café Laurel · Centro.</p></div><button aria-label="Cerrar formulario" className="icon-button" onClick={onClose} type="button"><Icon name="close" size={19} /></button></div>{state === 'success' ? <div className="success-state" role="status"><span className="success-icon"><Icon name="check" size={20} /></span><div><strong>Listo, movimiento guardado</strong><p>El folio MOV-2049 ya aparece en tus movimientos recientes.</p></div><button className="small-secondary" onClick={onClose} type="button">Terminar</button></div> : <form className="movement-form-grid" onSubmit={(event: FormEvent<HTMLFormElement>) => { event.preventDefault(); onSave() }}><label><span>Tipo de movimiento</span><select defaultValue="Venta"><option>Venta</option><option>Compra</option><option>Gasto</option><option>Devolución</option></select></label><label><span>Monto</span><span className="amount-input"><b>$</b><input inputMode="decimal" placeholder="0.00" required /></span></label><label className="field-wide"><span>Nota</span><input placeholder="Ej. Venta de mostrador" /></label><div className="form-actions"><button className="small-secondary" onClick={onClose} type="button">Cancelar</button><PrimaryButton loading={state === 'saving'} type="submit">Guardar movimiento</PrimaryButton></div></form>}</section> }
-
-function HomeView({ companies, branchId, onBranchChange }: { companies: Company[]; branchId: string; onBranchChange: (value: string) => void }) { const [formOpen, setFormOpen] = useState(false); const [saveState, setSaveState] = useState<SaveState>('idle'); const save = () => { setSaveState('saving'); window.setTimeout(() => setSaveState('success'), 600) }; return <div className="view home-view"><section className="home-header"><div><p className="date-line">Hoy, 31 de agosto de 2026</p><h1>Buenos días, Mariana</h1><p className="intro-copy">Aquí tienes lo importante para seguir llevando Café Laurel con calma.</p></div><div className="home-controls"><BranchSelector companies={companies} value={branchId} onChange={onBranchChange} /><PrimaryButton onClick={() => { setFormOpen(true); setSaveState('idle') }}>Registrar movimiento</PrimaryButton></div></section>{formOpen && <MovementForm onClose={() => { setFormOpen(false); setSaveState('idle') }} onSave={save} state={saveState} />}<div className="home-rule" /><div className="home-grid"><AttentionList /><MovementsList /></div><div className="tip"><Icon name="receipt" size={22} /><p><strong>Tip del día</strong><span>Conserva tus comprobantes junto al movimiento; el cierre de caja será más sencillo.</span></p></div></div> }
-
-function PageHeading({ title, description, action }: { title: string; description: string; action: ReactNode }) { return <section className="page-header"><div><p className="breadcrumb">Tu operación <span>/</span> Administración</p><h1>{title}</h1><p className="page-description">{description}</p></div>{action}</section> }
-
-function CompaniesView({ companies, expanded, onExpand, onBranch, onCreate }: { companies: Company[]; expanded: string; onExpand: (id: string) => void; onBranch: (branch: Branch) => void; onCreate: () => void }) { return <div className="view"><PageHeading title="Empresas y sucursales" description="Administra los negocios y puntos de venta que tienes a tu cargo." action={<PrimaryButton onClick={onCreate}>Nueva empresa</PrimaryButton>} /><div className="companies-layout"><section aria-labelledby="companies-title" className="surface companies-surface"><div className="surface-heading"><div><h2 id="companies-title">Tus empresas</h2><p>{companies.length} empresa{companies.length === 1 ? '' : 's'} · {companies.reduce((count, company) => count + company.branches.length, 0)} sucursales</p></div><Icon name="grid" size={21} /></div>{companies.map((company) => <div className="company-block" key={company.id}><button aria-expanded={expanded === company.id} className="company-row" onClick={() => onExpand(company.id)} type="button"><span className="company-mark"><Icon name="building" size={19} /></span><span className="company-copy"><strong>{company.name}</strong><small>RFC: <code>{company.rfc}</code></small></span><span className="branch-total">{company.branches.length} {company.branches.length === 1 ? 'sucursal' : 'sucursales'}</span><Icon name="chevron" size={17} /></button>{expanded === company.id && <div className="branch-list">{company.branches.length === 0 ? <div className="empty-branch-state"><strong>Aún no hay sucursales</strong><span>Agrega la primera para comenzar a operar este negocio.</span><button className="small-secondary" type="button">Agregar sucursal</button></div> : company.branches.map((branch) => <button className="branch-row" key={branch.id} onClick={() => onBranch(branch)} type="button"><span className="branch-mark"><Icon name="tag" size={15} /></span><span><strong>{company.name} · {branch.name}</strong><small>{branch.city} · <code>{branch.code}</code></small></span><span className={`status-pill ${branch.status}`}><span className="status-dot" />{branch.status === 'active' ? 'Activa' : 'Inactiva'}</span><Icon name="chevron" size={16} /></button>)}</div>}</div>)}</section><aside className="directory-note"><span className="note-rule" /><h2>Un solo lugar para cada operación.</h2><p>Empresas organiza tus sucursales. Desde aquí puedes abrir una ficha, revisar su equipo o ajustar el acceso.</p><button className="text-action" onClick={() => onExpand(companies[0].id)} type="button">Ver Café Laurel <Icon name="arrow-right" size={16} /></button></aside></div></div> }
-
-function BranchView({ branch, onBack }: { branch: Branch; onBack: () => void }) { const [saveState, setSaveState] = useState<SaveState>('idle'); const [active, setActive] = useState({ movements: true, receipts: true, reports: false }); const save = () => { setSaveState('saving'); window.setTimeout(() => setSaveState('success'), 600) }; return <div className="view"><button className="back-button" onClick={onBack} type="button"><Icon name="chevron" size={17} /> Empresas y sucursales</button><section className="branch-header"><div><p className="date-line">Ficha de sucursal</p><h1>Café Laurel · {branch.name}</h1><p>{branch.address} · {branch.city}</p></div><span className={`status-pill ${branch.status}`}><span className="status-dot" />{branch.status === 'active' ? 'Activa' : 'Inactiva'}</span></section><div className="branch-meta"><div><span>Código</span><code>{branch.code}</code></div><div><span>Personas con acceso</span><strong>{branch.people || '—'}</strong></div><div><span>Estado</span><strong className="positive-text">Operando normalmente</strong></div></div><section className="settings-section"><div className="settings-heading"><div><h2>Qué puedes llevar aquí</h2><p>Activa solo lo que esta sucursal necesita para trabajar.</p></div><Icon name="settings" size={21} /></div>{[['movements', 'Movimientos', 'Registra entradas, salidas y transferencias.'], ['receipts', 'Comprobantes', 'Guarda tickets y archivos junto a cada movimiento.'], ['reports', 'Reportes mensuales', 'Disponible cuando la sucursal tenga suficiente historial.']].map(([key, title, description]) => <label className={`setting-row ${key === 'reports' ? 'is-disabled' : ''}`} key={key}><span><strong>{title}</strong><small>{description}</small></span><input checked={active[key as keyof typeof active]} disabled={key === 'reports'} onChange={() => setActive((current) => ({ ...current, [key]: !current[key as keyof typeof current] }))} type="checkbox" /><span className="toggle" /></label>)}{saveState === 'success' && <p className="saved-note" role="status"><Icon name="check" size={17} /> Listo, cambios guardados</p>}<div className="settings-actions"><button className="small-secondary" onClick={onBack} type="button">Cancelar</button><PrimaryButton loading={saveState === 'saving'} onClick={save}>Guardar cambios</PrimaryButton></div></section></div> }
-
-function PermissionsView() { const [selected, setSelected] = useState(people[0].name); const [search, setSearch] = useState(''); const [notice, setNotice] = useState(false); const [permissions, setPermissions] = useState({ movements: true, companies: true, reports: false }); const filtered = useMemo(() => people.filter((person) => `${person.name} ${person.email}`.toLocaleLowerCase('es-MX').includes(search.toLocaleLowerCase('es-MX'))), [search]); const person = people.find((item) => item.name === selected) ?? people[0]; return <div className="view"><PageHeading title="Permisos" description="Decide qué puede ver y hacer cada persona en Café Laurel." action={<PrimaryButton onClick={() => setNotice(true)}>Invitar persona</PrimaryButton>} />{notice && <div className="notice-success" role="status"><Icon name="check" size={17} /> Invitación preparada para el equipo</div>}<div className="permissions-layout"><section aria-labelledby="people-title" className="surface people-surface"><div className="surface-heading people-heading"><div><h2 id="people-title">Personas con acceso</h2><p>{people.length} usuarios</p></div><label className="search-field"><Icon name="search" size={16} /><span className="sr-only">Buscar persona</span><input onChange={(event) => setSearch(event.target.value)} placeholder="Buscar" value={search} /></label></div>{filtered.length === 0 ? <div className="empty-state"><Icon name="search" size={26} /><strong>No encontramos a esa persona</strong><span>Prueba con otro nombre o correo.</span><button className="small-secondary" onClick={() => setSearch('')} type="button">Limpiar búsqueda</button></div> : <div className="people-list">{filtered.map((item) => <button className={`person-row ${selected === item.name ? 'is-selected' : ''}`} key={item.email} onClick={() => setSelected(item.name)} type="button"><span className="user-avatar small">{item.initials}</span><span><strong>{item.name}</strong><small>{item.role}</small></span><span className={`status-pill ${item.active ? 'active' : 'inactive'}`}><span className="status-dot" />{item.active ? 'Activo' : 'Sin acceso'}</span><Icon name="chevron" size={16} /></button>)}</div>}</section><aside className="permission-detail"><div className="person-detail"><span className="user-avatar large">{person.initials}</span><div><h2>{person.name}</h2><p>{person.email}</p><strong>{person.role}</strong></div></div><div className="detail-rule" /><h3>Acceso a áreas</h3><p className="detail-copy">Ajusta el acceso de esta persona. Los cambios aplican a Café Laurel.</p>{[['movements', 'Movimientos', 'Registrar y consultar movimientos'], ['companies', 'Empresas', 'Ver empresas y sucursales'], ['reports', 'Reportes', 'Consultar reportes mensuales']].map(([key, title, description]) => <label className={`permission-row ${key === 'reports' ? 'is-disabled' : ''}`} key={key}><span><strong>{title}</strong><small>{description}</small></span><input checked={permissions[key as keyof typeof permissions]} disabled={key === 'reports'} onChange={() => setPermissions((current) => ({ ...current, [key]: !current[key as keyof typeof current] }))} type="checkbox" /><span className="toggle" /></label>)}<button className="button button-secondary detail-save" type="button">Guardar permisos</button></aside></div></div> }
-
-function BootState() { return <div className="boot-state"><Brand /><div className="boot-lines"><span /><span /><span /></div></div> }
+function Brand() {
+  return (
+    <div className="brand-lockup">
+      <svg aria-hidden="true" className="tag-mark" viewBox="0 0 32 32">
+        <rect fill="var(--azul)" height="18" rx="5" transform="rotate(45 16 16)" width="18" x="7" y="7" />
+        <circle cx="16" cy="9.5" fill="var(--papel)" r="2" />
+      </svg>
+      <span>JComercy</span>
+    </div>
+  )
+}
 
 function App() {
-  const [view, setView] = useState<View>('inicio'); const [companies, setCompanies] = useState(initialCompanies); const [expanded, setExpanded] = useState('cafe-laurel'); const [selectedBranchId, setSelectedBranchId] = useState('branch-001'); const [mobileNavOpen, setMobileNavOpen] = useState(false); const [profileOpen, setProfileOpen] = useState(false); const [booting, setBooting] = useState(true)
-  useEffect(() => { const timer = window.setTimeout(() => setBooting(false), 420); return () => window.clearTimeout(timer) }, [])
-  useEffect(() => { const onPopState = () => { const path = window.location.pathname; setView(path.includes('permisos') ? 'permisos' : path.includes('empresas') ? 'empresas' : 'inicio') }; window.addEventListener('popstate', onPopState); return () => window.removeEventListener('popstate', onPopState) }, [])
-  const branch = companies.flatMap((company) => company.branches).find((item) => item.id === selectedBranchId) ?? initialCompanies[0].branches[0]
-  const navigate = (nextView: View) => { setView(nextView); setMobileNavOpen(false); setProfileOpen(false); const path = nextView === 'inicio' ? '/' : `/${nextView}`; if (window.location.pathname !== path) window.history.pushState({ view: nextView }, '', path) }
-  const selectBranch = (selected: Branch) => { setSelectedBranchId(selected.id); setView('sucursal'); window.history.pushState({ view: 'sucursal' }, '', `/empresas/${selected.code.toLowerCase()}`) }
-  const createCompany = () => { const id = `new-${Date.now()}`; setCompanies((current) => [...current, { id, name: 'Nueva empresa', rfc: 'Por registrar', branches: [] }]); setExpanded(id) }
-  if (booting) return <BootState />
-  return <div className="app-shell"><a className="skip-link" href="#main-content">Saltar al contenido</a><Sidebar active={view} onNavigate={navigate} onClose={() => setMobileNavOpen(false)} open={mobileNavOpen} /><main className="main-shell"><Topbar onMenu={() => setMobileNavOpen(true)} onProfile={() => setProfileOpen((current) => !current)} profileOpen={profileOpen} /><div className="content-area" id="main-content">{view === 'inicio' && <HomeView branchId={selectedBranchId} companies={companies} onBranchChange={setSelectedBranchId} />}{view === 'empresas' && <CompaniesView companies={companies} expanded={expanded} onBranch={selectBranch} onCreate={createCompany} onExpand={setExpanded} />}{view === 'sucursal' && <BranchView branch={branch} onBack={() => navigate('empresas')} />}{view === 'permisos' && <PermissionsView />}</div></main></div>
+  const [session, setSession] = useState<Session>({ state: 'signed-out' })
+  const pendingCompanyCreation = useRef<{ request: string; idempotencyKey: string; companyId?: string } | null>(null)
+  const [activeCompany, setActiveCompany] = useState<CompanyAccess | null>(null)
+  const [route, setRoute] = useState<AppRoute>(() => routeForPath(window.location.pathname))
+  const [branchId, setBranchId] = useState('')
+  const [branchLabels, setBranchLabels] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    const onPopState = () => setRoute(routeForPath(window.location.pathname))
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  useEffect(() => {
+    if (session.state !== 'company') return
+    if (!allowedRoute(route, session)) {
+      const path = routePath(route)
+      if (window.location.pathname !== path) window.history.replaceState(null, '', path)
+    }
+  }, [route, session])
+
+  const visibleItems = useMemo(() => menuFor(session), [session])
+
+  const runCompany = useCallback(
+    async <T,>(request: (current: CompanySession) => Promise<T>): Promise<T> => {
+      if (session.state !== 'company') throw new Error('Necesitas entrar a una empresa para continuar.')
+      const result = await runWithCompanySession(session, request, (current) => reenterCompany(fetcher, current))
+      if (result.session !== session) setSession(result.session)
+      return result.data
+    },
+    [session]
+  )
+
+  async function handleSignIn(credentials: { email: string; password: string }) {
+    setSession(await signIn(fetcher, credentials))
+  }
+
+  async function handleRegister(request: Parameters<typeof registerAccount>[1]) {
+    await registerAccount(fetcher, request, window.crypto.randomUUID())
+  }
+
+  async function handleCreateCompany(request: CreateCompanyRequest) {
+    if (session.state !== 'account') throw new Error('Inicia sesión para crear tu empresa.')
+    const requestFingerprint = JSON.stringify(request)
+    let pending = pendingCompanyCreation.current
+    if (!pending || (!pending.companyId && pending.request !== requestFingerprint)) {
+      pending = { request: requestFingerprint, idempotencyKey: window.crypto.randomUUID() }
+      pendingCompanyCreation.current = pending
+    }
+    if (!pending.companyId) {
+      const created = await createCompany(fetcher, session.accountId, session.accountToken, request, pending.idempotencyKey)
+      pending.companyId = created.data.publicCompanyId
+    }
+    await activateCompany(fetcher, pending.companyId, session.accountToken, `${pending.idempotencyKey}-activation`)
+    pendingCompanyCreation.current = null
+  }
+
+  async function handleEnter(companyId: string, password?: string) {
+    if (session.state === 'signed-out') throw new Error('La sesión terminó. Entra de nuevo.')
+    const selected = (await loadCompanies(fetcher, session)).find((company) => company.publicCompanyId === companyId)
+    if (!selected) throw new Error('Ya no tienes acceso a esta empresa. Actualiza la lista e inténtalo de nuevo.')
+    const entered = await enterCompanySession(fetcher, session, companyId, password === undefined ? {} : { password })
+    const labels = await loadBranchLabels(entered)
+    const savedBranch = window.localStorage.getItem(branchPreferenceKey(entered.companyId))
+    setBranchId(savedBranch && entered.branchIds.includes(savedBranch) ? savedBranch : (entered.branchIds[0] ?? ''))
+    setBranchLabels(labels)
+    setActiveCompany(selected)
+    setSession(entered)
+  }
+
+  function navigate(next: AppRoute) {
+    setRoute(next)
+    const path = routePath(next)
+    if (window.location.pathname !== path) window.history.pushState(null, '', path)
+  }
+
+  function chooseBranch(next: string) {
+    setBranchId(next)
+    if (session.state === 'company') window.localStorage.setItem(branchPreferenceKey(session.companyId), next)
+  }
+
+  function returnToPicker() {
+    if (session.state === 'company') setSession(accountFrom(session))
+    setActiveCompany(null)
+    setBranchId('')
+    setBranchLabels({})
+  }
+
+  function closeSession() {
+    if (session.state === 'company') window.localStorage.removeItem(branchPreferenceKey(session.companyId))
+    setSession(signOut())
+    setActiveCompany(null)
+    setBranchId('')
+    setBranchLabels({})
+    navigate('inicio')
+  }
+
+  if (session.state === 'signed-out') {
+    return <SignInView continueToCompany={handleSignIn} signIn={handleSignIn} register={handleRegister} />
+  }
+
+  if (session.state === 'account') {
+    return <CompanyPickerView createCompany={handleCreateCompany} enter={handleEnter} loadCompanies={() => loadCompanies(fetcher, session)} signOut={closeSession} />
+  }
+
+  const canChooseBranch = session.branchIds.length > 1
+  const pageTitle = visibleItems.find((item) => item.route === route)?.label
+
+  function renderRoute(currentRoute: AppRoute, currentSession: CompanySession) {
+    switch (currentRoute) {
+      case 'inicio':
+        return <HomeView items={visibleItems} onNavigate={navigate} />
+      case 'productos':
+        return (
+          <ProductsView
+            session={currentSession}
+            runCompany={runCompany}
+            canCreate={can(currentSession, 'inventory.products.manage')}
+            canSetPrice={can(currentSession, 'sales.prices.write')}
+            canReadPrice={can(currentSession, 'sales.read')}
+            canReadStock={can(currentSession, 'inventory.stock.read')}
+          />
+        )
+      case 'almacenes':
+        return (
+          <WarehousesView
+            session={currentSession}
+            runCompany={runCompany}
+            canManage={can(currentSession, 'inventory.warehouses.manage')}
+            canRead={can(currentSession, 'inventory.warehouses.read')}
+          />
+        )
+      case 'inventario':
+        return (
+          <InventoryView
+            session={currentSession}
+            runCompany={runCompany}
+            branchId={branchId}
+            canRead={can(currentSession, 'inventory.stock.read')}
+            canWrite={can(currentSession, 'inventory.stock.write')}
+            canAdjust={can(currentSession, 'inventory.stock.adjust')}
+          />
+        )
+      case 'vender':
+        return (
+          <PointOfSaleView
+            session={currentSession}
+            runCompany={runCompany}
+            branchId={branchId}
+            canReadStock={can(currentSession, 'inventory.stock.read')}
+            onNavigate={navigate}
+          />
+        )
+      case 'ventas':
+        return (
+          <SalesView
+            session={currentSession}
+            runCompany={runCompany}
+            branchId={branchId}
+            canCancel={can(currentSession, 'sales.cancel')}
+          />
+        )
+      default:
+        return <ComingSoon route={currentRoute} />
+    }
+  }
+
+  return (
+    <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        Saltar al contenido
+      </a>
+      <aside className="sidebar">
+        <Brand />
+        <button className="company-switcher" onClick={returnToPicker} type="button">
+          {activeCompany?.logoUrl ? (
+            <img alt="" className="company-avatar" src={activeCompany.logoUrl} />
+          ) : (
+            <span aria-hidden="true" className="company-avatar">
+              {activeCompany?.tradeName.slice(0, 1).toLocaleUpperCase('es') ?? 'J'}
+            </span>
+          )}
+          <span className="company-switcher-copy">
+            <small>Empresa activa</small>
+            <strong>{activeCompany?.tradeName ?? 'Tu empresa'}</strong>
+          </span>
+          <span aria-hidden="true" className="switch-mark">
+            ⌄
+          </span>
+        </button>
+        <nav aria-label="Navegación principal" className="primary-nav">
+          {visibleItems.map((item) => (
+            <button
+              aria-current={route === item.route ? 'page' : undefined}
+              className={`nav-item ${route === item.route ? 'is-active' : ''}`}
+              key={item.route}
+              onClick={() => navigate(item.route)}
+              type="button"
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <p className="access-label">{activeCompany?.relationship === 'OWNER' ? 'Dueña o dueño' : 'Tu acceso'}</p>
+          <button className="nav-item quiet-action" onClick={returnToPicker} type="button">
+            Cambiar empresa
+          </button>
+          <button className="nav-item quiet-action" onClick={closeSession} type="button">
+            Cerrar sesión
+          </button>
+        </div>
+      </aside>
+      <main className="main-shell" id="main-content">
+        <header className="topbar">
+          <div className="topbar-context">
+            <span>{activeCompany?.tradeName ?? 'JComercy'}</span>
+            <strong>{pageTitle ?? 'Acceso'}</strong>
+          </div>
+          {canChooseBranch ? (
+            <label className="branch-select">
+              <span>Sucursal activa</span>
+              <select aria-label="Sucursal activa" onChange={(event) => chooseBranch(event.target.value)} value={branchId}>
+                {session.branchIds.map((id, index) => (
+                  <option key={id} value={id}>
+                    {branchLabels[id] ?? `Sucursal ${index + 1}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : session.branchIds.length === 1 ? (
+            <p className="branch-single">Sucursal activa · 1 asignada</p>
+          ) : null}
+        </header>
+        <section className="content-area">
+          {allowedRoute(route, session) ? renderRoute(route, session) : <AccessDenied onHome={() => navigate('inicio')} />}
+        </section>
+      </main>
+    </div>
+  )
+}
+
+function HomeView({ items, onNavigate }: { items: ReturnType<typeof menuFor>; onNavigate: (route: AppRoute) => void }) {
+  return (
+    <section className="home-view" aria-labelledby="home-title">
+      <p className="eyebrow">Tu operación</p>
+      <h1 id="home-title">¿Qué necesitas hacer?</h1>
+      <p className="home-intro">Elige una parte de tu negocio para continuar.</p>
+      <nav aria-label="Accesos disponibles" className="shortcut-list">
+        {items
+          .filter((item) => item.route !== 'inicio')
+          .map((item) => (
+            <button className="shortcut-row" key={item.route} onClick={() => onNavigate(item.route)} type="button">
+              <span>{item.label}</span>
+              <span aria-hidden="true">›</span>
+            </button>
+          ))}
+      </nav>
+      {items.length === 1 && (
+        <p className="empty-access">
+          No hay otras áreas disponibles para tu acceso. Pide a quien administra la cuenta que te dé acceso si lo necesitas.
+        </p>
+      )}
+    </section>
+  )
+}
+
+function ComingSoon({ route }: { route: AppRoute }) {
+  const title = menuItemsLabel(route)
+  return (
+    <section className="simple-view" aria-labelledby="page-title">
+      <p className="eyebrow">Tu operación</p>
+      <h1 id="page-title">{title}</h1>
+      <p>Esta parte estará disponible en una siguiente etapa.</p>
+    </section>
+  )
+}
+
+function menuItemsLabel(route: AppRoute) {
+  return (
+    {
+      inicio: 'Inicio',
+      productos: 'Productos',
+      almacenes: 'Almacenes',
+      inventario: 'Inventario',
+      vender: 'Punto de venta',
+      ventas: 'Ventas',
+    } as const
+  )[route]
+}
+
+function AccessDenied({ onHome }: { onHome: () => void }) {
+  return (
+    <section className="simple-view access-denied" aria-labelledby="denied-title">
+      <h1 id="denied-title">No tienes acceso a esto</h1>
+      <p>Pide acceso a quien administra la cuenta.</p>
+      <button className="button button-primary" onClick={onHome} type="button">
+        Volver a Inicio
+      </button>
+    </section>
+  )
 }
 
 export default App

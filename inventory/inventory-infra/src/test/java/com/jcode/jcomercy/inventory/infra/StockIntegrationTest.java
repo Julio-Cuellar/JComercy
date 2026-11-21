@@ -34,13 +34,17 @@ class StockIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        token = tokenWithPermissions("INVENTORY_WRITE INVENTORY_READ");
+    }
+
+    private String tokenWithPermissions(String permissions) {
         SecretKey key = Keys.hmacShaKeyFor("local-only-change-me-012345678901234567890123456789".getBytes(StandardCharsets.UTF_8));
-        token = "Bearer " + Jwts.builder()
+        return "Bearer " + Jwts.builder()
                 .subject("user-test-stk")
                 .issuer("jcomercy")
                 .claim("companyIds", List.of(companyId))
                 .claim("branchIds", List.of(branchId))
-                .claim("permissions", "INVENTORY_WRITE INVENTORY_READ")
+                .claim("permissions", permissions)
                 .expiration(new Date(System.currentTimeMillis() + 3600_000))
                 .signWith(key)
                 .compact();
@@ -95,6 +99,17 @@ class StockIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         String locationIdStr = com.jayway.jsonpath.JsonPath.read(locResponse, "$.id");
+
+        mockMvc.perform(get("/api/v1/warehouses/{warehouseId}/locations", warehouseIdStr)
+                .header("Authorization", tokenWithPermissions("inventory.warehouses.read")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].id", is(locationIdStr)))
+                .andExpect(jsonPath("$[0].code", is("PASILLO-A1")))
+                .andExpect(jsonPath("$[0].name", is("Pasillo A Estante 1")));
+        mockMvc.perform(get("/api/v1/warehouses/{warehouseId}/locations", warehouseIdStr)
+                .header("Authorization", tokenWithPermissions("")))
+                .andExpect(status().isForbidden());
 
         // 3. Crear producto
         String createProdJson = """
