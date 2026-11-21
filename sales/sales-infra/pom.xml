@@ -15,6 +15,12 @@
     <name>Sales - Infrastructure</name>
     <description>Persistencia, REST, Flyway, seguridad y comunicación con inventario del módulo de ventas</description>
 
+    <properties>
+        <!-- La infra es un módulo abierto (module-info.java) para que compile con sus fronteras; Spring, JPA y Mockito
+             prueban mejor en el classpath, como en el experimento de F2b: sin esto surefire falla al formar la capa de módulos. -->
+        <surefire.useModulePath>false</surefire.useModulePath>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>com.jcode.jcomercy</groupId>
@@ -113,6 +119,23 @@
 
     <build>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default-testCompile</id>
+                        <configuration>
+                            <compilerArgs>
+                                <!-- Las pruebas levantan un inventario falso con com.sun.net.httpserver, que el módulo principal no necesita. -->
+                                <arg>--add-modules</arg>
+                                <arg>jdk.httpserver</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-resources-plugin</artifactId>

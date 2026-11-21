@@ -33,4 +33,5 @@ Ramas fusionadas en `refactor/monolito-modular`, en este orden: `feat/company-ac
 
 ## Qué no salió como estaba previsto
 
-*(Se completa en cada fase.)*
+- **F2b (BIT-203):** las tres `infra` y `jcomercy-resource-security` se convirtieron en `open module` sin necesidad de caer a D1-b; no hay excepciones por contexto. Costo: `surefire.useModulePath=false` en las tres `infra` y `--add-modules jdk.httpserver` en las pruebas de ventas.
+- *(Se sigue completando en cada fase.)*

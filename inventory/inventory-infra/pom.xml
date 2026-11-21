@@ -15,6 +15,12 @@
     <name>Inventory - Infrastructure</name>
     <description>Persistencia, REST, Flyway, RabbitMQ y configuración de inventarios</description>
 
+    <properties>
+        <!-- La infra es un módulo abierto (module-info.java) para que compile con sus fronteras; Spring, JPA y Mockito
+             prueban mejor en el classpath, como en el experimento de F2b: sin esto surefire falla al formar la capa de módulos. -->
+        <surefire.useModulePath>false</surefire.useModulePath>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>com.jcode.jcomercy</groupId>
