@@ -35,6 +35,7 @@
         <module>company-management</module>
         <module>inventory</module>
         <module>sales</module>
+        <module>jcomercy-architecture</module>
     </modules>
 
     <profiles>

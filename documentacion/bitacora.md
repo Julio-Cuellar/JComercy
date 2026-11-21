@@ -2126,3 +2126,14 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
   - Ningún conteo posterior debe bajar de estos.
 - **Afectaciones:** ninguna sobre código nuevo; solo fusiones y documentación (`adr-monolito-modular.md`, esta entrada, notas en BIT-104 y ERR-063). Contratos, eventos y datos, tal como llegaron.
 - **Sin verificar:** el CI de GitHub (no hay push ni PR); `lint` y `build` del frontend (solo se corrió `npm test`); que las correcciones de `plan-correcciones-frontend.md` estén completas (no se compararon una a una).
+
+### BIT-201 · Monolito modular, F1: red de seguridad de arquitectura y línea base de contratos
+
+- **Qué se hizo:** módulo nuevo de solo pruebas `jcomercy-architecture` (último en `<modules>`): `ArchitectureRulesTest` (ArchUnit 1.4.1) y `ContractBaselineTest` con `baseline-contratos.tsv`. Lo escribió Codex y lo revisó Claude.
+- **Cómo se hizo:** cinco reglas de la sección 3 del plan, que hoy ya pasan: (1) `domain` solo depende de su dominio, core y JDK; (2) `application` solo de su dominio, core, JDK, `spring-tx` y `slf4j`; (3) ningún contexto depende de otro; (4) una `infra` no depende de la `infra` de otro contexto y `jcomercy-resource-security` no depende de ningún contexto. Cada regla afirma que sus paquetes tienen clases (una regla sobre cero clases no vale). La línea base recorre los tres OpenAPI y compara 147 filas (114 company-management, 27 inventory, 6 sales) de método, ruta y `x-required-permission`; inventario no declara permisos en su contrato y queda con `-`.
+  - **GREEN:** `mvn -pl jcomercy-architecture -am test`: 5 + 1 pruebas pasan.
+  - **RED (mutación hecha a mano y retirada):** se metieron a propósito `sales.domain.Mutante` y `sales.infra.MutanteInfra` que usaban `inventory.infra.InventoryApplication`, y se quitó una fila de la línea base: fallaron 4 de 6 (reglas 1, 3 y 4 y la línea base). Se retiraron y volvieron a pasar las 6.
+- **Suites de la fase** (sin bajar de F0): `mvn -B -ntp test` BUILD SUCCESS, 3 min 22 s, mismos conteos que BIT-200 más 6 de arquitectura; `-Ppostgres,rabbitmq test` BUILD SUCCESS, 6 min 32 s, mismos conteos, 0 omitidas, más 6.
+- **Afectaciones:** `pom.xml` raíz (un módulo más). Ningún cambio de código de producción ni de contratos.
+- **Sin verificar:** que las reglas detecten un cruce hecho con reflexión o por nombre de clase en texto (ArchUnit solo ve dependencias de bytecode); que el módulo funcione cuando `jcomercy-app` exista (F5).
+- **Nota de proceso:** `codex exec` lanzado en segundo plano se quedó esperando la entrada estándar; se relanza con `< /dev/null`.
