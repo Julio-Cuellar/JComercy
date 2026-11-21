@@ -6,12 +6,6 @@ spring:
     driver-class-name: org.h2.Driver
     username: sa
     password:
-  flyway:
-    enabled: true
-    baseline-on-migrate: true
-    schemas: sales
-    default-schema: sales
-    locations: classpath:db/migration
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     # RabbitMQ expone 5673 en el host; 5672 es el puerto interno del contenedor.

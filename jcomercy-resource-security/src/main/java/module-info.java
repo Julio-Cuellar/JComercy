@@ -7,7 +7,10 @@ open module com.jcode.jcomercy.resourcesecurity {
     requires spring.beans;
     requires spring.context;
     requires spring.core;
+    requires spring.boot;
+    requires spring.security.config;
     requires spring.security.core;
+    requires spring.security.web;
     requires spring.web;
 
     exports com.jcode.jcomercy.resourcesecurity;

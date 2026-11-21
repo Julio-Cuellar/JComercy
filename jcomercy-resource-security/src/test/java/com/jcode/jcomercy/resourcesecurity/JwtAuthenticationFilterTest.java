@@ -119,6 +119,36 @@ class JwtAuthenticationFilterTest {
         assertThat(chain.getRequest()).isNotNull();
     }
 
+    @Test
+    @DisplayName("El claim ctx (la empresa en la que se entró) queda en el contexto; sin él, es un token de cuenta")
+    void theCompanyContextClaimIsKept() throws Exception {
+        var withCtx = Jwts.builder().subject("cuenta-1").issuer("jcomercy").claim("ctx", "cmp_a")
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8))).compact();
+        filter.doFilter(request("Bearer " + withCtx), response, chain);
+        assertThat(JwtContext.from(SecurityContextHolder.getContext().getAuthentication()).companyContext()).isEqualTo("cmp_a");
+
+        SecurityContextHolder.clearContext();
+        filter.doFilter(request("Bearer " + JwtTokenServiceTest.token(SECRET, "jcomercy", "cuenta-1", 60_000)), response,
+                new MockFilterChain());
+        assertThat(JwtContext.from(SecurityContextHolder.getContext().getAuthentication()).companyContext()).isNull();
+    }
+
+    @Test
+    @DisplayName("Un token cuyo ctx no es un texto con contenido no autentica (la regla que company-management ya tenía)")
+    void aMalformedCompanyContextDoesNotAuthenticate() throws Exception {
+        for (Object ctx : new Object[] {"  ", 42, List.of("cmp_a")}) {
+            var token = Jwts.builder().subject("cuenta-1").issuer("jcomercy").claim("ctx", ctx)
+                    .expiration(new Date(System.currentTimeMillis() + 60_000))
+                    .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8))).compact();
+            SecurityContextHolder.clearContext();
+
+            filter.doFilter(request("Bearer " + token), response, new MockFilterChain());
+
+            assertThat(SecurityContextHolder.getContext().getAuthentication()).as("ctx=" + ctx).isNull();
+        }
+    }
+
     private static MockHttpServletRequest request(String authorization) {
         var request = new MockHttpServletRequest("GET", "/api/v1/sales");
         request.addHeader("Authorization", authorization);

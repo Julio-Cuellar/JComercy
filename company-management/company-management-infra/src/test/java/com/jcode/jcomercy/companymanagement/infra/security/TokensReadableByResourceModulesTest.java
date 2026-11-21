@@ -44,7 +44,7 @@ class TokensReadableByResourceModulesTest {
         assertThat(authentication.getAuthorities()).extracting(Object::toString)
             .containsExactly("PERM_sales.read", "PERM_inventory.stock.*");
         assertThat(authentication.getDetails())
-            .isEqualTo(new JwtContext("acc_1", List.of("com_1"), List.of("br_1", "br_2")));
+            .isEqualTo(new JwtContext("acc_1", List.of("com_1"), List.of("br_1", "br_2"), "com_1"));
     }
 
     @Test

@@ -14,14 +14,11 @@ spring:
     # Con open-in-view cada petición retiene una conexión hasta terminar y las consultas con JdbcTemplate piden otra:
     # con tantas peticiones simultáneas como conexiones tiene el pool, ninguna consigue la segunda (ERR-015).
     open-in-view: false
-  flyway:
-    enabled: true
-    baseline-on-migrate: true
-    schemas: company_management
-    locations: classpath:db/migration
   graphql:
     path: /graphql/v1
     schema:
+      # classpath*: porque en una sola aplicación el esquema viene de varios módulos (cada uno agrega a «type Query»).
+      locations: classpath*:graphql/**/
       introspection:
         enabled: false
   # Solo se usa con jcomercy.mail.mode=smtp. El servidor, el usuario y la contraseña se indican con las variables de entorno

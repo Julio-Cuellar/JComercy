@@ -20,7 +20,7 @@ public class PersistedOperationConfig {
     @Bean
     PersistedOperationRegistry persistedOperationRegistry(
             ResourcePatternResolver resolver,
-            @Value("${graphql.security.operations-location:classpath:graphql/operations/*.graphql}") String location)
+            @Value("${graphql.security.operations-location:classpath*:graphql/operations/*.graphql}") String location)
             throws IOException {
         List<String> documents = new ArrayList<>();
         for (Resource resource : resolver.getResources(location)) {

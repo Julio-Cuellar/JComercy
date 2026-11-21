@@ -33,7 +33,7 @@ class GraphQlOperationsConsistencyTest {
     @Autowired
     private ResourcePatternResolver resolver;
 
-    @Value("${graphql.security.operations-location:classpath:graphql/operations/*.graphql}")
+    @Value("${graphql.security.operations-location:classpath*:graphql/operations/*.graphql}")
     private String location;
 
     @Test

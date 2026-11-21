@@ -11,15 +11,11 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
-  flyway:
-    enabled: true
-    baseline-on-migrate: true
-    schemas: inventory
-    default-schema: inventory
-    locations: classpath:db/migration
   graphql:
     path: /graphql/v1
     schema:
+      # classpath*: porque en una sola aplicación el esquema viene de varios módulos (cada uno agrega a «type Query»).
+      locations: classpath*:graphql/**/
       introspection:
         enabled: false
   rabbitmq:

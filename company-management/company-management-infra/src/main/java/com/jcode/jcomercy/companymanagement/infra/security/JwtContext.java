@@ -8,7 +8,14 @@ import org.springframework.security.core.Authentication;
  */
 public record JwtContext(String accountId, String companyContext) {
     public static JwtContext from(Authentication authentication) {
-        if (authentication == null || !(authentication.getDetails() instanceof JwtContext context)) {
+        if (authentication == null) {
+            return new JwtContext(null, null);
+        }
+        // El filtro del token es el compartido (jcomercy-resource-security): su contexto trae el mismo `ctx`.
+        if (authentication.getDetails() instanceof com.jcode.jcomercy.resourcesecurity.JwtContext shared) {
+            return new JwtContext(shared.accountId(), shared.companyContext());
+        }
+        if (!(authentication.getDetails() instanceof JwtContext context)) {
             return new JwtContext(null, null);
         }
         return context;

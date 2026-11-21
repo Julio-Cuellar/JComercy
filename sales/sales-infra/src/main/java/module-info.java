@@ -7,6 +7,7 @@ open module com.jcode.jcomercy.sales.infra {
     requires com.jcode.jcomercy.sales.application;
     requires com.fasterxml.jackson.core;
     requires com.fasterxml.jackson.databind;
+    requires flyway.core;
     requires jakarta.validation;
     requires org.slf4j;
     requires spring.amqp;

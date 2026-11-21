@@ -6,6 +6,7 @@ open module com.jcode.jcomercy.inventory.infra {
     requires com.jcode.jcomercy.inventory.application;
     requires com.fasterxml.jackson.core;
     requires com.fasterxml.jackson.databind;
+    requires flyway.core;
     requires com.graphqljava;
     requires jakarta.persistence;
     requires jakarta.validation;

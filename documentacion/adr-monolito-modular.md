@@ -34,4 +34,6 @@ Ramas fusionadas en `refactor/monolito-modular`, en este orden: `feat/company-ac
 ## Qué no salió como estaba previsto
 
 - **F2b (BIT-203):** las tres `infra` y `jcomercy-resource-security` se convirtieron en `open module` sin necesidad de caer a D1-b; no hay excepciones por contexto. Costo: `surefire.useModulePath=false` en las tres `infra` y `--add-modules jdk.httpserver` en las pruebas de ventas.
+- **F3 (BIT-204):** la batería de ventas ↔ inventario se parametrizó con la parte que no depende del transporte; las pruebas de cable (encabezados, cuerpo estable, tiempos) quedan solo en la HTTP. La llamada en proceso lee otra vez el token y repite en `InventoryFacadeAdapter` la regla de llaves del filtro HTTP, con la misma tabla.
+- **F4 (BIT-205):** D4 se cumplió revirtiendo en parte BIT-086: company-management usa el filtro compartido (el contexto compartido gana `ctx`). Las clases de GraphQL **no** se unificaron en una (se duplican por módulo) para no bajar los conteos de pruebas. En la aplicación única, las rutas inexistentes y los métodos no permitidos responden con la forma de company-management.
 - *(Se sigue completando en cada fase.)*

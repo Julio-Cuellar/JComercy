@@ -11,18 +11,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Map;
 
 /** Traduce los errores de Ventas a respuestas con un código y un mensaje que dice qué hacer, nunca a un 500 sin explicar. */
-@RestControllerAdvice
+@RestControllerAdvice(basePackages = "com.jcode.jcomercy.sales")
 public class SalesExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(SalesExceptionHandler.class);
 
@@ -65,21 +63,6 @@ public class SalesExceptionHandler {
     public ResponseEntity<Map<String, String>> handleDomain(SalesDomainException exception) {
         log.warn("Regla de ventas incumplida: {}", exception.getMessage());
         return ResponseEntity.badRequest().body(Map.of("code", "SALES_RULE_VIOLATION", "message", exception.getMessage()));
-    }
-
-    @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<Map<String, String>> handleUnknownRoute(NoResourceFoundException exception) {
-        log.warn("Ruta de ventas inexistente: {}", exception.getResourcePath());
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("code", "NOT_FOUND",
-                "message", "La dirección solicitada no existe. Revisa que esté bien escrita."));
-    }
-
-    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<Map<String, String>> handleUnsupportedMethod(HttpRequestMethodNotSupportedException exception) {
-        log.warn("Método no permitido en ventas: {}", exception.getMethod());
-        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED).headers(exception.getHeaders())
-                .body(Map.of("code", "METHOD_NOT_ALLOWED",
-                        "message", "Esa dirección no admite este método. Revisa la documentación del contrato."));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

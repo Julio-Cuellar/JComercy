@@ -2,8 +2,10 @@
 open module com.jcode.jcomercy.companymanagement.infra {
     requires com.jcode.jcomercy.core;
     requires com.jcode.jcomercy.companymanagement.application;
+    requires com.jcode.jcomercy.resourcesecurity;
     requires com.fasterxml.jackson.core;
     requires com.fasterxml.jackson.databind;
+    requires flyway.core;
     requires com.graphqljava;
     requires com.rabbitmq.client;
     requires jakarta.annotation;

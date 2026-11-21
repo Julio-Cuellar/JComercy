@@ -1,4 +1,4 @@
-type Query {
+extend type Query {
   company(publicCompanyId: ID!): Company
   companiesByAccount(publicAccountId: ID!): [Company!]!
 }

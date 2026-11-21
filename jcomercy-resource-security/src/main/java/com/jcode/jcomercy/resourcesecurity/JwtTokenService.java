@@ -49,14 +49,21 @@ public class JwtTokenService {
         }
     }
 
-    /** La autenticación de los datos de un token ya leído; {@code null} si no trae sujeto. */
+    /**
+     * La autenticación de los datos de un token ya leído; {@code null} si no trae sujeto o si su {@code ctx} (la empresa
+     * en la que se entró, solo en los tokens de empresa) no es un texto con contenido.
+     */
     static Authentication toAuthentication(Claims claims) {
         if (claims.getSubject() == null || claims.getSubject().isBlank()) {
             return null;
         }
+        Object companyContext = claims.get("ctx");
+        if (companyContext != null && !(companyContext instanceof String value && !value.isBlank())) {
+            return null;
+        }
         var authentication = new UsernamePasswordAuthenticationToken(claims.getSubject(), null, authorities(claims));
         authentication.setDetails(new JwtContext(claims.getSubject(), JwtContext.claimValues(claims.get("companyIds")),
-                JwtContext.claimValues(claims.get("branchIds"))));
+                JwtContext.claimValues(claims.get("branchIds")), (String) companyContext));
         return authentication;
     }
 

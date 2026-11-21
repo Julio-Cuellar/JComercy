@@ -1,0 +1,2 @@
+# La raíz de las consultas es una sola para toda la aplicación. Cada módulo agrega las suyas con «extend type Query».
+type Query

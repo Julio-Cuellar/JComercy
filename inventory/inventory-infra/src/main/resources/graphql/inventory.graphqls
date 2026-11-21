@@ -1,4 +1,4 @@
-type Query {
+extend type Query {
   warehouse(id: ID!): Warehouse
   locations(warehouseId: ID!): [Location!]!
   product(id: ID!): Product

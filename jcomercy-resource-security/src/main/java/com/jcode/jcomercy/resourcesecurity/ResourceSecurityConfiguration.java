@@ -15,13 +15,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 public class ResourceSecurityConfiguration {
 
-    @Bean
+    /** Con nombre propio: company-management tiene su propio {@code jwtTokenService}, que además emite. */
+    @Bean("resourceJwtTokenService")
     JwtTokenService jwtTokenService(@Value("${security.jwt.secret}") String secret,
                                     @Value("${security.jwt.issuer}") String issuer) {
         return new JwtTokenService(secret, issuer);
     }
 
-    @Bean
+    @Bean("resourceJwtAuthenticationFilter")
     JwtAuthenticationFilter jwtAuthenticationFilter(JwtTokenService tokenService) {
         return new JwtAuthenticationFilter(tokenService);
     }
