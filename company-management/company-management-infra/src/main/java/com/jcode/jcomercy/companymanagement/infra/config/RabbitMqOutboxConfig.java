@@ -20,7 +20,7 @@ public class RabbitMqOutboxConfig {
     private static final String LEGACY_BINDING = "#";
 
     @Bean
-    TopicExchange jcomercyEventsExchange(@Value("${outbox.rabbit.exchange:jcomercy.events}") String name) {
+    TopicExchange companyManagementEventsExchange(@Value("${outbox.rabbit.exchange:jcomercy.events}") String name) {
         return ExchangeBuilder.topicExchange(name).durable(true).build();
     }
 
@@ -37,7 +37,7 @@ public class RabbitMqOutboxConfig {
     @Bean
     Declarables jcomercyEventsStagingBindings(
         Queue jcomercyEventsStagingQueue,
-        TopicExchange jcomercyEventsExchange,
+        TopicExchange companyManagementEventsExchange,
         @Value("${outbox.rabbit.staging-bindings:account.#,billing.#,branch.#,branch-addon.#,branch-assignment.#,company.#,"
             + "effective-permissions.#,membership.#,operation.#,operational-context.#,platform-user-limit.#,role.#,"
             + "subscription.#}") String[] patterns
@@ -45,7 +45,7 @@ public class RabbitMqOutboxConfig {
         List<Binding> bindings = Arrays.stream(patterns)
             .map(String::trim)
             .filter(pattern -> !pattern.isEmpty())
-            .map(pattern -> BindingBuilder.bind(jcomercyEventsStagingQueue).to(jcomercyEventsExchange).with(pattern))
+            .map(pattern -> BindingBuilder.bind(jcomercyEventsStagingQueue).to(companyManagementEventsExchange).with(pattern))
             .toList();
         return new Declarables(bindings);
     }
@@ -59,7 +59,7 @@ public class RabbitMqOutboxConfig {
     ConnectionListener legacyStagingBindingCleaner(
         ConnectionFactory connectionFactory,
         Queue jcomercyEventsStagingQueue,
-        TopicExchange jcomercyEventsExchange,
+        TopicExchange companyManagementEventsExchange,
         @Value("${outbox.rabbit.staging-bindings:}") String[] configured
     ) {
         boolean stillWanted = Arrays.stream(configured).map(String::trim).anyMatch(LEGACY_BINDING::equals);
@@ -70,7 +70,7 @@ public class RabbitMqOutboxConfig {
                     return;
                 }
                 try (com.rabbitmq.client.Channel channel = connection.createChannel(false)) {
-                    channel.queueUnbind(jcomercyEventsStagingQueue.getName(), jcomercyEventsExchange.getName(), LEGACY_BINDING);
+                    channel.queueUnbind(jcomercyEventsStagingQueue.getName(), companyManagementEventsExchange.getName(), LEGACY_BINDING);
                 } catch (Exception ex) {
                     log.debug("No se pudo quitar el enlace heredado de {}: {}", jcomercyEventsStagingQueue.getName(), ex.toString());
                 }

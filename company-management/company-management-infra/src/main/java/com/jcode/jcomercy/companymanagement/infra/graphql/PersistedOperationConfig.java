@@ -18,7 +18,7 @@ public class PersistedOperationConfig {
     private static final Logger log = LoggerFactory.getLogger(PersistedOperationConfig.class);
 
     @Bean
-    PersistedOperationRegistry persistedOperationRegistry(
+    PersistedOperationRegistry companyManagementPersistedOperationRegistry(
             ResourcePatternResolver resolver,
             @Value("${graphql.security.operations-location:classpath*:graphql/operations/*.graphql}") String location)
             throws IOException {

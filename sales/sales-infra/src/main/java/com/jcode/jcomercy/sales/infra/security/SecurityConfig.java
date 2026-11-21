@@ -6,6 +6,7 @@ import com.jcode.jcomercy.resourcesecurity.SecurityChainConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 
 import java.util.List;
 
@@ -24,8 +25,12 @@ public class SecurityConfig {
                 "/actuator/health", "/actuator/health/**");
     }
 
-    /** Ventas decide con el token y nada más: usa la autorización base tal cual. */
+    /**
+     * Ventas decide con el token y nada más: usa la autorización base tal cual. Es la principal del tipo base porque, en la
+     * aplicación única, la autorización de inventario también es una subclase suya y ventas no debe recibirla.
+     */
     @Bean
+    @Primary
     JwtAuthorizationService jwtAuthorizationService() {
         return new JwtAuthorizationService();
     }

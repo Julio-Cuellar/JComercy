@@ -1,0 +1,117 @@
+# La configuración única de JComercy: company-management, inventario y ventas corren en este mismo proceso.
+# Para PostgreSQL basta con SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME y SPRING_DATASOURCE_PASSWORD (y, para que
+# Hibernate use su dialecto, SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.PostgreSQLDialect).
+spring:
+  application:
+    name: jcomercy
+  datasource:
+    url: jdbc:h2:mem:jcomercy_db;DB_CLOSE_DELAY=-1;MODE=PostgreSQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    # Con open-in-view cada petición retiene una conexión hasta terminar y las consultas con JdbcTemplate piden otra:
+    # con tantas peticiones simultáneas como conexiones tiene el pool, ninguna consigue la segunda (ERR-015).
+    open-in-view: false
+  graphql:
+    path: /graphql/v1
+    schema:
+      # classpath*: porque el esquema viene de varios módulos (cada uno agrega a «type Query»).
+      locations: classpath*:graphql/**/
+      introspection:
+        enabled: false
+  # Solo se usa con jcomercy.mail.mode=smtp. El servidor, el usuario y la contraseña se indican con las variables de entorno
+  # SPRING_MAIL_HOST, SPRING_MAIL_USERNAME y SPRING_MAIL_PASSWORD (sin host no se crea el cliente de correo).
+  mail:
+    port: ${SPRING_MAIL_PORT:587}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    # RabbitMQ expone 5673 en el host; 5672 es el puerto interno del contenedor.
+    port: ${RABBITMQ_PORT:5673}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    # Un broker colgado debe notarse en segundos y no en minutos (ERR-021).
+    connection-timeout: 5s
+    requested-heartbeat: 10s
+    channel-rpc-timeout: 10s
+
+server:
+  port: ${SERVER_PORT:8080}
+
+jcomercy:
+  # Dirección pública de la aplicación: los enlaces de los correos (recuperar contraseña, activar acceso) apuntan aquí.
+  public-url: ${JCOMERCY_PUBLIC_URL:http://localhost:3000}
+  mail:
+    # disabled (por defecto): sin servidor de correo, el envío falla a la vista. smtp: entrega al servidor de spring.mail.*.
+    # console: imprime el correo completo en la consola, para trabajo local. recording: solo para pruebas automáticas.
+    mode: ${JCOMERCY_MAIL_MODE:disabled}
+    from: ${JCOMERCY_MAIL_FROM:no-responder@jcomercy.com}
+
+security:
+  cors:
+    # Los orígenes desde donde un navegador puede llamar a la aplicación (el frontend), separados por comas.
+    allowed-origins: ${SECURITY_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173}
+  jwt:
+    # Sobrescribir con SECURITY_JWT_SECRET en cualquier entorno no local.
+    secret: ${SECURITY_JWT_SECRET:local-only-change-me-012345678901234567890123456789}
+    issuer: ${SECURITY_JWT_ISSUER:jcomercy}
+    expiration-ms: ${SECURITY_JWT_EXPIRATION_MS:3600000}
+
+graphql:
+  security:
+    persisted-only: ${GRAPHQL_PERSISTED_ONLY:true}
+    max-depth: ${GRAPHQL_MAX_DEPTH:8}
+    max-complexity: ${GRAPHQL_MAX_COMPLEXITY:100}
+    rate-limit-per-minute: ${GRAPHQL_RATE_LIMIT_PER_MINUTE:60}
+    rate-limit-backend: ${GRAPHQL_RATE_LIMIT_BACKEND:memory}
+
+outbox:
+  publisher:
+    fixed-delay-ms: ${OUTBOX_PUBLISHER_FIXED_DELAY_MS:5000}
+  rabbit:
+    exchange: ${OUTBOX_RABBIT_EXCHANGE:jcomercy.events}
+    staging-queue: ${OUTBOX_RABBIT_STAGING_QUEUE:jcomercy.events.pending}
+    inventory-staging-queue: ${OUTBOX_RABBIT_INVENTORY_STAGING_QUEUE:jcomercy.events.inventory.pending}
+    sales-staging-queue: ${OUTBOX_RABBIT_SALES_STAGING_QUEUE:jcomercy.events.sales.pending}
+
+sales:
+  inventory:
+    # Ventas le pide apartar, confirmar y devolver stock a inventario dentro de este mismo proceso (transición D7: se retira en F8).
+    mode: ${SALES_INVENTORY_MODE:in-process}
+    base-url: ${SALES_INVENTORY_URL:http://localhost:8080}
+    connect-timeout-ms: ${SALES_INVENTORY_CONNECT_TIMEOUT_MS:2000}
+    read-timeout-ms: ${SALES_INVENTORY_READ_TIMEOUT_MS:5000}
+  checkout:
+    # Cuánto tiempo se aparta el stock de una venta que no se termina de cobrar; después inventario lo libera solo.
+    reservation-minutes: 15
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    disable-swagger-default-url: true
+    urls:
+      - name: Cuentas y empresas
+        url: /openapi-company-management-v1.yaml
+      - name: Inventario
+        url: /openapi-inventory-v1.yaml
+      - name: Ventas
+        url: /openapi-sales-v1.yaml
+  api-docs:
+    enabled: true
+
+logging:
+  level:
+    root: INFO
+    com.jcode.jcomercy: INFO

@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 public class InventoryRabbitMqConfig {
 
     @Bean
-    TopicExchange jcomercyEventsExchange(@Value("${outbox.rabbit.exchange:jcomercy.events}") String name) {
+    TopicExchange inventoryEventsExchange(@Value("${outbox.rabbit.exchange:jcomercy.events}") String name) {
         return ExchangeBuilder.topicExchange(name).durable(true).build();
     }
 
@@ -24,7 +24,7 @@ public class InventoryRabbitMqConfig {
     }
 
     @Bean
-    Binding inventoryEventsStagingBinding(Queue inventoryEventsStagingQueue, TopicExchange jcomercyEventsExchange) {
-        return BindingBuilder.bind(inventoryEventsStagingQueue).to(jcomercyEventsExchange).with("inventory.#");
+    Binding inventoryEventsStagingBinding(Queue inventoryEventsStagingQueue, TopicExchange inventoryEventsExchange) {
+        return BindingBuilder.bind(inventoryEventsStagingQueue).to(inventoryEventsExchange).with("inventory.#");
     }
 }

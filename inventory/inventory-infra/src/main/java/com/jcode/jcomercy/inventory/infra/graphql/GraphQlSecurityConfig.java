@@ -13,7 +13,7 @@ import java.util.List;
 public class GraphQlSecurityConfig {
 
     @Bean
-    GraphQlSourceBuilderCustomizer graphQlLimits(
+    GraphQlSourceBuilderCustomizer inventoryGraphQlLimits(
             @Value("${graphql.security.max-depth:8}") int maxDepth,
             @Value("${graphql.security.max-complexity:100}") int maxComplexity) {
         return builder -> builder.instrumentation(List.of(
