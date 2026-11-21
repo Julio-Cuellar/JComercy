@@ -66,6 +66,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-067 | La existencia disponible aparece como `NaN` después de registrar una entrada | ABIERTO (BIT-111) |
 | ERR-068 | La navegación principal requiere desplazamiento horizontal a 375 px | ABIERTO (BIT-115) |
 | ERR-100 | Un manejador de errores acotado a su módulo deja sin atender las rutas inexistentes y los métodos no permitidos | RESUELTO (BIT-205) |
+| ERR-101 | Con un origen de navegador que la aplicación no conoce, entrar muestra un aviso que no dice el motivo | ABIERTO (BIT-210) |
 
 ---
 
@@ -2231,3 +2232,36 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Suites de la fase** (tras `mvn clean`): `mvn -B -ntp test` BUILD SUCCESS en 3 min 53 s y `-Ppostgres,rabbitmq test` BUILD SUCCESS en 6 min 56 s. Conteos: core 16; resource-security 33; cm 8 + 8 + 223; inventory 27 + 0 + 130; sales 37 + 44 + **83** (antes 103; 83 sigue por encima de los 80 de F0); arquitectura 8; app 8. **Es el único conteo que baja respecto de BIT-205 y baja por las 20 pruebas retiradas.** Omitidas: 14 / 0.
 - **Afectaciones:** poms sin cambio; `application.yml` de las infra movidos; contratos y eventos sin cambio. Ya no se puede apuntar Ventas a un inventario aparte: dejó de existir ese camino (era la decisión).
 - **Sin verificar:** el jar empaquetado con el cambio (se prueba en F9); Codex dijo haber precargado en su entorno el agente de Byte Buddy porque su ejecución chocó con una restricción de auto-adjuntar agentes: no cambió ningún archivo del proyecto (se comprobó que no hay cambios en poms) y la suite pasó limpia en este equipo.
+
+### BIT-210 · Monolito modular, F9: verificación final
+
+- **Qué se hizo:** verificación de todo lo anterior sobre el código final (sin cambios de código desde el commit de F8; solo documentación y `recorrido.py` imprime ahora la cuenta que crea). Cierra el plan F0 a F9.
+- **Conteos, F0 contra el final** (`mvn -B -ntp test` y `-Ppostgres,rabbitmq test` dieron los mismos números; la corrida de F8 es la del código final):
+
+| Módulo | F0 (BIT-200) | Final | Nota |
+|---|---|---|---|
+| core | 16 | 16 | |
+| resource-security | 25 | 33 | +8 (autenticación en proceso, `ctx`, cadena única y CORS) |
+| company-management domain + application + infra | 8 + 8 + 218 | 8 + 8 + 223 | +5 (Flyway, manejadores, interceptores) |
+| inventory domain + application + infra | 27 + 0 + 120 | 27 + 0 + 130 | +10 (API en proceso, Flyway, manejadores) |
+| sales domain + application + infra | 37 + 44 + 80 | 37 + 44 + 83 | +3; ver «Retirado» |
+| jcomercy-architecture | (nuevo) | 8 | ArchUnit y línea base de contratos |
+| jcomercy-app | (nuevo) | 8 | recorrido completo y 147 contratos |
+| **Total Maven** | **583** | **625** | omitidas 14 sin perfil y 0 con perfil, igual que en F0 |
+| Frontend (`docker-node.sh npm test`) | 285 | 285 | lint 0 y 0, build correcto |
+
+  **Retirado a propósito (F8):** 20 pruebas de transporte HTTP entre ventas e inventario (`HttpInventoryGatewayIntegrationTest` 9, `HttpInventoryGatewayContractTest` 9, `InventoryModeSwitchIntegrationTest` 2). Sin ellas, ventas-infra sigue en 83, por encima de los 80 de F0. Ningún conteo bajó por otra razón.
+- **Tiempos de las suites:** H2: 216,7 s en F0 y 233 s al final; PostgreSQL y RabbitMQ: 394 s en F0 y 416 s al final.
+- **El jar contra PostgreSQL y RabbitMQ reales** (`e2e/recorrido-jar/ejecutar.sh`, contenedores `postgres:16-alpine` y `rabbitmq:3.13-alpine`, 62,5 s en total con la construcción): arrancó (`Started JcomercyApplication in 21,4 s`) y recorrió entrar → crear empresa y sucursal → almacén → ubicación → producto → entrada → precio → venta (91, disponible 10 a 8) → cancelación (8 a 10), con 19 pasos correctos; después, `rabbitmqctl list_queues`: `jcomercy.events.pending` 5, `jcomercy.events.inventory.pending` 7 y `jcomercy.events.sales.pending` 2 mensajes, y los tres esquemas (`company_management`, `inventory`, `sales`) migrados. Es la primera vez que un servicio empaquetado se prueba contra los dos a la vez. También se probaron `-Ppostgres` solo para `jcomercy-app` (8 de 8) y `e2e/token-por-empresa/ejecutar.sh`: 24 de 24 sobre el jar.
+- **Arranque y memoria** (H2, mismo equipo, dos jar con `java -jar`, memoria = RSS tras 15 s de reposo): las **tres aplicaciones de `main`** arrancadas a la vez: `Started` en 23,1 s (company-management), 22,9 s (inventario) y 11,3 s (ventas), todas listas a los 24,9 s, **1223 MB** en total y 3 procesos; la **aplicación única**: 17,7 s y **532 MB**, un solo proceso. Las tres juntas compiten por CPU al arrancar, así que su tiempo no es el de cada una por separado (company-management solo tardaba unos 15 s, según BIT-200 y el plan).
+- **Recorrido manual del frontend contra la aplicación única** (el que quedó pendiente en BIT-208): jar en el puerto 8083 con `SECURITY_CORS_ALLOWED_ORIGINS=http://localhost:5175`, Vite en el 5175 con `APP_URL` hacia esa aplicación; en el navegador integrado: entrar con la cuenta, «Elige una empresa», entrar a la empresa (inicio), Productos (precio $45.50 de ventas y «10 disponibles» de inventario en la misma pantalla), Punto de venta (agregar el producto, cobrar con $50 y ver «Listo, venta cobrada», TCK-000002, cambio $4.50; la petición `POST …/sales` respondió 201). Todo por el mismo origen.
+- **Afectaciones:** ninguna sobre código. Documentación: esta entrada, ERR-101 y la ADR.
+- **Sin verificar (lo que NO se pudo o no se hizo):** el CI de GitHub (`ci.yml` no se ejecutó, no hay push); la corrida del jar con RabbitMQ **caído** o PostgreSQL caído (no se midió el comportamiento de los despachadores del Outbox ni que el aviso salga una vez y no en cada ciclo); Redis como respaldo del límite de GraphQL con las dos copias activas; la memoria con carga real (solo en reposo); el arranque contra una base **con datos ya migrados por las tres aplicaciones separadas** (se probó que `migrate()` ejecuta 0 con la historia de la misma versión de scripts, no sobre una base real de producción); las dos copias de las clases de GraphQL siguen sin unificarse; las correcciones y los errores abiertos del frontend (ERR-066 a ERR-068) no se tocaron; la suite del frontend completa a mano en móvil y lector de pantalla; el puerto 8080 y el 18080 del equipo estaban ocupados por procesos ajenos y no se tocaron (se usaron otros).
+- **Observado y no investigado:** en el Punto de venta, justo antes de que el cobro terminara bien, apareció un instante el aviso «No pudimos completar el cobro. Revisa los datos o inténtalo de nuevo.» junto con «Cobrando…»; el servidor registró un solo `POST` con 201 y la pantalla terminó en «Listo, venta cobrada». No se sabe si es la validación de la primera pulsación, con el importe todavía vacío, o un reintento; queda como observación para quien revise la pantalla.
+
+### ERR-101 · Con un origen de navegador que la aplicación no conoce, entrar muestra un aviso que no dice el motivo
+
+- **Estado:** ABIERTO (BIT-210).
+- **De qué trata:** la aplicación única acepta solo los orígenes de `SECURITY_CORS_ALLOWED_ORIGINS` (por defecto 3000, 5173 y 127.0.0.1:5173) y responde 403 a los demás, también al iniciar sesión; el frontend muestra el aviso genérico «No pudimos iniciar sesión. Inténtalo de nuevo en un momento.», que no dice que el origen no está permitido.
+- **Cuándo se manifiesta:** al abrir el frontend desde otro puerto (por ejemplo `PUERTO_FRONTEND=5175`) sin agregarlo a `SECURITY_CORS_ALLOWED_ORIGINS` al arrancar el backend; el navegador manda `Origin` aunque Vite haga de proxy. Se vio en F9.
+- **Cómo mitigarlo:** arrancar el backend con `SECURITY_CORS_ALLOWED_ORIGINS=http://localhost:<puerto>` (la guía de ejecución local lo explica). Pendiente: que el mensaje del frontend distinga este caso o que Vite quite el encabezado `Origin` en el proxy.

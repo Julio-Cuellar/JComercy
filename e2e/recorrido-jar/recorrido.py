@@ -16,6 +16,7 @@ APP = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:18080"
 PASSWORD = "ClaveSegura123!"
 RUN = int(time.time()) % 100_000_000
 fallos = []
+print(f"Cuenta de la persona: recorrido-{RUN}@example.com / {PASSWORD}")
 
 
 def call(method, path, token=None, body=None, idempotent=False):
