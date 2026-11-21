@@ -35,6 +35,8 @@ outbox:
 sales:
   inventory:
     # El inventario al que Ventas le pide apartar, confirmar y devolver stock, con el token de quien vende.
+    # http (por defecto) llama a otro servicio de inventario; in-process llama a su API dentro del mismo proceso (D7: solo en la transición).
+    mode: ${SALES_INVENTORY_MODE:http}
     base-url: ${SALES_INVENTORY_URL:http://localhost:8081}
     connect-timeout-ms: ${SALES_INVENTORY_CONNECT_TIMEOUT_MS:2000}
     read-timeout-ms: ${SALES_INVENTORY_READ_TIMEOUT_MS:5000}

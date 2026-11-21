@@ -1,5 +1,6 @@
 package com.jcode.jcomercy.architecture;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,7 +25,7 @@ class ArchitectureRulesTest {
     private static final List<String> CONTEXTS = List.of(COMPANY, INVENTORY, SALES);
     private static final List<String> IMPORTED_PACKAGES = List.of(
             COMPANY + ".domain..", COMPANY + ".application..", COMPANY + ".infra..",
-            INVENTORY + ".domain..", INVENTORY + ".application..", INVENTORY + ".infra..",
+            INVENTORY + ".domain..", INVENTORY + ".application..", INVENTORY + ".infra..", INVENTORY + ".api..",
             SALES + ".domain..", SALES + ".application..", SALES + ".infra..",
             "com.jcode.jcomercy.core..", "com.jcode.jcomercy.resourcesecurity.."
     );
@@ -68,16 +70,39 @@ class ArchitectureRulesTest {
     }
 
     @Test
-    @DisplayName("Regla 3: ningún contexto depende de clases de otro contexto")
-    void contextosNoSeAcoplanEntreSi() {
+    @DisplayName("Regla 3: un contexto solo ve a otro por su api")
+    void contextosSoloSeVenPorSuApi() {
         for (String origen : CONTEXTS) {
-            List<String> destinos = CONTEXTS.stream().filter(contexto -> !contexto.equals(origen))
-                    .map(contexto -> contexto + "..").toList();
-            ArchRule regla = noClasses().that().resideInAnyPackage(origen + "..")
-                    .should().dependOnClassesThat().resideInAnyPackage(destinos.toArray(String[]::new))
-                    .because("Regla 3: los contextos no se usan directamente entre sí; define un contrato API compartido.");
-            regla.check(clases);
+            List<String> otros = CONTEXTS.stream().filter(contexto -> !contexto.equals(origen)).toList();
+            for (String destino : otros) {
+                ArchRule regla = noClasses().that().resideInAnyPackage(origen + "..")
+                        .should().dependOnClassesThat(resideInAnyPackage(destino + "..")
+                                .and(DescribedPredicate.not(resideInAnyPackage(destino + ".api.."))))
+                        .because("Regla 3: " + origen + " solo puede usar de " + destino
+                                + " lo que está en su paquete api; pídelo ahí o muévelo a core.");
+                regla.check(clases);
+            }
         }
+    }
+
+    @Test
+    @DisplayName("Las api de contexto no dependen de ninguna capa ni de ningún otro contexto")
+    void lasApiNoDependenDeNada() {
+        noClasses().that().resideInAnyPackage(INVENTORY + ".api..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        INVENTORY + ".domain..", INVENTORY + ".application..", INVENTORY + ".infra..",
+                        COMPANY + "..", SALES + "..", "org.springframework..")
+                .because("La api es lo único que otros módulos pueden usar: registros, interfaces y excepciones propias.")
+                .check(clases);
+    }
+
+    @Test
+    @DisplayName("Ventas usa la api de inventario solo desde su infraestructura")
+    void soloLaInfraDeVentasUsaLaApiDeInventario() {
+        noClasses().that().resideInAnyPackage(SALES + ".domain..", SALES + ".application..")
+                .should().dependOnClassesThat().resideInAnyPackage(INVENTORY + "..")
+                .because("El dominio y la aplicación de ventas hablan con inventario por su puerto; el adaptador está en infra.")
+                .check(clases);
     }
 
     @Test

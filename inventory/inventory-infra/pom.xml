@@ -24,6 +24,11 @@
     <dependencies>
         <dependency>
             <groupId>com.jcode.jcomercy</groupId>
+            <artifactId>inventory-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.jcode.jcomercy</groupId>
             <artifactId>inventory-application</artifactId>
             <version>${project.version}</version>
         </dependency>

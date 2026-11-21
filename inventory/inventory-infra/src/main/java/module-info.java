@@ -2,6 +2,7 @@
 open module com.jcode.jcomercy.inventory.infra {
     requires com.jcode.jcomercy.core;
     requires com.jcode.jcomercy.resourcesecurity;
+    requires com.jcode.jcomercy.inventory.api;
     requires com.jcode.jcomercy.inventory.application;
     requires com.fasterxml.jackson.core;
     requires com.fasterxml.jackson.databind;

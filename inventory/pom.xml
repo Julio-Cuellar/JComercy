@@ -18,6 +18,7 @@
 
     <modules>
         <module>inventory-domain</module>
+        <module>inventory-api</module>
         <module>inventory-application</module>
         <module>inventory-infra</module>
     </modules>

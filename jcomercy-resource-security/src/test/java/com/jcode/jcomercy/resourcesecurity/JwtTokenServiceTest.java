@@ -69,6 +69,38 @@ class JwtTokenServiceTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    @DisplayName("Un encabezado Bearer válido da la misma autenticación que el filtro: sujeto, permisos y alcance")
+    void aBearerHeaderBecomesTheSameAuthenticationAsTheFilter() {
+        String token = Jwts.builder().subject("usuario-1").issuer("jcomercy")
+                .claim("companyIds", java.util.List.of("cmp_1")).claim("branchIds", java.util.List.of("br_1"))
+                .claim("permissions", "inventory.stock.write inventory.products.read")
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8))).compact();
+
+        var authentication = tokens.authenticationOf("Bearer " + token).orElseThrow();
+
+        assertThat(authentication.getName()).isEqualTo("usuario-1");
+        assertThat(authentication.getAuthorities()).extracting(Object::toString)
+                .containsExactlyInAnyOrder("PERM_inventory.stock.write", "PERM_inventory.products.read");
+        var context = JwtContext.from(authentication);
+        assertThat(context.canAccessCompany("cmp_1")).isTrue();
+        assertThat(context.canAccessBranch("br_1")).isTrue();
+        assertThat(context.canAccessCompany("cmp_2")).isFalse();
+    }
+
+    @Test
+    @DisplayName("Sin encabezado, sin Bearer, con un token mal firmado o sin sujeto no hay autenticación")
+    void noAuthenticationWithoutAValidBearerToken() {
+        assertThat(tokens.authenticationOf(null)).isEmpty();
+        assertThat(tokens.authenticationOf("Basic abc")).isEmpty();
+        assertThat(tokens.authenticationOf("Bearer no-es-un-token")).isEmpty();
+        assertThat(tokens.authenticationOf("Bearer "
+                + token("otra-llave-distinta-con-al-menos-32-bytes-99999", "jcomercy", "intruso", 60_000))).isEmpty();
+        assertThat(tokens.authenticationOf("Bearer "
+                + token(SECRET, "jcomercy", " ", 60_000))).isEmpty();
+    }
+
     static String token(String secret, String issuer, String subject, long lifetimeMillis) {
         return Jwts.builder().subject(subject).issuer(issuer)
                 .expiration(new Date(System.currentTimeMillis() + lifetimeMillis))

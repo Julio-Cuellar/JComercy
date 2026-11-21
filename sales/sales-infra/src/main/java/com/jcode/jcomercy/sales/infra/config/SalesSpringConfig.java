@@ -1,5 +1,6 @@
 package com.jcode.jcomercy.sales.infra.config;
 
+import com.jcode.jcomercy.inventory.api.InventoryFacade;
 import com.jcode.jcomercy.sales.application.port.InventoryGatewayPort;
 import com.jcode.jcomercy.sales.application.port.SaleEventsPort;
 import com.jcode.jcomercy.sales.application.service.PriceApplicationService;
@@ -12,6 +13,8 @@ import com.jcode.jcomercy.sales.domain.port.FolioGeneratorPort;
 import com.jcode.jcomercy.sales.domain.port.ProductPriceRepositoryPort;
 import com.jcode.jcomercy.sales.domain.port.SaleRepositoryPort;
 import com.jcode.jcomercy.sales.infra.inventory.HttpInventoryGateway;
+import com.jcode.jcomercy.sales.infra.inventory.InProcessInventoryGateway;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,12 +41,23 @@ public class SalesSpringConfig {
         return new SaleQueryService(sales);
     }
 
-    /** El cliente HTTP de inventario: a dónde llamar y cuánto esperar antes de darlo por no disponible. */
+    /**
+     * Cómo habla Ventas con Inventario mientras dura la transición (D7): {@code sales.inventory.mode=http} (por defecto)
+     * llama a otro servicio por HTTP; {@code in-process} llama a la API de inventario dentro del mismo proceso. El
+     * interruptor se retira cuando el HTTP deja de existir.
+     */
     @Bean
-    public InventoryGatewayPort inventoryGateway(@Value("${sales.inventory.base-url}") String baseUrl,
-                                                 @Value("${sales.inventory.connect-timeout-ms:2000}") long connectTimeoutMs,
-                                                 @Value("${sales.inventory.read-timeout-ms:5000}") long readTimeoutMs) {
+    @ConditionalOnProperty(name = "sales.inventory.mode", havingValue = "http", matchIfMissing = true)
+    public InventoryGatewayPort httpInventoryGateway(@Value("${sales.inventory.base-url}") String baseUrl,
+                                                     @Value("${sales.inventory.connect-timeout-ms:2000}") long connectTimeoutMs,
+                                                     @Value("${sales.inventory.read-timeout-ms:5000}") long readTimeoutMs) {
         return new HttpInventoryGateway(baseUrl, Duration.ofMillis(connectTimeoutMs), Duration.ofMillis(readTimeoutMs));
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "sales.inventory.mode", havingValue = "in-process")
+    public InventoryGatewayPort inProcessInventoryGateway(InventoryFacade inventory) {
+        return new InProcessInventoryGateway(inventory);
     }
 
     @Bean
