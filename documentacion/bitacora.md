@@ -55,6 +55,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-028 | La primera ejecución del despachador programado resucita filas del Outbox que una prueba acaba de borrar | RESUELTO (BIT-043) |
 | ERR-029 | La recuperación de contraseña genera su código pero no lo entrega por ningún medio | RESUELTO (BIT-053) |
 | ERR-030 | Con PostgreSQL real, la suite de company-management se queda sin conexiones («too many clients already») | RESUELTO (BIT-057) |
+| ERR-050 | La entidad de empresa declara `logo_url` como no nulo, pero la columna de la migración V015 admite nulos | ABIERTO |
 
 ---
 
@@ -1298,6 +1299,79 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre el código.
 - **Hallazgo:** `main` **no tiene protección de rama ni reglas** (la API de GitHub responde «Branch not protected» y la lista de reglas está vacía). Ningún chequeo es obligatorio para fusionar, ni siquiera `test`. Esta vez pasaron los tres, pero nada impide fusionar con el CI en rojo. Conviene exigir `test`, `postgres` y `rabbitmq` en `main`; es un ajuste del repositorio en GitHub que corresponde a quien lo administra.
 
+### BIT-090 · «Tus empresas» trae el logo de cada empresa (`logoUrl`)
+
+- **Qué se hizo:** `GET /api/v1/accounts/{publicAccountId}/company-accesses` devuelve en cada empresa un `logoUrl` (texto; vacío si la empresa no tiene logo), para que el selector de empresas del frontend pueda mostrar un círculo con la foto del negocio. Mismos permisos, mismo orden y mismos códigos de estado.
+- **Cómo se hizo:** rama `feat/company-accesses-logo`, cortada de `origin/main` (`c0d9f26`, tras `git fetch origin`).
+  - `CompanyAccessService.CompanyAccess` (el registro que serializa `listCompanyAccesses`) gana el campo `logoUrl`, que `list` rellena con `company.getLogoUrl()` tanto para las empresas propias como para las de membresía. Archivo: `company-management-infra/.../security/CompanyAccessService.java`. El controlador no cambió.
+  - Contrato: `CompanyAccess` en `documentacion/openapi-company-management-v1.yaml` declara `logoUrl` como `string` opcional (no entra en `required`). `catalogo-endpoints-company-management.md` menciona el campo. `contrato-openapi-company-management-v1.md` no documenta esta ruta, así que no se tocó.
+  - **RED:** tres pruebas nuevas en `CompanyAccessIntegrationTest` (logo de empresa propia y de membresía; empresa creada sin logo; empresa con `logo_url` nulo en la base). Con `mvn -pl company-management/company-management-infra -am test -Dtest=CompanyAccessIntegrationTest`: `Tests run: 12, Failures: 3`, las tres con `No matching value at JSON path "$[?(@.publicCompanyId=='…')].logoUrl"`, es decir, el campo no venía. La aserción de la base de la prueba «sin logo» sí se ejecutó y pasó antes de fallar la del JSON.
+  - **GREEN:** misma orden tras el cambio: `tests="12" errors="0" skipped="0" failures="0"`.
+  - **Suites completas** (conteos de los `TEST-*.xml` de surefire, mi rama contra una copia de `origin/main` corrida igual):
+    - `mvn -B -ntp test`: BUILD SUCCESS en las dos. company-management-infra **216** (antes 213, las 3 nuevas); el resto igual: application 8, domain 8, inventory-domain 27, inventory-infra 109, core 16, sales-application 44, sales-domain 37, sales-infra 77.
+    - `mvn -B -ntp -Ppostgres,rabbitmq test`: BUILD SUCCESS en las dos, con los mismos conteos (company-management-infra 216 contra 213) y sin pruebas omitidas.
+    - Ningún conteo bajó.
+- **Qué guarda hoy una empresa sin logo** (lo que se pidió averiguar):
+  - El dominio normaliza el logo con `Company.optional(...)`: nulo pasa a `""` y se recorta. Una empresa creada sin mandar `logoUrl` guarda **cadena vacía**, no nulo y no falla. Lo comprobó la prueba (`SELECT logo_url …` devuelve vacío tras crearla por la API).
+  - La entidad declara `@Column(name = "logo_url", nullable = false)` y la migración V015 agrega la columna **sin** `NOT NULL`. Por eso cabe un nulo en la base (filas anteriores a V015, o SQL directo). Esa fila **se lista bien**: al leerla el dominio la vuelve `""`. Lo comprobó la prueba con `UPDATE … SET logo_url=NULL`.
+  - No se cambió el esquema ni la entidad. La diferencia queda como ERR-050.
+- **Afectaciones:**
+  - Contrato: campo nuevo y opcional en la respuesta de `listCompanyAccesses`; los clientes que no lo conocen lo ignoran. `OpenApiContractTest` no revisa esta respuesta, así que el YAML no tiene una prueba que vigile este campo.
+  - Código: el constructor del registro `CompanyAccess` cambió de firma; solo lo usaba `CompanyAccessService`.
+  - Datos y eventos: ninguno.
+  - El frontend (`jcomercy-frontend/**`, otra rama) no se tocó; su `CompanyAccess.logoUrl` opcional ya espera este campo.
+- **Sin verificar:** la ruta contra el frontend real; el CI de GitHub (no hay push ni PR); qué hace Hibernate al persistir un nulo directamente en la entidad (ver ERR-050).
+
+### BIT-091 · Plan para llevar inventario, almacenes, productos, ventas y punto de venta al frontend
+
+- **Qué se hizo:** se escribió `documentacion/plan-frontend-operacion-comercial.md`, una orden de trabajo por etapas (F0 a F6) para que el agente de ChatGPT construya esas pantallas. Solo documentación: no se tocó código ni `jcomercy-frontend/**`.
+- **Cómo se hizo:** lectura, sin ejecutar el frontend.
+  - Frontend leído en la rama `codex/pantalla-venta` (`0a78051`) del checkout principal: `src/App.tsx` es una maqueta con datos escritos a mano y tres opciones de menú; `SignInView` y `CompanyPickerView` no están montadas; la API de inventario del frontend solo lee; la de ventas ya cubre listar, crear, consultar y cancelar; la lógica del punto de venta (`catalog`, `ticket`, `money`, `attempt`) existe sin pantalla.
+  - Backend leído en `origin/main`: rutas y permisos de `openapi-inventory-v1.yaml`, `openapi-sales-v1.yaml` y `openapi-company-management-v1.yaml`, y los permisos de los roles del sistema (migración V031).
+  - Huecos hallados, que el plan deja como decisiones (sección 3): **no existe `GET` de ubicaciones de un almacén y entradas, salidas y ajustes exigen `locationId`** (bloquea F2 y F3); `STAFF` no tiene `branches.read`; la persona no tiene nombre en el login ni en el token; `feat/company-accesses-logo` sin fusionar; el puerto 8080 de esta máquina lo ocupa `odyssey-web` y company-management también usa 8080.
+- **Afectaciones:** ninguna sobre código, datos o contratos. Propone para el frontend la numeración BIT-100 / ERR-060 en adelante, para no chocar con los rangos 071–079, 080–089 y 090–099; hay que confirmarla.
+- **Sin verificar:** nada del plan se ejecutó. Los cuerpos exactos de las peticiones de inventario y la respuesta de saldos y kárdex no se leyeron campo por campo (el plan manda a leerlos del OpenAPI); no se comprobó qué rutas de movimiento aceptan `Idempotency-Key`; el frontend se leyó en una rama que tiene dos archivos sin seguimiento (`preview-auth.*`) que no se examinaron.
+
+### BIT-092 · Inventario lista las ubicaciones de un almacén (`GET /warehouses/{id}/locations`)
+
+- **Qué se hizo:** inventario ahora responde `GET /api/v1/warehouses/{warehouseId}/locations` con las ubicaciones del almacén, ordenadas por código. Antes solo se podían crear (`POST`), y entradas, salidas y ajustes exigen `locationId`, así que ninguna pantalla podía ofrecer dónde guardar la mercancía. Cierra H1 de `plan-frontend-operacion-comercial.md` (BIT-091).
+- **Cómo se hizo:** misma rama `feat/company-accesses-logo`.
+  - `WarehouseApplicationService.listLocations(warehouseId)` (solo lectura, ordena por `code`) usa el puerto que ya existía (`findByWarehouseId`). `WarehouseController.listLocations`: 404 si el almacén no existe, 403 si el token no alcanza ese almacén (`canAccessWarehouse`) o no trae `inventory.warehouses.read` ni `inventory.warehouses.manage`, 200 con la lista en otro caso. Misma regla que `GET /warehouses/{id}`; el `POST` de ubicaciones no cambió.
+  - Contrato: `GET` y el esquema `WarehouseLocation` en `documentacion/openapi-inventory-v1.yaml`. `OpenApiContractTest` exige que toda operación implementada esté documentada.
+  - Plan de frontend: H1 marcado como resuelto.
+  - **RED:** `WarehouseLocationListIntegrationTest` nueva (7 pruebas: lista y orden sin ubicaciones de otro almacén; lista vacía; la ubicación listada sirve para una entrada de mercancía; lectura y administración la ven; con solo `inventory.stock.read` o `inventory.reservations.write` responde 403; token de otra empresa o de otra sucursal, 403; almacén inexistente, 404). Con `mvn -pl inventory/inventory-infra -am test -Dtest=WarehouseLocationListIntegrationTest`: `Tests run: 7, Failures: 6, Errors: 1`, las siete por `405 METHOD_NOT_ALLOWED` (la ruta `GET` no existía; el error fue la lectura de la lista en el JSON de ese 405).
+  - **GREEN:** misma orden tras el cambio: `tests="7" errors="0" failures="0"`.
+  - **Suites completas** sobre esta rama: `mvn -B -ntp test` y `mvn -B -ntp -Ppostgres,rabbitmq test`, ambas BUILD SUCCESS. inventory-infra **116** (antes 109, las 7 nuevas); company-management-infra 216 (las 3 de BIT-090); el resto igual: company application 8 y domain 8, inventory-domain 27, core 16, sales 44 / 37 / 77. Con `-Ppostgres,rabbitmq` sin pruebas omitidas. El punto de comparación es la medición de `origin/main` (`c0d9f26`) de BIT-090, no se volvió a correr. Ningún conteo bajó.
+- **Afectaciones:** ruta nueva y aditiva; ningún cliente existente cambia. La respuesta es el registro de dominio tal cual (`id`, `publicLocationId`, `warehouseId`, `parentLocationId`, `code`, `name`, `type`, `status`, `capacity`, `capacityUnitCode`), igual que la del `POST`. Sin cambios en datos, eventos ni permisos de los roles (los roles que ya leen almacenes la ven).
+- **Sin verificar:** contra la aplicación empaquetada y PostgreSQL (solo la suite); el frontend; sin paginación (un almacén real puede tener muchas ubicaciones; hoy se devuelven todas).
+
+### BIT-093 · Plan de correcciones tras revisar el frontend F0 a F6 de Codex
+
+- **Qué se hizo:** se revisó `codex/pantalla-venta` (`58c3717`) y se escribió `documentacion/plan-correcciones-frontend.md`, una orden de nueve tareas (T0 a T9) para que Codex las ejecute. Solo documentación: no se tocó código ni `jcomercy-frontend/**`.
+- **Cómo se hizo:** lectura y mediciones, sin cambiar nada de esa rama.
+  - En Docker, sobre esa rama: `npm test` 22 archivos y 273 pruebas en verde; `npm run lint` 0 errores y 2 advertencias (los archivos sin seguimiento `preview-auth.*`); `npm run build` correcto.
+  - **ERR-064** (que Codex dejó abierto en su rama sin causa): se reprodujo el rechazo con el jar de inventario en `:18081`. `POST` sin `Origin` → 401; con `Origin: http://localhost:8081` → 401; con `Origin: http://localhost:5173` → **403 «Invalid CORS request»**. Inventario y ventas solo aceptan unos orígenes fijos (`SecurityConfig`) y el navegador manda `Origin` en los POST aunque el proxy de Vite haga que parezcan del mismo origen. Se comprobó en el servidor; **no** se comprobó en el navegador que sea la única causa.
+  - **Fusión**: `git merge-tree` entre `codex/pantalla-venta` y `feat/company-accesses-logo` da conflicto de texto en `bitacora.md` y `openapi-inventory-v1.yaml`, y **sin** conflicto en `WarehouseController.java` y `WarehouseApplicationService.java`, pero con dos `listLocations` en cada uno: no compilaría. Es la misma función que hicieron BIT-092 y BIT-104 por separado.
+- **Afectaciones:** ninguna sobre código, datos o contratos. Propone para Codex BIT-108 y ERR-065 en adelante.
+- **Sin verificar:** que el CORS sea la única causa del 403; el recorrido de la interfaz en el navegador; 375 px y lector de pantalla; la fusión (solo se simuló con `merge-tree`, no se compiló el resultado).
+
+### BIT-094 · Plan para pasar a un monolito modular con Java modular
+
+- **Qué se hizo:** se escribió `documentacion/plan-monolito-modular.md`: una orden de 10 fases (F0 a F9) para que un agente de Claude y uno de ChatGPT (Codex) refactoricen el proyecto hacia una sola aplicación arrancable con módulos de fronteras explícitas (`module-info.java`). Solo documentación: no se tocó código del proyecto.
+- **Cómo se hizo:** lectura del código y un experimento desechable.
+  - `/ecc:multi-plan` pide el runtime externo `ccg-workflow` (`~/.claude/bin/codeagent-wrapper`), que **no está instalado**; no hubo análisis de dos modelos. Lo hizo un solo agente.
+  - Lectura: ningún servicio depende de otro en Maven (solo de `jcomercy-core`); el único acoplamiento es la llamada HTTP de ventas a inventario (`HttpInventoryGateway`); nadie consume eventos; 147 operaciones REST sin rutas repetidas; choques al unir en un proceso: `/graphql/v1` y `type Query` repetidos, versiones de Flyway repetidas en `db/migration`, interceptores de company-management que alcanzan las rutas de inventario y ventas, tres `@RestControllerAdvice`, dos `corsConfigurationSource`.
+  - **Experimento** en una copia aparte (`git worktree`, ya eliminada), solo con inventario: `module-info` en `core`, `domain` y `application` compila y pasa 16 + 27 pruebas; una `infra` sin `module-info` compila y arranca pero **no recibe la frontera** (quitar un `export` no rompe nada); la `infra` como `open module` compila tras 3 correcciones de nombres de módulo automático, sus pruebas **fallan** con surefire por defecto y **pasan** (8 de 8) con `-Dsurefire.useModulePath=false`; el jar arranca pero en el classpath.
+- **Afectaciones:** ninguna sobre código, datos o contratos. Propone BIT-200 y ERR-100 en adelante para este frente. El plan **depende** de fusionar antes `feat/company-accesses-logo`, `claude/seguridad-compartida-14e546` y `codex/pantalla-venta`.
+- **Sin verificar:** company-management y ventas con módulos con nombre (el experimento fue solo inventario y con dos clases de prueba de integración); el tiempo y el esfuerzo reales de cada fase; que ArchUnit sea compatible con las versiones del proyecto; el comportamiento de la aplicación única con PostgreSQL y RabbitMQ reales.
+
+### BIT-095 · Aprobado el plan del monolito modular; ccg-workflow no se instala
+
+- **Qué se hizo:** quien dirige aprobó `plan-monolito-modular.md` con D1 a D7 como estaban recomendadas, y decidió no instalar `ccg-workflow`. Solo documentación.
+- **Cómo se hizo:** se anotó la aprobación al inicio del plan. Antes se había lanzado `npx ccg-workflow` en la terminal y se dejó en el menú sin elegir nada. Comprobado después: no existen `~/.claude/bin`, `~/.claude/.ccg` ni `~/.claude/commands`, y `~/.claude/settings.json` conserva su fecha del 2026-11-06. Queda en la caché de `npx` el paquete descargado (3.7.6), que no se ejecutó más allá del menú.
+- **Afectaciones:** ninguna sobre código ni contratos. La aprobación se interpretó del mensaje «vamos con el plan anterior»; si se refería a otro plan, hay que corregirla.
+- **Sin verificar:** el código de `ccg-workflow`: no se auditó, así que no se puede afirmar que sea seguro ni inseguro.
+
 ---
 
 ## Errores
@@ -1579,3 +1653,11 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo mitigarlo:** correr las clases afectadas por separado.
 - **Cómo se resolvió:** `PostgresTestDatabase` arranca el contenedor con `max_connections=500` (y repite `fsync=off`, porque el comando se reemplaza completo). No se redujo el tamaño de los pools porque varias pruebas de concurrencia dependen de tener conexiones disponibles. La suite completa con `-Ppostgres,rabbitmq` pasó después: 358 de 358.
 - **Lo que no cubre:** el límite sigue existiendo, solo está más lejos: 500 conexiones alcanzan para los 32 contextos que el caché conserva con pools de 10. Si el módulo crece mucho más, o se sube el tamaño del caché, habrá que revisarlo.
+
+### ERR-050 · La entidad de empresa declara `logo_url` como no nulo, pero la columna de la migración V015 admite nulos
+
+- **Estado:** ABIERTO. Visto al hacer BIT-090. Sin consecuencias hoy; se deja anotado, no se cambió el esquema ni la entidad.
+- **De qué trata:** `CompanyJpaEntity.logoUrl` lleva `@Column(nullable = false, length = 500)`, pero `V015__company_management_expand_company_data.sql` agrega `logo_url VARCHAR(500)` sin `NOT NULL` (y dice dejar las columnas anulables para migrar datos existentes). El dominio nunca entrega nulo (`Company.optional` lo vuelve `""`), así que lo que se guarda por la API es cadena vacía.
+- **Cuándo se manifiesta:** solo si una fila queda con `logo_url` nulo (empresas anteriores a V015 o SQL directo). Medido: esa fila se lee y se lista bien, con `logoUrl` vacío, porque el dominio la normaliza al leerla. **No se probó** qué hace Hibernate si se intenta persistir una entidad con `logoUrl` nulo directamente, saltándose el dominio.
+- **Cómo mitigarlo:** nada que hacer mientras todo pase por el dominio. Si se necesita, `UPDATE company_management.company SET logo_url='' WHERE logo_url IS NULL`.
+- **Para resolverlo (decisión):** rellenar los nulos y poner `NOT NULL DEFAULT ''` en una migración nueva, o quitar `nullable = false` de la entidad. Ninguno es imprescindible para BIT-090.

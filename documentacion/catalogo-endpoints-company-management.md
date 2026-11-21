@@ -61,7 +61,7 @@ Estas rutas son de cuenta: se llaman con el token de la cuenta, el que entrega e
 
 | Método | Ruta | Tipo | Propósito |
 |---|---|---|---|
-| `GET` | `/accounts/{publicAccountId}/company-accesses` | síncrono | Listar las empresas a las que la cuenta puede entrar, con la marca `passwordProtected` |
+| `GET` | `/accounts/{publicAccountId}/company-accesses` | síncrono | Listar las empresas a las que la cuenta puede entrar, con el logo de cada una (`logoUrl`, vacío si no tiene) y la marca `passwordProtected` |
 | `POST` | `/accounts/{publicAccountId}/company-accesses/{targetCompanyId}/session` | síncrono | Entrar a una empresa y recibir el token de esa empresa; pide la contraseña si el acceso la tiene |
 | `PUT` | `/accounts/{publicAccountId}/company-accesses/{targetCompanyId}/password` | síncrono | Poner o cambiar la contraseña del acceso a una empresa; cambiarla exige la actual |
 | `DELETE` | `/accounts/{publicAccountId}/company-accesses/{targetCompanyId}/password` | síncrono | Quitar la contraseña del acceso; exige la contraseña de la cuenta |

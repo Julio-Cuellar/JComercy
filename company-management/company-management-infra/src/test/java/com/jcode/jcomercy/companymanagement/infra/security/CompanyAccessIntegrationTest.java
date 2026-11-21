@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -15,6 +16,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
@@ -106,6 +108,47 @@ class CompanyAccessIntegrationTest {
     }
 
     @Test
+    @DisplayName("Cada empresa de la lista trae su logo, sea la cuenta dueña o miembro")
+    void eachCompanyInTheListCarriesItsLogo() throws Exception {
+        jdbc.update("UPDATE company_management.company SET logo_url=? WHERE public_company_id=?",
+            "https://example.com/logo-a.png", companyA);
+        jdbc.update("UPDATE company_management.company SET logo_url=? WHERE public_company_id=?",
+            "https://example.com/logo-b.png", companyB);
+
+        mockMvc.perform(get("/api/v1/accounts/{id}/company-accesses", alice.accountId()).header("Authorization", aliceLogin))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(2)))
+            .andExpect(jsonPath("$[?(@.publicCompanyId=='%s')].logoUrl".formatted(companyA)).value("https://example.com/logo-a.png"))
+            .andExpect(jsonPath("$[?(@.publicCompanyId=='%s')].logoUrl".formatted(companyB)).value("https://example.com/logo-b.png"));
+    }
+
+    @Test
+    @DisplayName("Una empresa creada sin logo se lista con logoUrl vacío, sin fallar")
+    void aCompanyCreatedWithoutALogoIsListedWithAnEmptyLogo() throws Exception {
+        String bareCompany = createCompanyWithoutLogo(alice.accountId(), aliceLogin);
+
+        // Lo que se guarda hoy: cadena vacía, no nulo.
+        assertThat(jdbc.queryForObject("SELECT logo_url FROM company_management.company WHERE public_company_id=?",
+            String.class, bareCompany)).isEmpty();
+
+        mockMvc.perform(get("/api/v1/accounts/{id}/company-accesses", alice.accountId()).header("Authorization", aliceLogin))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(3)))
+            .andExpect(jsonPath("$[?(@.publicCompanyId=='%s')].logoUrl".formatted(bareCompany)).value(""));
+    }
+
+    @Test
+    @DisplayName("Una empresa anterior a la columna del logo (nula en la base) se lista con logoUrl vacío, sin fallar")
+    void aLegacyCompanyWithANullLogoIsListedWithAnEmptyLogo() throws Exception {
+        jdbc.update("UPDATE company_management.company SET logo_url=NULL WHERE public_company_id=?", companyA);
+
+        mockMvc.perform(get("/api/v1/accounts/{id}/company-accesses", alice.accountId()).header("Authorization", aliceLogin))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", hasSize(2)))
+            .andExpect(jsonPath("$[?(@.publicCompanyId=='%s')].logoUrl".formatted(companyA)).value(""));
+    }
+
+    @Test
     @DisplayName("No lista empresas ajenas ni empresas donde la membresía está suspendida")
     void doesNotListForeignCompaniesNorSuspendedMemberships() throws Exception {
         world.addMember(companyC, alice.accountId(), "SUSPENDED", "[\"STAFF\"]");
@@ -187,6 +230,22 @@ class CompanyAccessIntegrationTest {
     }
 
     // ---- Ayudas ----
+
+    /** Crea una empresa sin mandar {@code logoUrl}, como la crearía alguien que no tiene logo. */
+    private String createCompanyWithoutLogo(String accountId, String bearer) throws Exception {
+        String body = """
+            {"legalName":"Sin logo S.A.","tradeName":"Sin logo","rfc":"RFC0000000001","taxRegime":"601",
+            "incorporationDate":"2020-01-15","phone":"5512345678","email":"sin-logo@example.com",
+            "fiscalAddress":{"calle":"Reforma","numeroExterior":"100","numeroInterior":"10","colonia":"Juárez",
+            "codigoPostal":"06600","municipioAlcaldia":"Cuauhtémoc","estado":"Ciudad de México","pais":"México"}}
+            """;
+        String response = mockMvc.perform(post("/api/v1/accounts/{id}/companies", accountId)
+                .header("Authorization", bearer).header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).get("publicCompanyId").asText();
+    }
 
     private JsonNode enter(String bearer, String accountId, String companyId) throws Exception {
         String body = mockMvc.perform(post("/api/v1/accounts/{id}/company-accesses/{target}/session", accountId, companyId)

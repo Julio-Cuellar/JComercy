@@ -189,6 +189,14 @@ public class WarehouseApplicationService {
         return saved;
     }
 
+    /** Las ubicaciones de un almacén, ordenadas por código, para elegir dónde queda la mercancía. */
+    @Transactional(readOnly = true)
+    public List<WarehouseLocation> listLocations(UUID warehouseId) {
+        return locationRepository.findByWarehouseId(warehouseId).stream()
+                .sorted(java.util.Comparator.comparing(WarehouseLocation::code))
+                .toList();
+    }
+
     private boolean unitExists(String companyId, String code) {
         if (units != null && units.findByCode(code).isPresent()) return true;
         return companyUnits != null && companyUnits.findActiveByCompanyIdAndCode(companyId, code).isPresent();

@@ -255,6 +255,27 @@ paths:
         '201':
           description: Acceso creado
   /api/v1/warehouses/{warehouseId}/locations:
+    get:
+      tags: [Warehouses]
+      summary: Listar las ubicaciones de un almacén
+      description: >-
+        Las ubicaciones del almacén, ordenadas por código. El `id` de cada una es el `locationId` que piden las
+        entradas, salidas y ajustes de inventario. Un almacén sin ubicaciones responde una lista vacía. Pide
+        `inventory.warehouses.read` o `inventory.warehouses.manage`.
+      parameters:
+        - $ref: '#/components/parameters/WarehouseId'
+      responses:
+        '200':
+          description: Ubicaciones del almacén
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/WarehouseLocation' }
+        '403':
+          description: Acceso no autorizado
+        '404':
+          description: Almacén no encontrado
     post:
       tags: [Warehouses]
       summary: Crear una ubicación
@@ -673,6 +694,19 @@ components:
         type: { type: string, enum: [INTERNAL, RECEIVING, PICKING, DISPATCH, TRANSIT, SUPPLIER, CUSTOMER, INVENTORY_LOSS, QUARANTINE, CUSTOM] }
         capacity: { type: number }
         capacityUnitCode: { type: string }
+    WarehouseLocation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        publicLocationId: { type: string, format: uuid }
+        warehouseId: { type: string, format: uuid }
+        parentLocationId: { type: string, format: uuid, nullable: true }
+        code: { type: string }
+        name: { type: string, nullable: true }
+        type: { type: string, enum: [INTERNAL, RECEIVING, PICKING, DISPATCH, TRANSIT, SUPPLIER, CUSTOMER, INVENTORY_LOSS, QUARANTINE, CUSTOM] }
+        status: { type: string }
+        capacity: { type: number, nullable: true }
+        capacityUnitCode: { type: string, nullable: true }
     Warehouse:
       type: object
       properties:
