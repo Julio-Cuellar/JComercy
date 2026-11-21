@@ -1355,6 +1355,16 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre código, datos o contratos. Propone para Codex BIT-108 y ERR-065 en adelante.
 - **Sin verificar:** que el CORS sea la única causa del 403; el recorrido de la interfaz en el navegador; 375 px y lector de pantalla; la fusión (solo se simuló con `merge-tree`, no se compiló el resultado).
 
+### BIT-094 · Plan para pasar a un monolito modular con Java modular
+
+- **Qué se hizo:** se escribió `documentacion/plan-monolito-modular.md`: una orden de 10 fases (F0 a F9) para que un agente de Claude y uno de ChatGPT (Codex) refactoricen el proyecto hacia una sola aplicación arrancable con módulos de fronteras explícitas (`module-info.java`). Solo documentación: no se tocó código del proyecto.
+- **Cómo se hizo:** lectura del código y un experimento desechable.
+  - `/ecc:multi-plan` pide el runtime externo `ccg-workflow` (`~/.claude/bin/codeagent-wrapper`), que **no está instalado**; no hubo análisis de dos modelos. Lo hizo un solo agente.
+  - Lectura: ningún servicio depende de otro en Maven (solo de `jcomercy-core`); el único acoplamiento es la llamada HTTP de ventas a inventario (`HttpInventoryGateway`); nadie consume eventos; 147 operaciones REST sin rutas repetidas; choques al unir en un proceso: `/graphql/v1` y `type Query` repetidos, versiones de Flyway repetidas en `db/migration`, interceptores de company-management que alcanzan las rutas de inventario y ventas, tres `@RestControllerAdvice`, dos `corsConfigurationSource`.
+  - **Experimento** en una copia aparte (`git worktree`, ya eliminada), solo con inventario: `module-info` en `core`, `domain` y `application` compila y pasa 16 + 27 pruebas; una `infra` sin `module-info` compila y arranca pero **no recibe la frontera** (quitar un `export` no rompe nada); la `infra` como `open module` compila tras 3 correcciones de nombres de módulo automático, sus pruebas **fallan** con surefire por defecto y **pasan** (8 de 8) con `-Dsurefire.useModulePath=false`; el jar arranca pero en el classpath.
+- **Afectaciones:** ninguna sobre código, datos o contratos. Propone BIT-200 y ERR-100 en adelante para este frente. El plan **depende** de fusionar antes `feat/company-accesses-logo`, `claude/seguridad-compartida-14e546` y `codex/pantalla-venta`.
+- **Sin verificar:** company-management y ventas con módulos con nombre (el experimento fue solo inventario y con dos clases de prueba de integración); el tiempo y el esfuerzo reales de cada fase; que ArchUnit sea compatible con las versiones del proyecto; el comportamiento de la aplicación única con PostgreSQL y RabbitMQ reales.
+
 ---
 
 ## Errores
