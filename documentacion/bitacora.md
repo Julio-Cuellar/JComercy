@@ -1365,6 +1365,13 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Afectaciones:** ninguna sobre código, datos o contratos. Propone BIT-200 y ERR-100 en adelante para este frente. El plan **depende** de fusionar antes `feat/company-accesses-logo`, `claude/seguridad-compartida-14e546` y `codex/pantalla-venta`.
 - **Sin verificar:** company-management y ventas con módulos con nombre (el experimento fue solo inventario y con dos clases de prueba de integración); el tiempo y el esfuerzo reales de cada fase; que ArchUnit sea compatible con las versiones del proyecto; el comportamiento de la aplicación única con PostgreSQL y RabbitMQ reales.
 
+### BIT-095 · Aprobado el plan del monolito modular; ccg-workflow no se instala
+
+- **Qué se hizo:** quien dirige aprobó `plan-monolito-modular.md` con D1 a D7 como estaban recomendadas, y decidió no instalar `ccg-workflow`. Solo documentación.
+- **Cómo se hizo:** se anotó la aprobación al inicio del plan. Antes se había lanzado `npx ccg-workflow` en la terminal y se dejó en el menú sin elegir nada. Comprobado después: no existen `~/.claude/bin`, `~/.claude/.ccg` ni `~/.claude/commands`, y `~/.claude/settings.json` conserva su fecha del 2026-11-06. Queda en la caché de `npx` el paquete descargado (3.7.6), que no se ejecutó más allá del menú.
+- **Afectaciones:** ninguna sobre código ni contratos. La aprobación se interpretó del mensaje «vamos con el plan anterior»; si se refería a otro plan, hay que corregirla.
+- **Sin verificar:** el código de `ccg-workflow`: no se auditó, así que no se puede afirmar que sea seguro ni inseguro.
+
 ---
 
 ## Errores

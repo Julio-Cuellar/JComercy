@@ -3,6 +3,8 @@
 Plan para que un agente de Claude y uno de ChatGPT (Codex) refactoricen JComercy. Lo acepta quien dirige el proyecto antes de empezar.
 Escrito el 2026-11-20. Complejidad: **alta** (10 fases; la parte difícil no es mover código, es la seguridad, la persistencia y las pruebas).
 
+> **Estado: aprobado el 2026-11-20** por quien dirige («vamos con el plan anterior»), con las decisiones D1 a D7 **tal como están recomendadas** en la sección 4. No se instaló `ccg-workflow`: se decidió seguir con este plan tal cual, sin segunda opinión de otro modelo. Si D1 a D7 se quieren cambiar, se corrige aquí antes de empezar F0.
+
 > **Cómo se hizo este plan.** El comando `/ecc:multi-plan` necesita el runtime externo `ccg-workflow` (`codeagent-wrapper` y sus prompts), que **no está instalado** en esta máquina. Por eso no hubo análisis de dos modelos: lo hizo un solo agente leyendo el código y con un experimento desechable de Java modular (sección 2). Antes de aprobar se puede pedir una segunda opinión a Codex en modo solo lectura.
 
 ## 1. Qué se pide y de dónde parte
