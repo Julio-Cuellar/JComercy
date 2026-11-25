@@ -4,7 +4,7 @@ import { allowedRoute, menuFor, routeForPath, routePath } from './routes'
 describe('rutas de la operación', () => {
   it('muestra cada opción solo con el permiso correspondiente', () => {
     expect(menuFor({ state: 'company', permissions: ['*'] } as never).map((item) => item.label)).toEqual([
-      'Inicio', 'Productos', 'Almacenes', 'Inventario', 'Punto de venta', 'Ventas',
+      'Inicio', 'Productos', 'Almacenes', 'Inventario', 'Punto de venta', 'Ventas', 'Configuración',
     ])
     expect(menuFor({ state: 'company', permissions: ['sales.create'] } as never).map((item) => item.label)).toEqual([
       'Inicio', 'Punto de venta',
@@ -21,5 +21,10 @@ describe('rutas de la operación', () => {
     expect(routeForPath('/vender')).toBe('vender')
     expect(routePath('productos')).toBe('/productos')
     expect(allowedRoute('productos', { state: 'company', permissions: ['sales.create'] } as never)).toBe(false)
+  })
+
+  it('reserva la configuración a quien tenga permisos para consultar empresa o sucursales', () => {
+    expect(menuFor({ state: 'company', permissions: ['branches.read'] } as never).at(-1)?.label).toBe('Configuración')
+    expect(menuFor({ state: 'company', permissions: ['sales.create'] } as never).map((item) => item.label)).not.toContain('Configuración')
   })
 })

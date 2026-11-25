@@ -5,11 +5,15 @@ import {
   activateCompany,
   createCompany,
   createCompanyOnboarding,
+  getCompany,
+  getBranch,
   getEmployeeInvitation,
   listBranches,
   listCompanyAccesses,
   login,
   registerAccount,
+  updateCompanySettings,
+  updateBranchSettings,
   refreshAccountToken,
 } from './companyManagement'
 
@@ -28,6 +32,36 @@ function headers(init?: RequestInit): Headers {
 }
 
 describe('company-management endpoints', () => {
+  it('consulta y actualiza los datos de empresa y sucursal con la sesión de empresa', async () => {
+    const company = { publicCompanyId: 'com_1', legalName: 'Café Laurel SA', tradeName: 'Café Laurel' }
+    const branch = { publicBranchId: 'brn_1', name: 'Matriz' }
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(company))
+    await getCompany(fetcher, 'com_1', 'company-jwt')
+    const companyRequest = fetcher.mock.calls[0]
+    expect(companyRequest[0]).toBe('/api/v1/companies/com_1')
+    expect(headers(companyRequest[1]).get('authorization')).toBe('Bearer company-jwt')
+
+    const branchFetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(branch))
+    await getBranch(branchFetcher, 'com_1', 'brn_1', 'company-jwt')
+    expect(branchFetcher.mock.calls[0][0]).toBe('/api/v1/companies/com_1/branches/brn_1')
+
+    const payload = { legalName: 'Café Laurel SA', tradeName: 'Café Laurel', rfc: 'CAL900101AA1', taxRegime: '601',
+      incorporationDate: '2020-01-15', phone: '5512345678', email: 'hola@cafelaurel.com',
+      fiscalAddress: { calle: 'Reforma', numeroExterior: '100', colonia: 'Juárez', codigoPostal: '06600', municipioAlcaldia: 'Cuauhtémoc', estado: 'CDMX', pais: 'México' } }
+    await updateCompanySettings(fetcher, 'com_1', 'company-jwt', payload)
+    const [companyUrl, companyInit] = fetcher.mock.calls[1]
+    expect(companyUrl).toBe('/api/v1/companies/com_1')
+    expect(companyInit?.method).toBe('PATCH')
+    expect(companyInit?.body).toBe(JSON.stringify(payload))
+
+    const branchPayload = { name: 'Matriz Centro', phoneNumber: '5522223333', timeZone: 'America/Mexico_City', domicilio: payload.fiscalAddress }
+    await updateBranchSettings(branchFetcher, 'com_1', 'brn_1', 'company-jwt', branchPayload)
+    const [branchUrl, branchInit] = branchFetcher.mock.calls[1]
+    expect(branchUrl).toBe('/api/v1/companies/com_1/branches/brn_1')
+    expect(branchInit?.method).toBe('PATCH')
+    expect(branchInit?.body).toBe(JSON.stringify(branchPayload))
+  })
+
   it('crea empresa y matriz con la opción de almacén propio', async () => {
     const result = { company: { publicCompanyId: 'com_1' }, headOffice: { publicBranchId: 'brn_1' }, warehouse: null }
     const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(result, 201))

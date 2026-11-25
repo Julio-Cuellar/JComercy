@@ -2387,6 +2387,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** métodos de actualización en dominio `Company` y `Branch`, guardado por sus servicios de aplicación y rutas protegidas por `companies.update` y `branches.update`; la prueba usa el dueño con permiso `*`. **ROJO:** BIT-224, la primera ruta respondía 405. **VERDE:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=CompanyOnboardingIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 3 pruebas, 0 fallas, `BUILD SUCCESS`; verifica respuesta y valores consultados desde la persistencia.
 - **Afectaciones:** amplía los permisos REST y DTOs de company-management; aún requiere contrato OpenAPI, cliente y pantalla frontend. No requiere migración de base.
 
+### BIT-226 · Pruebas frontend para configuración y permisos de acceso (ROJO)
+
+- **Qué se hizo:** se añadieron pruebas al cliente API para consultar/actualizar perfiles y al mapa de navegación para exponer configuración solo a quien tenga acceso a datos de empresa o sucursal.
+- **Cómo se hizo:** `companyManagement.test.ts` comprueba rutas, método, token y cuerpo; `routes.test.ts` espera «Configuración» con `branches.read` y la oculta a `sales.create`. **ROJO válido:** `./docker-node.sh npm test -- --run src/api/companyManagement.test.ts src/app/routes.test.ts` → 3 pruebas fallidas por helpers/API y ruta ausentes; 11 pasan.
+- **Afectaciones:** requiere clientes de perfil, navegación protegida y pantalla de configuración; no hay producción nueva todavía.
+
 ### ERR-110 · El registro no preguntaba si la matriz tenía almacén propio
 
 - **De qué trata:** el formulario de empresa no capturaba decisión sobre almacén propio y no creaba un almacén ligado a la matriz.
