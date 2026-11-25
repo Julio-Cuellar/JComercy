@@ -2454,6 +2454,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** se amplió dominio, servicio, entidad, adaptador y controlador; se agregó V013. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl inventory/inventory-infra -am -Dtest=WarehouseLocationListIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 8/8 pasan, incluido el journey persistir/leer.
 - **Afectaciones:** se agrega el campo REST `kind` con default `STORAGE`; esquema actualizado de forma compatible. Los formularios anteriores siguen creando ubicaciones de almacenamiento.
 
+### BIT-237 · Detalle físico del almacén (ROJO)
+
+- **Qué se hizo:** se añadió una prueba frontend para abrir el detalle del almacén y reconocer la estructura física y el contenido por ubicación.
+- **Cómo se hizo:** `./docker-node.sh npm test -- --run src/warehouses/WarehousesView.test.tsx` → ROJO: la vista no ofrece la acción «Ver almacén» ni un detalle de organización.
+- **Afectaciones:** el frontend necesitará presentar la jerarquía existente, estados vacíos y mercancía respetando permisos de lectura.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.

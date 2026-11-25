@@ -43,6 +43,23 @@ function backend() {
 }
 
 describe('WarehousesView', () => {
+  it('abre el detalle físico del almacén y distingue estructura de espacios con mercancía', async () => {
+    const { runCompany } = backend()
+    const user = userEvent.setup()
+    render(<WarehousesView session={session} runCompany={runCompany} canManage canRead />)
+    await user.click(screen.getAllByRole('button', { name: 'Agregar almacén' })[0])
+    await user.type(screen.getByLabelText('Nombre'), 'Almacén principal')
+    await user.type(screen.getByLabelText('Código'), 'PRINCIPAL')
+    await user.click(screen.getByRole('button', { name: 'Crear almacén' }))
+    await screen.findByText('Almacén principal')
+    await user.click(await screen.findByRole('button', { name: 'Ver almacén Almacén principal' }))
+
+    expect(await screen.findByRole('region', { name: 'Organización de Almacén principal' })).toBeVisible()
+    expect(screen.getByText('Estructura del almacén')).toBeVisible()
+    expect(screen.getByText('Pasillo A')).toBeVisible()
+    expect(screen.getByText('Sin mercancía registrada')).toBeVisible()
+  })
+
   it('invita a crear el primer almacén y permite hacerlo de una sucursal', async () => {
     const { fetcher, runCompany } = backend()
     const user = userEvent.setup()
