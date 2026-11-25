@@ -2508,6 +2508,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `./docker-node.sh npm test -- --run src/app/routes.test.ts` → ROJO: la navegación y el enrutador aún no conocen la ruta `contabilidad`.
 - **Afectaciones:** la nueva pantalla debe quedar oculta para personal sin `accounting.read` y bloquear el acceso directo sin permiso.
 
+### BIT-246 · Flujo frontend del libro contable (ROJO)
+
+- **Qué se hizo:** se añadió una prueba de interfaz para crear una cuenta desde el módulo contable y recibir confirmación.
+- **Cómo se hizo:** `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → ROJO: no existe `AccountingView`.
+- **Afectaciones:** la pantalla debe consumir la API contable autenticada y ofrecer estados de carga/error además del formulario.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
