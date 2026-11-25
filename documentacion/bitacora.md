@@ -67,6 +67,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-068 | La navegación principal requiere desplazamiento horizontal a 375 px | ABIERTO (BIT-115) |
 | ERR-100 | Un manejador de errores acotado a su módulo deja sin atender las rutas inexistentes y los métodos no permitidos | RESUELTO (BIT-205) |
 | ERR-101 | Con un origen de navegador que la aplicación no conoce, entrar muestra un aviso que no dice el motivo | ABIERTO (BIT-210) |
+| ERR-102 | La cuenta dueña no puede activar su propia empresa desde la sesión de cuenta | ABIERTO (BIT-211) |
 
 ---
 
@@ -2265,3 +2266,16 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **De qué trata:** la aplicación única acepta solo los orígenes de `SECURITY_CORS_ALLOWED_ORIGINS` (por defecto 3000, 5173 y 127.0.0.1:5173) y responde 403 a los demás, también al iniciar sesión; el frontend muestra el aviso genérico «No pudimos iniciar sesión. Inténtalo de nuevo en un momento.», que no dice que el origen no está permitido.
 - **Cuándo se manifiesta:** al abrir el frontend desde otro puerto (por ejemplo `PUERTO_FRONTEND=5175`) sin agregarlo a `SECURITY_CORS_ALLOWED_ORIGINS` al arrancar el backend; el navegador manda `Origin` aunque Vite haga de proxy. Se vio en F9.
 - **Cómo mitigarlo:** arrancar el backend con `SECURITY_CORS_ALLOWED_ORIGINS=http://localhost:<puerto>` (la guía de ejecución local lo explica). Pendiente: que el mensaje del frontend distinga este caso o que Vite quite el encabezado `Origin` en el proxy.
+
+### BIT-211 · Activación de empresa por su cuenta dueña (fase 1, ROJO)
+
+- **Qué se hizo:** se añadieron pruebas de integración para que la cuenta dueña active su empresa sin cambiar a sesión de empresa, y para impedir que active una empresa de otra cuenta.
+- **Cómo se hizo:** `RestOwnershipIntegrationTest` cubre los dos recorridos con tokens de cuenta reales. **ROJO:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl company-management/company-management-infra -am -Dtest=RestOwnershipIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 18 pruebas, 2 fallidas: ambas rutas `/accounts/{accountId}/companies/{targetCompanyId}/activation` respondieron 404 al no existir todavía.
+- **Afectaciones:** solo pruebas; no cambia producción. El contrato actual deja al dueño sin una ruta que pueda usar desde su sesión de cuenta; se registra como ERR-102.
+
+### ERR-102 · La cuenta dueña no puede activar su propia empresa desde la sesión de cuenta
+
+- **De qué trata:** la activación existente exige sesión de empresa, pero la cuenta dueña aún está en sesión de cuenta al terminar de crearla. El selector deja la empresa inactiva y la instrucción actual pide a un administrador que el dueño no tiene.
+- **Cuándo se manifiesta:** al crear una empresa desde una cuenta titular y tratar de activarla antes de entrar con sesión de empresa; la API no ofrece una activación bajo la cuenta.
+- **Cómo mitigarlo:** pendiente de la fase 1. La prueba de integración confirma 404 en la ruta por cuenta antes de implementar la solución.
+- **Estado:** ABIERTO.

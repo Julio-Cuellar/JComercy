@@ -198,6 +198,29 @@ class RestOwnershipIntegrationTest {
     }
 
     @Test
+    @DisplayName("El dueño activa su empresa desde su cuenta, sin otra cuenta ni cambiar de sesión")
+    void ownerActivatesOwnCompanyFromAccountSession() throws Exception {
+        mockMvc.perform(post("/api/v1/accounts/{accountId}/companies/{targetCompanyId}/activation", accountA, companyOfA)
+                .header("Authorization", tokenA).header("Idempotency-Key", UUID.randomUUID().toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        assertThat(statusOf("/api/v1/companies/" + companyOfA, tokenAInCompany)).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    @DisplayName("El dueño no activa desde su cuenta una empresa que pertenece a otra cuenta")
+    void ownerCannotActivateCompanyFromAnotherAccount() throws Exception {
+        String companyOfB = createCompany(accountB, tokenB);
+
+        mockMvc.perform(post("/api/v1/accounts/{accountId}/companies/{targetCompanyId}/activation", accountA, companyOfB)
+                .header("Authorization", tokenA).header("Idempotency-Key", UUID.randomUUID().toString()))
+            .andExpect(status().isForbidden());
+
+        assertThat(statusOf("/api/v1/companies/" + companyOfB, tokenB)).isEqualTo("PENDING");
+    }
+
+    @Test
     @DisplayName("Un miembro con membresía activa y un rol que lo permite lee la empresa, pero no entra a la cuenta del dueño")
     void memberWithAnActiveMembershipReadsTheCompanyButNotTheAccount() throws Exception {
         String memberId = "usr_member_" + SEQ.incrementAndGet();
