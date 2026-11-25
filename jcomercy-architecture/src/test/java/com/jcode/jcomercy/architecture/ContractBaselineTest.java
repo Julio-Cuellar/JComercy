@@ -21,7 +21,7 @@ import java.util.TreeSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ContractBaselineTest {
-    private static final int OPERACIONES_ESPERADAS = 147;
+    private static final int OPERACIONES_ESPERADAS = 148;
     private static final Map<String, Path> CONTRATOS = new LinkedHashMap<>();
 
     static {

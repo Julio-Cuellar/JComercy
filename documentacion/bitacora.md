@@ -2293,18 +2293,18 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `EmployeeInvitationView.test.tsx` cubre ambos flujos, contraseñas distintas, enlace vencido y recuperación si el login falla tras aceptar. **ROJO:** la vista mínima con 4 pruebas → 4 fallidas; la prueba de recuperación también falló antes de atender el enlace de un solo uso. **VERDE:** `npm exec vitest run src/auth/EmployeeInvitationView.test.tsx src/api/companyManagement.test.ts src/auth/CompanyPickerView.test.tsx` → 41 de 41; `npm run build` → BUILD SUCCESS.
 - **Afectaciones:** frontend; usa las rutas de invitación existentes y el mismo `/api/v1/auth/login` de dueños y personal. No cambia el backend ni el contrato. ERR-103 queda resuelto.
 
-### BIT-215 · Ruta de activación por cuenta en el contrato (fase 4, ROJO)
+### BIT-215 · Contratos y línea base para activar por cuenta (fase 4)
 
-- **Qué se hizo:** se añadió una prueba de contrato que exige que la ruta de activación bajo cuenta figure en OpenAPI con `companies.activate`.
-- **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl company-management/company-management-infra -am -Dtest=OpenApiContractTest -Dsurefire.failIfNoSpecifiedTests=false test` → 3 pruebas, 2 fallidas: la operación ya existe en Spring pero falta en OpenAPI.
-- **Afectaciones:** solo prueba; quedan pendientes OpenAPI, matriz de permisos y la línea base de arquitectura. Se registra ERR-104.
+- **Qué se hizo:** OpenAPI y matriz declaran la activación desde la cuenta con el mismo permiso `companies.activate`; la línea base sube a 148 operaciones. La matriz aclara que `OWNER` y `MEMBER` son relaciones por empresa y usan el mismo login.
+- **Cómo se hizo:** `OpenApiContractTest` cubre la ruta generada, el contrato y permiso. **ROJO:** antes de documentar, 3 pruebas, 2 fallidas porque la operación faltaba. **VERDE:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl company-management/company-management-infra -am -Dtest=OpenApiContractTest -Dsurefire.failIfNoSpecifiedTests=false test` → 3/3. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-architecture -am -Dtest=ContractBaselineTest -Dsurefire.failIfNoSpecifiedTests=false test` → 1/1. La corrida de arquitectura sin `-am` falló por módulos del reactor no instalados; al incluir dependencias con `-am`, pasó.
+- **Afectaciones:** contrato OpenAPI pasa de 147 a 148 operaciones; se actualizan el documento Markdown de API, la matriz RBAC y la línea base. ERR-104 queda resuelto.
 
 ### ERR-104 · La ruta de activación por cuenta no figura en OpenAPI ni en la línea base de contratos
 
 - **De qué trata:** la API implementa la activación de una empresa desde una cuenta dueña, pero la especificación publicada y la matriz de contratos todavía solo describen la ruta por sesión de empresa.
 - **Cuándo se manifiesta:** al comparar OpenAPI generado con el YAML del repo; también falta una fila en la línea base de las operaciones documentadas.
-- **Cómo mitigarlo:** pendiente de la fase 4; mientras se resuelve, la ruta está implementada pero no declarada en el contrato.
-- **Estado:** ABIERTO.
+- **Cómo mitigarlo:** OpenAPI y la matriz documentan la ruta con `companies.activate`; la línea base la incluye entre las operaciones contractuales.
+- **Estado:** RESUELTO (BIT-215; OpenAPI 3/3 y línea base 1/1).
 
 ### ERR-103 · El enlace de invitación de personal no tenía una pantalla frontend para aceptarse
 

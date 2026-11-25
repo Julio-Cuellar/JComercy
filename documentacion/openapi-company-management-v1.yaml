@@ -540,6 +540,45 @@ paths:
         '422':
           $ref: '#/components/responses/UnprocessableContent'
       x-required-permission: companies.create
+  /api/v1/accounts/{publicAccountId}/companies/{targetCompanyId}/activation:
+    parameters:
+    - $ref: '#/components/parameters/PublicAccountId'
+    - name: targetCompanyId
+      in: path
+      required: true
+      description: Empresa que la cuenta dueña va a activar
+      schema:
+        type: string
+        example: com_01J8Z9X2Y3W4V5U6T7S8R9Q0P1
+    post:
+      tags:
+      - Companies
+      summary: Activar empresa desde la cuenta dueña
+      description: >-
+        Permite a la cuenta dueña activar su propia empresa mientras sigue en sesión de cuenta. La cuenta de la ruta
+        debe coincidir con la sesión y la empresa debe pertenecer a esa cuenta. No permite activar empresas ajenas.
+      operationId: activateOwnedCompanyFromAccount
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Empresa activada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LifecycleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+      x-required-permission: companies.activate
   /api/v1/companies/{publicCompanyId}:
     parameters:
     - $ref: '#/components/parameters/PublicCompanyId'

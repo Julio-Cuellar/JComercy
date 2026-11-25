@@ -171,6 +171,8 @@ Después del registro, el propietario podrá:
 
 El propietario no obtendrá permisos implícitos sobre empresas de otros propietarios ni sobre empresas futuras que no estén asociadas a su cuenta.
 
+La persona que crea una cuenta desde el login es la dueña de esa cuenta y de las empresas que registra. El personal se incorpora por invitación y recibe una membresía en una empresa; ambos perfiles usan el mismo inicio de sesión. La relación se determina por empresa: ser personal de un negocio no convierte a la persona en dueña de su cuenta ni de otras empresas.
+
 ## 9. Decisiones pendientes para revisión
 
 1. Si `Identity` crea primero al usuario y luego llama a este endpoint, o si un orquestador coordina ambos pasos.
@@ -593,6 +595,14 @@ El detalle incluirá las secciones pendientes sin revelar información sensible.
 ```http
 POST /api/v1/companies/{publicCompanyId}/activation
 ```
+
+La persona dueña también puede activarla mientras sigue en su sesión normal de cuenta:
+
+```http
+POST /api/v1/accounts/{publicAccountId}/companies/{targetCompanyId}/activation
+```
+
+Esta ruta exige el permiso `companies.activate`, verifica que `publicAccountId` corresponda a la cuenta de la sesión y que `targetCompanyId` pertenezca a ella. Responde `403` si la cuenta intenta activar una empresa ajena. La ruta por empresa se mantiene para quienes ya trabajan dentro de una sesión de empresa autorizada.
 
 ### 20.2 Validaciones
 

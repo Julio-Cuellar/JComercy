@@ -16,6 +16,8 @@ Este documento define la asignación de propiedad exclusiva de datos y contratos
 
 ## 2. Matriz de Contratos REST y Permisos (`x-required-permission`)
 
+La cuenta creada desde el enlace de registro del login pertenece a la persona dueña. El personal entra mediante invitación y recibe una membresía específica. Ambos inician sesión por `/api/v1/auth/login`; el acceso a cada empresa depende de la relación `OWNER` o `MEMBER` en esa empresa.
+
 | Dominio | Método | Ruta HTTP | Permiso Explícito (`x-required-permission`) | Alcance Mínimo | Módulo Propietario |
 |---|:---:|---|---|:---:|:---:|
 | **Registro** | `POST` | `/api/v1/accounts/registration` | `accounts.register` | `ACCOUNT` | Company Management |
@@ -23,6 +25,7 @@ Este documento define la asignación de propiedad exclusiva de datos y contratos
 | **Cuenta** | `PATCH` | `/api/v1/accounts/{publicAccountId}` | `accounts.update` | `ACCOUNT` | Company Management |
 | **Cuenta** | `GET` | `/api/v1/accounts/{publicAccountId}/companies` | `accounts.companies.read` | `ACCOUNT` | Company Management |
 | **Cuenta** | `POST` | `/api/v1/accounts/{publicAccountId}/companies` | `companies.create` | `ACCOUNT` | Company Management |
+| **Empresa propia** | `POST` | `/api/v1/accounts/{publicAccountId}/companies/{targetCompanyId}/activation` | `companies.activate` | `ACCOUNT` (dueña) | Company Management |
 | **Cuenta** | `POST` | `/api/v1/accounts/{publicAccountId}/deactivation-requests` | `accounts.deactivate` | `ACCOUNT` | Company Management |
 | **Cuenta** | `POST` | `/api/v1/accounts/{publicAccountId}/reactivation` | `accounts.reactivate` | `ACCOUNT` | Company Management |
 | **Cuenta** | `POST` | `/api/v1/accounts/{publicAccountId}/invitations` | `accounts.invitations.create` | `ACCOUNT` | Company Management |
