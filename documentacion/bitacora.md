@@ -2484,6 +2484,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl accounting/accounting-domain -am -Dtest=AccountingPeriodTest -Dsurefire.failIfNoSpecifiedTests=false test` → ROJO de compilación: aún no existe `AccountingPeriod`.
 - **Afectaciones:** será una regla del dominio contable y la aplicación evitará publicar asientos fuera de períodos abiertos.
 
+### BIT-242 · Catálogo contable y períodos (VERDE)
+
+- **Qué se hizo:** se implementaron los tipos de cuenta (activo, pasivo, capital, ingreso y gasto), validación de código y nombre, períodos con fechas válidas y consulta de pertenencia a período abierto.
+- **Cómo se hizo:** `Account`, `AccountType` y `AccountingPeriod`; `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl accounting/accounting-domain -am -Dtest='JournalEntryTest,AccountingPeriodTest' -Dsurefire.failIfNoSpecifiedTests=false test` → 4/4 pasan.
+- **Afectaciones:** la aplicación podrá validar asientos contra períodos; la persistencia y permisos siguen pendientes.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
