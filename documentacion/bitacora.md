@@ -2466,6 +2466,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** se reusaron los endpoints de ubicaciones, saldos y productos; el formulario agrega tipo y padre. `./docker-node.sh npm test -- --run src/warehouses/WarehousesView.test.tsx` → 5/5; `./docker-node.sh npm run build` → correcto; `./docker-node.sh npm run lint` → 0 avisos/errores.
 - **Afectaciones:** se amplían tipos REST frontend; la lectura de saldos/productos solo se consulta con `inventory.stock.read`; preferencias de presentación se guardan por `accountId` en localStorage.
 
+### BIT-239 · Dominio de asientos de doble partida (ROJO)
+
+- **Qué se hizo:** se establecieron pruebas del dominio contable: aceptar un asiento equilibrado con dimensión de sucursal y rechazar descuadres, importes negativos o una línea con debe y haber simultáneos.
+- **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl accounting/accounting-domain -am -Dtest=JournalEntryTest -Dsurefire.failIfNoSpecifiedTests=false test` → ROJO de compilación esperado: faltan `JournalEntry` y `JournalLine`. Se inició el módulo `accounting` con límites domain/application/infra.
+- **Afectaciones:** se crea un bounded context separado, registrado en Maven; las fases siguientes añadirán persistencia y API dentro de su propio esquema.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
