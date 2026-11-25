@@ -2552,6 +2552,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `documentacion/diseno-modulo-contabilidad.md`, `documentacion/estructura-base-jcomercy.md` y `documentacion/modelo-datos-warehouse.md`.
 - **Afectaciones:** fija la frontera entre `accounting` y el futuro `tax_mx_sat`; evita que operaciones manuales se presenten como cumplimiento fiscal. Las ubicaciones anteriores migran a `STORAGE`.
 
+### BIT-252 · Evitar períodos contables solapados (ROJO)
+
+- **Qué se hizo:** se amplió el journey real para exigir que la misma empresa no cree un período que se cruza en fechas con otro ya registrado.
+- **Cómo se hizo:** `AccountingLedgerIntegrationTest` → ROJO: una segunda ventana temporal solapada todavía se acepta con `201 Created`.
+- **Afectaciones:** un día contable debe pertenecer a un solo período para que cierre y consulta de pólizas no sean ambiguos.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.

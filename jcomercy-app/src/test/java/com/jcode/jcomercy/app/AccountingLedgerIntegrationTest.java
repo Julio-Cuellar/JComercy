@@ -39,6 +39,11 @@ class AccountingLedgerIntegrationTest {
      {"name":"Noviembre 2026","startDate":"2026-11-01","endDate":"2026-11-30"}
      """))
     .andExpect(status().isCreated());
+  mvc.perform(post("/api/v1/companies/{company}/accounting/periods", COMPANY).header("Authorization", token)
+    .contentType(MediaType.APPLICATION_JSON).content("""
+     {"name":"Período traslapado","startDate":"2026-11-15","endDate":"2026-12-15"}
+     """))
+    .andExpect(status().isBadRequest());
   var posted = mvc.perform(post("/api/v1/companies/{company}/accounting/entries", COMPANY).header("Authorization", token)
     .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON).content("""
      {"description":"Compra de insumos","date":"2026-11-25","currency":"MXN","lines":[
