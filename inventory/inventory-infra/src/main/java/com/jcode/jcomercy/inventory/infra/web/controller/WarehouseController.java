@@ -2,6 +2,7 @@ package com.jcode.jcomercy.inventory.infra.web.controller;
 
 import com.jcode.jcomercy.inventory.application.service.WarehouseApplicationService;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.LocationType;
+import com.jcode.jcomercy.inventory.domain.model.warehouse.LocationKind;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.WarehouseScope;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.WarehouseType;
 import com.jcode.jcomercy.inventory.infra.security.JwtAuthorizationService;
@@ -175,7 +176,7 @@ public class WarehouseController {
         }
         var location = service.createLocation(new WarehouseApplicationService.CreateLocationCommand(
                 warehouseId, request.parentLocationId(), request.code(), request.name(), request.type(),
-                request.capacity(), request.capacityUnitCode()));
+                request.capacity(), request.capacityUnitCode(), request.kind()));
         log.info("Ubicación creada locationId={} warehouseId={}", location.publicLocationId(), warehouseId);
         return ResponseEntity.created(URI.create("/api/v1/locations/" + location.publicLocationId())).body(location);
     }
@@ -231,7 +232,8 @@ public class WarehouseController {
             String name,
             @NotNull LocationType type,
             java.math.BigDecimal capacity,
-            String capacityUnitCode) {
+            String capacityUnitCode,
+            LocationKind kind) {
     }
 
     private static String actor(Authentication authentication) {

@@ -5,6 +5,7 @@ import com.jcode.jcomercy.inventory.domain.model.warehouse.Warehouse;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.WarehouseBranchAccess;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.WarehouseLocation;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.WarehouseScope;
+import com.jcode.jcomercy.inventory.domain.model.warehouse.LocationKind;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.WarehouseStatus;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.WarehouseType;
 import com.jcode.jcomercy.inventory.domain.port.WarehouseBranchAccessRepositoryPort;
@@ -175,16 +176,22 @@ public class WarehouseApplicationService {
                     command.warehouseId(), command.capacityUnitCode());
             throw new InventoryApplicationException("capacityUnitCode does not reference an active unit");
         }
-        if (command.parentLocationId() != null && locationRepository.findByWarehouseId(command.warehouseId()).stream()
-                .noneMatch(location -> location.id().equals(command.parentLocationId()))) {
+        var warehouseLocations = locationRepository.findByWarehouseId(command.warehouseId());
+        var parent = command.parentLocationId() == null ? null : warehouseLocations.stream()
+                .filter(location -> location.id().equals(command.parentLocationId())).findFirst().orElse(null);
+        if (command.parentLocationId() != null && parent == null) {
             log.warn("Creación de ubicación rechazada: padre fuera del almacén warehouseId={} parentLocationId={}",
                     command.warehouseId(), command.parentLocationId());
             throw new InventoryApplicationException("parent location does not belong to warehouse");
         }
+        if (parent != null && !parent.kind().canContainChildren()) {
+            throw new InventoryApplicationException("parent location cannot contain child locations");
+        }
+        var kind = command.kind() == null ? LocationKind.STORAGE : command.kind();
         var saved = locationRepository.save(new WarehouseLocation(UUID.randomUUID(), UUID.randomUUID(), command.warehouseId(),
                 command.parentLocationId(), command.code(), command.name(), command.type(),
                 com.jcode.jcomercy.inventory.domain.model.warehouse.LocationStatus.ACTIVE,
-                command.capacity(), command.capacityUnitCode()));
+                command.capacity(), command.capacityUnitCode(), kind));
         log.info("Ubicación persistida id={} publicLocationId={} warehouseId={}", saved.id(), saved.publicLocationId(), saved.warehouseId());
         return saved;
     }
@@ -218,6 +225,11 @@ public class WarehouseApplicationService {
 
     public record CreateLocationCommand(UUID warehouseId, UUID parentLocationId, String code, String name,
                                        com.jcode.jcomercy.inventory.domain.model.warehouse.LocationType type,
-                                       BigDecimal capacity, String capacityUnitCode) {
+                                       BigDecimal capacity, String capacityUnitCode, LocationKind kind) {
+        public CreateLocationCommand(UUID warehouseId, UUID parentLocationId, String code, String name,
+                                     com.jcode.jcomercy.inventory.domain.model.warehouse.LocationType type,
+                                     BigDecimal capacity, String capacityUnitCode) {
+            this(warehouseId, parentLocationId, code, name, type, capacity, capacityUnitCode, LocationKind.STORAGE);
+        }
     }
 }

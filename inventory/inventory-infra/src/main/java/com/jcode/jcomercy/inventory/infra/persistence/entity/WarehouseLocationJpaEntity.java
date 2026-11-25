@@ -2,6 +2,7 @@ package com.jcode.jcomercy.inventory.infra.persistence.entity;
 
 import com.jcode.jcomercy.inventory.domain.model.warehouse.LocationStatus;
 import com.jcode.jcomercy.inventory.domain.model.warehouse.LocationType;
+import com.jcode.jcomercy.inventory.domain.model.warehouse.LocationKind;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -39,6 +40,10 @@ public class WarehouseLocationJpaEntity {
     private LocationType type;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "location_kind", nullable = false, length = 20)
+    private LocationKind kind;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private LocationStatus status;
 
@@ -53,7 +58,7 @@ public class WarehouseLocationJpaEntity {
 
     public WarehouseLocationJpaEntity(UUID id, UUID publicLocationId, UUID warehouseId, UUID parentLocationId,
                                       String code, String name, LocationType type, LocationStatus status,
-                                      BigDecimal capacity, String capacityUnitCode) {
+                                      BigDecimal capacity, String capacityUnitCode, LocationKind kind) {
         this.id = id;
         this.publicLocationId = publicLocationId;
         this.warehouseId = warehouseId;
@@ -61,6 +66,7 @@ public class WarehouseLocationJpaEntity {
         this.code = code;
         this.name = name;
         this.type = type;
+        this.kind = kind;
         this.status = status;
         this.capacity = capacity;
         this.capacityUnitCode = capacityUnitCode;
@@ -74,6 +80,7 @@ public class WarehouseLocationJpaEntity {
     public LocationStatus getStatus() { return status; }
     public String getName() { return name; }
     public LocationType getType() { return type; }
+    public LocationKind getKind() { return kind; }
     public BigDecimal getCapacity() { return capacity; }
     public String getCapacityUnitCode() { return capacityUnitCode; }
 }

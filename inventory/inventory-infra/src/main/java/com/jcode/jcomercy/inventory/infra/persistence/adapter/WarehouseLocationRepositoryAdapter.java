@@ -56,11 +56,11 @@ public class WarehouseLocationRepositoryAdapter implements WarehouseLocationRepo
 
     private WarehouseLocationJpaEntity toEntity(WarehouseLocation l) {
         return new WarehouseLocationJpaEntity(l.id(), l.publicLocationId(), l.warehouseId(), l.parentLocationId(),
-                l.code(), l.name(), l.type(), l.status(), l.capacity(), l.capacityUnitCode());
+                l.code(), l.name(), l.type(), l.status(), l.capacity(), l.capacityUnitCode(), l.kind());
     }
 
     private WarehouseLocation toDomain(WarehouseLocationJpaEntity l) {
         return new WarehouseLocation(l.getId(), l.getPublicLocationId(), l.getWarehouseId(), l.getParentLocationId(),
-                l.getCode(), l.getName(), l.getType(), l.getStatus(), l.getCapacity(), l.getCapacityUnitCode());
+                l.getCode(), l.getName(), l.getType(), l.getStatus(), l.getCapacity(), l.getCapacityUnitCode(), l.getKind());
     }
 }

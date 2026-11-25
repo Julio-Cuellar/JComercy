@@ -2448,6 +2448,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl inventory/inventory-infra -am -Dtest=WarehouseLocationListIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → ROJO: el API devuelve `STORAGE` para una sección solicitada como `SECTION`.
 - **Afectaciones:** contrato REST y persistencia de `warehouse_location`; la migración debe asignar `STORAGE` a datos previos.
 
+### BIT-236 · Persistencia de tipo físico de ubicación (VERDE)
+
+- **Qué se hizo:** las ubicaciones aceptan `kind` en el API, se persiste en `inventory.warehouse_location.location_kind` y una migración deja los registros existentes en `STORAGE`. Los nodos terminales solo aceptan existencias; no se permite crear hijos debajo de un nodo terminal.
+- **Cómo se hizo:** se amplió dominio, servicio, entidad, adaptador y controlador; se agregó V013. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl inventory/inventory-infra -am -Dtest=WarehouseLocationListIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 8/8 pasan, incluido el journey persistir/leer.
+- **Afectaciones:** se agrega el campo REST `kind` con default `STORAGE`; esquema actualizado de forma compatible. Los formularios anteriores siguen creando ubicaciones de almacenamiento.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
