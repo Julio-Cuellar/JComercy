@@ -2472,6 +2472,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl accounting/accounting-domain -am -Dtest=JournalEntryTest -Dsurefire.failIfNoSpecifiedTests=false test` → ROJO de compilación esperado: faltan `JournalEntry` y `JournalLine`. Se inició el módulo `accounting` con límites domain/application/infra.
 - **Afectaciones:** se crea un bounded context separado, registrado en Maven; las fases siguientes añadirán persistencia y API dentro de su propio esquema.
 
+### BIT-240 · Dominio de asientos de doble partida (VERDE)
+
+- **Qué se hizo:** se añadieron líneas de asiento con sucursal opcional y validación de debe/haber, además del agregado que calcula totales y rechaza asientos descuadrados.
+- **Cómo se hizo:** `JournalLine` y `JournalEntry` quedan en accounting-domain; `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl accounting/accounting-domain -am -Dtest=JournalEntryTest -Dsurefire.failIfNoSpecifiedTests=false test` → 3/3 pasan.
+- **Afectaciones:** la base de reglas contables no depende de Spring ni de infraestructura. La fecha no valida aún el período; se agrega en la aplicación.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
