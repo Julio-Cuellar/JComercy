@@ -147,6 +147,12 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 4 pruebas pasan y 1 falla porque el encabezado principal aún dice «Contabilidad».
 - **Afectaciones:** test solamente; verifica que cada ruta contable sea una página reconocible y no repita el título general del módulo.
 
+### BIT-275 · RED de navegación desde la lista de almacenes
+
+- **Qué se hizo:** se añadieron pruebas de integración para abrir el detalle desde el nombre del almacén y desde «Ver almacén» dentro de la aplicación completa.
+- **Cómo se hizo:** `./docker-node.sh npm test -- --run src/App.test.tsx -t 'abre el detalle al pulsar'` → 2 pruebas fallan: los controles aparecen, pero no se muestra «Estructura del almacén» porque la ruta no cambia. La vista aislada ya cubría el callback; faltaba probar que `App` lo conectara.
+- **Afectaciones:** solo pruebas de navegación; reproduce el clic sin efecto reportado y deja producción sin cambios en este checkpoint RED.
+
 ### BIT-274 · Evidencia integral de TDD para experiencia comercial
 
 - **Qué se hizo:** se consolidó el resultado de las etapas de almacenes, punto de venta y navegación contable, junto con investigación de productos del mercado, verificaciones y límites de alcance.

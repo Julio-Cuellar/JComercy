@@ -17,6 +17,7 @@ const companyAccess = [{ publicCompanyId: 'company_1', tradeName: 'Pan del Centr
 function mockBackend(selectedCompanyToken = companyToken, options: {
   branches?: { publicBranchId: string; name: string }[]
   warehousesByBranch?: Record<string, { id: string; companyId: string; scope: string; branchId: string | null; code: string; name: string; status: string }[]>
+  companyWarehouses?: { id: string; companyId: string; scope: string; branchId: string | null; code: string; name: string; status: string }[]
 } = {}) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
     const path = new URL(String(input), window.location.origin).pathname
@@ -38,7 +39,8 @@ function mockBackend(selectedCompanyToken = companyToken, options: {
       },
     })
     if (path.endsWith('/companies/company_1/products')) return jsonResponse([])
-    if (path.endsWith('/companies/company_1/warehouses')) return jsonResponse([])
+    if (path.endsWith('/companies/company_1/warehouses')) return jsonResponse(options.companyWarehouses ?? [])
+    if (path.endsWith('/warehouses/warehouse-1/locations')) return jsonResponse([])
     if (path.endsWith('/companies/company_1/stock/availability')) return jsonResponse([])
     if (path.endsWith('/companies/company_1/prices')) return jsonResponse([])
     if (path.endsWith('/branches/branch_1/warehouses')) return jsonResponse(options.warehousesByBranch?.branch_1 ?? [])
@@ -127,6 +129,22 @@ describe('aplicación', () => {
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'No tienes acceso a esto' })).toBeVisible())
     expect(screen.getByText('Pide acceso a quien administra la cuenta.')).toBeVisible()
+  })
+
+  it.each([
+    ['el nombre del almacén', 'Almacén Matriz'],
+    ['la acción Ver almacén', 'Ver almacén Almacén Matriz'],
+  ])('abre el detalle al pulsar %s', async (_description, buttonName) => {
+    mockBackend(companyWarehousesReadToken, {
+      companyWarehouses: [{ id: 'warehouse-1', companyId: 'company_1', scope: 'COMPANY_SHARED', branchId: null, code: 'ALM-1', name: 'Almacén Matriz', status: 'ACTIVE' }],
+    })
+    render(<App />)
+    const user = await enterCompany()
+    await user.click(screen.getAllByRole('button', { name: 'Almacenes' })[0])
+    expect(await screen.findByRole('button', { name: buttonName })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: buttonName }))
+    expect(await screen.findByRole('heading', { name: 'Estructura del almacén' })).toBeVisible()
+    expect(window.location.pathname).toBe('/almacenes/warehouse-1')
   })
 
   it('muestra inventario y respeta el permiso de consulta', async () => {
