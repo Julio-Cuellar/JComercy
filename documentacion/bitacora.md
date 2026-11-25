@@ -117,6 +117,12 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** RED en BIT-266; GREEN: `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 3/3 pasan; `./docker-node.sh npm run build` exitoso; `./docker-node.sh npm run lint` → 0 advertencias y 0 errores.
 - **Afectaciones:** se consume `GET /reports/general-ledger`; no se agregaron dependencias ni cambió el contrato backend. Las gráficas representan los mismos valores contables del período consultado.
 
+### BIT-268 · RED de cierre de períodos contables
+
+- **Qué se hizo:** se agregó una prueba que espera que personal autorizado cierre un período abierto desde la pantalla de períodos.
+- **Cómo se hizo:** `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 3 pruebas pasan y 1 falla por no encontrar la acción «Cerrar período Noviembre 2026».
+- **Afectaciones:** prueba únicamente; el backend ya tiene el endpoint de cierre y bloquea asientos del período cerrado. La vista aún no lo exponía.
+
 ---
 
 ## 2026-11-02

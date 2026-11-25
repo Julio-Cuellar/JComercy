@@ -73,4 +73,25 @@ describe('AccountingView', () => {
     expect(screen.getByText('Activos: $80.00 MXN')).toBeVisible()
     expect(screen.getByText('Pasivos: $20.00 MXN')).toBeVisible()
   })
+
+  it('permite cerrar un período abierto y actualiza su estado', async () => {
+    let closed = false
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/accounts') || url.endsWith('/entries') || url.includes('/trial-balance') || url.endsWith('/account-mappings')) return Response.json([])
+      if (url.endsWith('/periods/period-1/close') && init?.method === 'POST') { closed = true; return new Response(null, { status: 204 }) }
+      if (url.endsWith('/periods')) return Response.json([{ id: 'period-1', name: 'Noviembre 2026', startDate: '2026-11-01', endDate: '2026-11-30', closed }])
+      if (url.includes('/balance-sheet')) return Response.json({ assets: 0, liabilities: 0, equity: 0, liabilitiesAndEquity: 0 })
+      if (url.includes('/income-statement')) return Response.json({ income: 0, expenses: 0, netResult: 0 })
+      throw new Error(`Ruta inesperada: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const runCompany = <T,>(request: (current: CompanySession) => Promise<T>) => request(session)
+    const user = userEvent.setup()
+    render(<AccountingView session={session} runCompany={runCompany} canManage canRead section="contabilidadPeriodos" />)
+    await user.click(await screen.findByRole('button', { name: 'Cerrar período Noviembre 2026' }))
+
+    expect(await screen.findByText('Cerrado')).toBeVisible()
+    expect(fetcher.mock.calls.some(([url, init]) => String(url).endsWith('/periods/period-1/close') && init?.method === 'POST')).toBe(true)
+  })
 })
