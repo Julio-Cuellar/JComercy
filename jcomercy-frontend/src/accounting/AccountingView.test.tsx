@@ -51,6 +51,7 @@ describe('AccountingView', () => {
     const runCompany = <T,>(request: (current: CompanySession) => Promise<T>) => request(session)
     const user = userEvent.setup()
     render(<AccountingView session={session} runCompany={runCompany} canManage canRead section="contabilidadMayor" />)
+    expect(screen.getByRole('heading', { name: 'Libro mayor', level: 1 })).toBeVisible()
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Cuenta del libro mayor' }), '1100')
 
     expect(await screen.findByText('Saldo: $10.00 MXN')).toBeVisible()

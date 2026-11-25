@@ -141,6 +141,12 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** RED en BIT-270; GREEN: prueba contable dirigida → 5/5; build exitoso; lint → 0 advertencias y 0 errores. La operación usa una clave de idempotencia estable durante reintentos y `POST /entries/{entryId}/reverse`.
 - **Afectaciones:** aprovecha la API existente que mantiene historial y revierte en el backend; no borra movimientos ni afecta otras cuentas.
 
+### BIT-272 · RED de títulos propios por sección contable
+
+- **Qué se hizo:** se añadió una comprobación para que la página de Libro mayor se identifique en el título principal con el nombre de esa sección.
+- **Cómo se hizo:** `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 4 pruebas pasan y 1 falla porque el encabezado principal aún dice «Contabilidad».
+- **Afectaciones:** test solamente; verifica que cada ruta contable sea una página reconocible y no repita el título general del módulo.
+
 ---
 
 ## 2026-11-02
