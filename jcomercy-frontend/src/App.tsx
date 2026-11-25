@@ -26,6 +26,7 @@ import { InventoryView } from './inventory/InventoryView'
 import { PointOfSaleView } from './pos/PointOfSaleView'
 import { SalesView } from './sales/SalesView'
 import { CompanySettingsView } from './settings/CompanySettingsView'
+import { AccountingView } from './accounting/AccountingView'
 import './App.css'
 
 const fetcher = (input: RequestInfo | URL, init?: RequestInit) => window.fetch(input, init)
@@ -286,6 +287,8 @@ function App() {
             canCancel={can(currentSession, 'sales.cancel')}
           />
         )
+      case 'contabilidad':
+        return <AccountingView session={currentSession} runCompany={runCompany} canManage={can(currentSession, 'accounting.manage')} canRead={can(currentSession, 'accounting.read')} />
       case 'configuracion':
         return <CompanySettingsView session={currentSession} branchId={branchId} />
       default:
@@ -413,6 +416,7 @@ function menuItemsLabel(route: AppRoute) {
       inventario: 'Inventario',
       vender: 'Punto de venta',
       ventas: 'Ventas',
+      contabilidad: 'Contabilidad',
       configuracion: 'Configuración',
     } as const
   )[route]

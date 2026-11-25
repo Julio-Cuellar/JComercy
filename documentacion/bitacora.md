@@ -2540,6 +2540,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo mitigarlo:** publicar siempre el reverso en un período abierto. **Resuelto:** balanza, balance general, estado de resultados y mayor consideran todos los asientos publicados, incluso si su original está marcado `REVERSED`; integración confirma que el neto se conserva (BIT-249).
 - **Estado:** RESUELTO (BIT-249).
 
+### BIT-250 · Navegación y pantalla contable (VERDE)
+
+- **Qué se hizo:** se habilitó «Contabilidad» con permiso `accounting.read`; su vista permite crear cuentas, períodos y asientos con varias líneas y dimensión sucursal; consultar balanza y estados financieros; y configurar equivalencias. Los códigos se usan solo para identificadores, con tablas desplazables en móvil.
+- **Cómo se hizo:** se añadieron funciones de API, pantalla y rutas; `./docker-node.sh npm test -- --run src/app/routes.test.ts src/accounting/AccountingView.test.tsx` → 4/4; `./docker-node.sh npm run build` → correcto; `./docker-node.sh npm run lint` → 0 avisos/errores.
+- **Afectaciones:** la navegación y acceso directo respetan permisos; los formularios esperan al menos dos cuentas activas y un período abierto para publicar.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.

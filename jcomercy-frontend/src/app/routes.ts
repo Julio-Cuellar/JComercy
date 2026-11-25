@@ -1,6 +1,6 @@
 import { can, type Session } from '../auth/session'
 
-export type AppRoute = 'inicio' | 'productos' | 'almacenes' | 'inventario' | 'vender' | 'ventas' | 'configuracion'
+export type AppRoute = 'inicio' | 'productos' | 'almacenes' | 'inventario' | 'vender' | 'ventas' | 'contabilidad' | 'configuracion'
 
 export const routePermissions: Record<Exclude<AppRoute, 'inicio'>, string> = {
   productos: 'inventory.products.read',
@@ -8,6 +8,7 @@ export const routePermissions: Record<Exclude<AppRoute, 'inicio'>, string> = {
   inventario: 'inventory.stock.read',
   vender: 'sales.create',
   ventas: 'sales.read',
+  contabilidad: 'accounting.read',
   configuracion: 'companies.read',
 }
 
@@ -18,6 +19,7 @@ export const menuItems: { route: AppRoute; label: string }[] = [
   { route: 'inventario', label: 'Inventario' },
   { route: 'vender', label: 'Punto de venta' },
   { route: 'ventas', label: 'Ventas' },
+  { route: 'contabilidad', label: 'Contabilidad' },
   { route: 'configuracion', label: 'Configuración' },
 ]
 

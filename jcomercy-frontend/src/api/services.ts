@@ -4,6 +4,7 @@ export const services = {
   cm: API_BASE,
   inv: API_BASE,
   sales: API_BASE,
+  accounting: API_BASE,
 } as const
 
 export type Service = keyof typeof services
