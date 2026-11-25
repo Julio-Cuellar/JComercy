@@ -76,6 +76,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-108 | El alta de empresa no crea una matriz y la dueña entra sin sucursal operativa | RESUELTO (BIT-221) |
 | ERR-109 | No hay configuración visible de empresa ni de sucursales | RESUELTO (BIT-228) |
 | ERR-110 | El registro no pregunta si la matriz tiene almacén propio | RESUELTO (BIT-223) |
+| ERR-111 | Los informes contables omitían el asiento original tras revertirlo | RESUELTO (BIT-249) |
 
 ---
 
@@ -2525,6 +2526,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Qué se hizo:** el journey ahora exige que un reverso deje el asiento original señalado como revertido, conserve ambos movimientos históricos y netee el balance general a cero.
 - **Cómo se hizo:** repetición de `AccountingLedgerIntegrationTest` → ROJO en balanza: el informe omitía el asiento original al marcarlo `REVERSED`.
 - **Afectaciones:** los informes deben sumar publicaciones históricas independientemente de que estén revertidas; su estado sirve para explicar el historial, no para borrar el efecto original.
+
+### BIT-249 · Informes, equivalencias y reversos contables (VERDE)
+
+- **Qué se hizo:** se agregaron equivalencias de cuenta, mayor por cuenta, balance general, estado de resultados y reversos. Las pólizas originales y sus reversos se incluyen en los informes, para conservar el historial y su efecto neto.
+- **Cómo se hizo:** migración V002 para equivalencias; API protegida por empresa/permisos; reverso transaccional con póliza compensatoria. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest='AccountingControllerTest,AccountingLedgerIntegrationTest,JournalEntryTest,AccountingPeriodTest' -Dsurefire.failIfNoSpecifiedTests=false test` → BUILD SUCCESS, incluye el recorrido real H2, migraciones V001/V002, informes y reversal.
+- **Afectaciones:** `REVERSED` identifica el origen corregido pero no elimina sus líneas de los libros; se publica un contraasiento para que el impacto neto sea cero.
+
+### ERR-111 · Los informes omitían el asiento original tras revertirlo
+
+- **De qué trata:** al marcar el asiento original como `REVERSED`, las consultas de reportes filtraban solo `POSTED`, y dejaban fuera las líneas del original.
+- **Cuándo se manifiesta:** al revertir una póliza y luego consultar balanza o balance general: el reporte reflejaba únicamente el contraasiento.
+- **Cómo mitigarlo:** publicar siempre el reverso en un período abierto. **Resuelto:** balanza, balance general, estado de resultados y mayor consideran todos los asientos publicados, incluso si su original está marcado `REVERSED`; integración confirma que el neto se conserva (BIT-249).
+- **Estado:** RESUELTO (BIT-249).
 
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 

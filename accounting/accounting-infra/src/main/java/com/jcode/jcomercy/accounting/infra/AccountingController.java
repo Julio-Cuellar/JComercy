@@ -6,6 +6,7 @@ import com.jcode.jcomercy.accounting.domain.model.AccountingPeriod;
 import com.jcode.jcomercy.accounting.domain.model.JournalEntry;
 import com.jcode.jcomercy.accounting.domain.model.JournalLine;
 import com.jcode.jcomercy.resourcesecurity.JwtContext;
+import com.jcode.jcomercy.core.authorization.Permissions;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -37,6 +38,16 @@ public class AccountingController {
   try { return ResponseEntity.status(HttpStatus.CREATED).body(service.createAccount(new Account(companyId, request.code(), request.name(), request.type(), true))); }
   catch (DataIntegrityViolationException e) { return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Ya existe una cuenta con ese código.")); }
   catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+ }
+ @GetMapping("/account-mappings") public ResponseEntity<?> mappings(@PathVariable String companyId, Authentication auth) {
+  var denied = authorize(companyId, auth, "accounting.read"); if (denied != null) return denied;
+  return ResponseEntity.ok(service.mappings(companyId));
+ }
+ @PutMapping("/account-mappings") public ResponseEntity<?> mapAccount(@PathVariable String companyId, @Valid @RequestBody MappingRequest request, Authentication auth) {
+  var denied = authorize(companyId, auth, "accounting.manage"); if (denied != null) return denied;
+  try { service.mapAccount(companyId,request.purpose(),request.accountCode(),JwtContext.from(auth).accountId()); return ResponseEntity.noContent().build(); }
+  catch (DataIntegrityViolationException e) { return ResponseEntity.badRequest().body(Map.of("message","Elige una cuenta activa de esta empresa.")); }
+  catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("message",e.getMessage())); }
  }
  @GetMapping("/periods") public ResponseEntity<?> periods(@PathVariable String companyId, Authentication auth) {
   var denied = authorize(companyId, auth, "accounting.read"); if (denied != null) return denied;
@@ -76,6 +87,27 @@ public class AccountingController {
   try { return ResponseEntity.ok(service.trialBalance(companyId, from, to)); }
   catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
  }
+ @GetMapping("/reports/balance-sheet") public ResponseEntity<?> balanceSheet(@PathVariable String companyId, @RequestParam LocalDate asOf, Authentication auth) {
+  var denied = authorize(companyId, auth, "accounting.read"); if (denied != null) return denied;
+  return ResponseEntity.ok(service.balanceSheet(companyId, asOf));
+ }
+ @GetMapping("/reports/income-statement") public ResponseEntity<?> incomeStatement(@PathVariable String companyId, @RequestParam LocalDate from, @RequestParam LocalDate to, Authentication auth) {
+  var denied = authorize(companyId, auth, "accounting.read"); if (denied != null) return denied;
+  try { return ResponseEntity.ok(service.incomeStatement(companyId, from, to)); }
+  catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+ }
+ @GetMapping("/reports/general-ledger") public ResponseEntity<?> generalLedger(@PathVariable String companyId, @RequestParam String accountCode,
+     @RequestParam LocalDate from, @RequestParam LocalDate to, Authentication auth) {
+  var denied = authorize(companyId, auth, "accounting.read"); if (denied != null) return denied;
+  try { return ResponseEntity.ok(service.generalLedger(companyId,accountCode,from,to)); }
+  catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("message",e.getMessage())); }
+ }
+ @PostMapping("/entries/{entryId}/reverse") public ResponseEntity<?> reverse(@PathVariable String companyId, @PathVariable UUID entryId,
+     @RequestHeader("Idempotency-Key") String key, @Valid @RequestBody ReverseRequest request, Authentication auth) {
+  var denied = authorize(companyId, auth, "accounting.manage"); if (denied != null) return denied;
+  try { return ResponseEntity.status(HttpStatus.CREATED).body(service.reverse(companyId, JwtContext.from(auth).accountId(), key, entryId, request.date())); }
+  catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(Map.of("message", e.getMessage())); }
+ }
 
  private ResponseEntity<?> authorize(String companyId, Authentication auth, String permission) {
   var context = JwtContext.from(auth);
@@ -84,12 +116,12 @@ public class AccountingController {
  }
  private boolean allowed(Authentication auth, String permission) {
   if (auth == null) return false;
-  String expected = "PERM_" + permission.toUpperCase().replace('.', '_');
-  String manage = "PERM_ACCOUNTING_MANAGE";
   return auth.getAuthorities().stream().anyMatch(granted -> {
    String authority = granted.getAuthority();
-   return authority.equals("*") || authority.equals(permission) || authority.equals(expected)
-      || (permission.endsWith(".read") && authority.equals(manage));
+   if (!authority.startsWith("PERM_")) return false;
+   String grantedPermission = authority.substring("PERM_".length()).toLowerCase();
+   return Permissions.matches(grantedPermission, permission)
+      || (permission.endsWith(".read") && Permissions.matches(grantedPermission, "accounting.manage"));
   });
  }
 
@@ -100,4 +132,7 @@ public class AccountingController {
     @NotBlank @Pattern(regexp="[A-Z]{3}") String currency, @NotNull @Size(min=2) List<@Valid LineRequest> lines) { }
  public record LineRequest(@NotBlank String accountCode, @Size(max=100) String branchId,
                            @NotNull BigDecimal debit, @NotNull BigDecimal credit) { }
+ public record ReverseRequest(@NotNull LocalDate date) { }
+ public record MappingRequest(@NotBlank @Pattern(regexp="CASH|SALES_INCOME|INVENTORY_ASSET|COGS|ACCOUNTS_RECEIVABLE|ACCOUNTS_PAYABLE|EQUITY") String purpose,
+                              @NotBlank String accountCode) { }
 }

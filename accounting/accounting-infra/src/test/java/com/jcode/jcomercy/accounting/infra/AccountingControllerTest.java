@@ -19,7 +19,7 @@ class AccountingControllerTest {
  @BeforeEach void setUp() {
   service = mock(AccountingLedgerService.class);
   mvc = standaloneSetup(new AccountingController(service)).build();
-  owner = new UsernamePasswordAuthenticationToken("owner-1", "", List.of(new SimpleGrantedAuthority("PERM_ACCOUNTING_MANAGE")));
+  owner = new UsernamePasswordAuthenticationToken("owner-1", "", List.of(new SimpleGrantedAuthority("PERM_accounting.manage")));
   owner.setDetails(new JwtContext("owner-1", List.of("company-1"), List.of("branch-1")));
  }
  @Test void aCompanyCannotPostAnEntryWithUnbalancedAmounts() throws Exception {

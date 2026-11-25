@@ -31,6 +31,9 @@ class AccountingLedgerIntegrationTest {
   String token = token();
   createAccount(token, "1100", "Caja", "ASSET");
   createAccount(token, "2100", "Proveedores", "LIABILITY");
+  mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/companies/{company}/accounting/account-mappings", COMPANY)
+    .header("Authorization", token).contentType(MediaType.APPLICATION_JSON).content("{\"purpose\":\"CASH\",\"accountCode\":\"1100\"}"))
+    .andExpect(status().isNoContent());
   mvc.perform(post("/api/v1/companies/{company}/accounting/periods", COMPANY).header("Authorization", token)
     .contentType(MediaType.APPLICATION_JSON).content("""
      {"name":"Noviembre 2026","startDate":"2026-11-01","endDate":"2026-11-30"}
@@ -64,6 +67,11 @@ class AccountingLedgerIntegrationTest {
   mvc.perform(get("/api/v1/companies/{company}/accounting/reports/balance-sheet?asOf=2026-11-30", COMPANY)
     .header("Authorization", token)).andExpect(status().isOk()).andExpect(jsonPath("$.assets").value(0.0))
     .andExpect(jsonPath("$.liabilities").value(0.0));
+  mvc.perform(get("/api/v1/companies/{company}/accounting/account-mappings", COMPANY).header("Authorization", token))
+    .andExpect(status().isOk()).andExpect(jsonPath("$[0].accountCode").value("1100"));
+  mvc.perform(get("/api/v1/companies/{company}/accounting/reports/general-ledger?accountCode=1100&from=2026-11-01&to=2026-11-30", COMPANY)
+    .header("Authorization", token)).andExpect(status().isOk()).andExpect(jsonPath("$", org.hamcrest.Matchers.hasSize(2)))
+    .andExpect(jsonPath("$[1].balance").value(0.0));
  }
 
  private void createAccount(String token, String code, String name, String type) throws Exception {
