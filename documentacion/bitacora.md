@@ -78,6 +78,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-110 | El registro no pregunta si la matriz tiene almacén propio | RESUELTO (BIT-223) |
 | ERR-111 | Los informes contables omitían el asiento original tras revertirlo | RESUELTO (BIT-249) |
 | ERR-112 | La empresa podía crear períodos contables que se solapan en fechas | RESUELTO (BIT-253) |
+| ERR-113 | El nuevo API contable no estaba declarado en OpenAPI | ABIERTO (BIT-255) |
 
 ---
 
@@ -2570,6 +2571,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Qué se hizo:** la prueba del mapa de servicios frontend incluye la API `accounting` y confirma que conserva la ruta relativa en el mismo origen.
 - **Cómo se hizo:** ajuste de `src/api/services.test.ts` tras incorporar el módulo nuevo al mapa común de servicios.
 - **Afectaciones:** fija el contrato de encaminamiento API para el módulo contable.
+
+### BIT-255 · Contrato del monolito para accounting (ROJO)
+
+- **Qué se hizo:** se actualizaron las pruebas arquitectónicas para exigir cuatro esquemas y 14 operaciones contables incluidas en OpenAPI.
+- **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest='MonolithSmokeIntegrationTest,ContractAcrossTheMonolithIntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false test` → Monolith smoke 6/6; contrato falla porque no existe `static/openapi-accounting-v1.yaml`.
+- **Afectaciones:** la implementación contable requiere el mismo contrato verificable que el resto de módulos antes de completar la verificación final.
 
 ### ERR-112 · La empresa podía crear períodos contables que se solapan
 

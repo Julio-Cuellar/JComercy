@@ -54,12 +54,12 @@ class MonolithSmokeIntegrationTest {
     @Autowired private List<CorsConfigurationSource> corsSources;
 
     @Test
-    @DisplayName("El contexto carga los tres módulos: tres migraciones, una cadena de seguridad, un CORS y ventas hablando en proceso")
+    @DisplayName("El contexto carga cuatro módulos: cuatro esquemas, una cadena de seguridad, un CORS y ventas hablando en proceso")
     void theContextHasTheThreeModulesAndOneSecurityChain() {
-        assertThat(flyways).hasSize(3);
+        assertThat(flyways).hasSize(4);
         assertThat(jdbc.queryForObject(
-            "select count(distinct lower(schema_name)) from information_schema.schemata where lower(schema_name) in ('company_management','inventory','sales')",
-            Integer.class)).isEqualTo(3);
+            "select count(distinct lower(schema_name)) from information_schema.schemata where lower(schema_name) in ('company_management','inventory','sales','accounting')",
+            Integer.class)).isEqualTo(4);
         assertThat(chains).hasSize(1);
         assertThat(corsSources).filteredOn(source -> source instanceof org.springframework.web.cors.UrlBasedCorsConfigurationSource)
             .hasSize(1);

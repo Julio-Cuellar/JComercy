@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /**
- * Las 149 operaciones de los tres contratos OpenAPI y las que de verdad se implementan (80) viven ahora en una sola aplicación.
+ * Las operaciones de los cuatro contratos OpenAPI viven ahora en una sola aplicación.
  * Esta prueba comprueba que lo que se sirve está declarado, que no se perdió ninguna y que ventas pide su permiso contractual.
  */
 @SpringBootTest
@@ -34,13 +34,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 class ContractAcrossTheMonolithIntegrationTest {
 
     private static final List<String> CONTRACTS = List.of("static/openapi-company-management-v1.yaml",
-        "static/openapi-inventory-v1.yaml", "static/openapi-sales-v1.yaml");
+        "static/openapi-inventory-v1.yaml", "static/openapi-sales-v1.yaml", "static/openapi-accounting-v1.yaml");
 
     @Autowired private RequestMappingHandlerMapping mappings;
     @Autowired private MockMvc mockMvc;
 
     @Test
-    @DisplayName("Todo lo que la aplicación única sirve está en los contratos, y sirve las 80 operaciones que los módulos implementan")
+    @DisplayName("Todo lo que la aplicación única sirve está en los contratos y conserva sus operaciones")
     void everythingServedIsInTheContractsAndNothingWasLost() throws IOException {
         Set<String> contract = contractOperations();
         Set<String> served = new TreeSet<>();
@@ -54,10 +54,10 @@ class ContractAcrossTheMonolithIntegrationTest {
             }
         }
 
-        assertThat(contract).hasSize(149);
+        assertThat(contract).hasSize(163);
         // Lo que se sirve debe estar declarado: ninguna operación se inventó ni cambió de ruta al juntar los módulos.
         assertThat(served).as("operaciones que la aplicación sirve y ningún contrato declara").isSubsetOf(contract);
-        assertThat(served).as("operaciones implementadas").hasSize(80);
+        assertThat(served).as("operaciones implementadas").hasSize(94);
         assertThat(contract).contains("POST /api/v1/accounts/{}/company-onboarding");
     }
 
