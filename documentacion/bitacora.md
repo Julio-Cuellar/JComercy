@@ -2338,7 +2338,7 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 ### BIT-219 · Forma real de respuesta para la activación de empresa
 
 - **Qué se hizo:** OpenAPI ahora declara `Company` para las dos rutas de activación de empresa; el documento Markdown muestra el cuerpo que devuelve `CompanyDto`.
-- **Cómo se hizo:** **ROJO:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl company-management/company-management-infra -am -Dtest=OpenApiContractTest -Dsurefire.failIfNoSpecifiedTests=false test` → falla porque esperaba `#/components/schemas/Company` y encontró `LifecycleResponse`. **VERDE:** pendiente de ejecutar.
+- **Cómo se hizo:** **ROJO:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl company-management/company-management-infra -am -Dtest=OpenApiContractTest -Dsurefire.failIfNoSpecifiedTests=false test` → falla porque esperaba `#/components/schemas/Company` y encontró `LifecycleResponse`. **VERDE focalizado:** tras actualizar YAML y Markdown, la misma orden → `BUILD SUCCESS`, 3 de 3 pruebas. **Suite completa final:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → `BUILD SUCCESS`, 628 pruebas, 0 fallas, 0 errores, 14 omitidas.
 - **Afectaciones:** solo contrato/documentación; no cambia el código de ejecución ni la persistencia.
 
 ### ERR-107 · El OpenAPI describía una respuesta de activación distinta a la real
@@ -2346,7 +2346,7 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **De qué trata:** ambos controladores devuelven `CompanyDto`, mientras que las dos operaciones de activación declaraban `LifecycleResponse`.
 - **Cuándo se manifiesta:** al comparar la respuesta 200 generada por Spring y el contrato versionado.
 - **Cómo mitigarlo:** se actualizan ambas respuestas documentadas a `Company` y se valida el `$ref` con una prueba de contrato.
-- **Estado:** ABIERTO (BIT-219; verificación pendiente).
+- **Estado:** RESUELTO (BIT-219; OpenAPI 3/3).
 
 ### BIT-217 · Cobertura frontend para acceso de dueños y personal
 

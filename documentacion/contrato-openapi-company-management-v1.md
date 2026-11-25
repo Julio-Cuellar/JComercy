@@ -618,9 +618,13 @@ Esta ruta exige el permiso `companies.activate`, verifica que `publicAccountId` 
 ```json
 {
   "publicCompanyId": "com_01J...",
+  "publicAccountId": "acc_01J...",
+  "legalName": "Comercio Ejemplo, S.A. de C.V.",
+  "tradeName": "Comercio Ejemplo",
   "status": "ACTIVE",
-  "activatedAt": "2026-08-26T18:00:00Z",
-  "correlationId": "cor_01J..."
+  "createdAt": "2026-08-26T17:00:00Z",
+  "updatedAt": "2026-08-26T18:00:00Z",
+  "version": 2
 }
 ```
 

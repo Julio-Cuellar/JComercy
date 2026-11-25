@@ -567,7 +567,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LifecycleResponse'
+                $ref: '#/components/schemas/Company'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1037,7 +1037,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LifecycleResponse'
+                $ref: '#/components/schemas/Company'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
