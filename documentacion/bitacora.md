@@ -147,6 +147,12 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 4 pruebas pasan y 1 falla porque el encabezado principal aún dice «Contabilidad».
 - **Afectaciones:** test solamente; verifica que cada ruta contable sea una página reconocible y no repita el título general del módulo.
 
+### BIT-273 · Encabezados por sección contable
+
+- **Qué se hizo:** cada página contable ahora nombra la tarea principal en su título y describe su objetivo con lenguaje de negocio.
+- **Cómo se hizo:** RED en BIT-272; GREEN: la suite contable dirigida → 5/5; `npm run build` exitoso; `npm run lint` → 0 advertencias y 0 errores.
+- **Afectaciones:** mejora títulos en Libro mayor, cuentas, períodos, asientos, balanza, estados y equivalencias; no cambia rutas ni API.
+
 ---
 
 ## 2026-11-02

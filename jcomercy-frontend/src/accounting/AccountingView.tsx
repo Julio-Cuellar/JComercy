@@ -145,9 +145,16 @@ export function AccountingView({ session, runCompany, canManage, canRead, sectio
   const totalCredit = balance.reduce((sum, row) => sum + Number(row.credit), 0)
   const openPeriods = periods.filter((period) => !period.closed)
   const is = (...sections: AppRoute[]) => sections.includes(section)
+  const sectionTitle = accountingSections.find((item) => item.route === section)?.label ?? 'Resumen'
+  const sectionDescription: Partial<Record<AppRoute, string>> = {
+    contabilidad: 'Revisa los saldos y movimientos recientes de tu negocio.', contabilidadCuentas: 'Organiza las cuentas que usa tu negocio.',
+    contabilidadPeriodos: 'Define los períodos y cierra los que ya revisaste.', contabilidadAsientos: 'Registra, consulta y corrige los movimientos contables.',
+    contabilidadMayor: 'Consulta cada movimiento y el saldo progresivo de una cuenta.', contabilidadBalanza: 'Comprueba que los cargos y abonos estén equilibrados.',
+    contabilidadEstados: 'Revisa activos, pasivos, capital, ingresos y gastos del período.', contabilidadEquivalencias: 'Indica qué cuenta corresponde a cada uso del negocio.',
+  }
   if (!canRead) return <section aria-labelledby="accounting-title"><h1 id="accounting-title">Contabilidad</h1><p>No tienes acceso a la contabilidad de esta empresa.</p></section>
   return <section className="accounting-view" aria-labelledby="accounting-title">
-    <header className="accounting-header"><div><p className="eyebrow">Tu operación</p><h1 id="accounting-title">Contabilidad</h1><p>Registra movimientos y revisa que cargos y abonos estén equilibrados.</p></div>
+    <header className="accounting-header"><div><p className="eyebrow">Contabilidad</p><h1 id="accounting-title">{sectionTitle}</h1><p>{sectionDescription[section]}</p></div>
       {canManage && <div className="accounting-actions"><button className="text-button" type="button" onClick={() => setMode('account')}>Agregar cuenta</button><button className="text-button" type="button" onClick={() => setMode('period')}>Nuevo período</button><button className="button button-primary" type="button" onClick={() => setMode('entry')}>Registrar asiento</button></div>}
     </header>
     <nav aria-label="Secciones de contabilidad" className="accounting-section-nav">{accountingSections.map((item) => <button aria-current={section === item.route ? 'page' : undefined} className={section === item.route ? 'is-active' : ''} key={item.route} onClick={() => onNavigate?.(item.route)} type="button">{item.label}</button>)}</nav>
