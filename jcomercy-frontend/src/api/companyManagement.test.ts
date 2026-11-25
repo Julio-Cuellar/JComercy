@@ -4,6 +4,7 @@ import {
   acceptEmployeeInvitation,
   activateCompany,
   createCompany,
+  createCompanyOnboarding,
   getEmployeeInvitation,
   listBranches,
   listCompanyAccesses,
@@ -27,6 +28,27 @@ function headers(init?: RequestInit): Headers {
 }
 
 describe('company-management endpoints', () => {
+  it('crea empresa y matriz con la opción de almacén propio', async () => {
+    const result = { company: { publicCompanyId: 'com_1' }, headOffice: { publicBranchId: 'brn_1' }, warehouse: null }
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(result, 201))
+    const request = {
+      company: { legalName: 'Café Laurel SA', tradeName: 'Café Laurel', rfc: 'CAL900101AA1', taxRegime: '601',
+        incorporationDate: '2020-01-15', phone: '5512345678', email: 'hola@cafelaurel.com',
+        fiscalAddress: { calle: 'Reforma', numeroExterior: '100', colonia: 'Juárez', codigoPostal: '06600', municipioAlcaldia: 'Cuauhtémoc', estado: 'CDMX', pais: 'México' } },
+      headOffice: { name: 'Café Laurel', phoneNumber: '5512345678', address: { calle: 'Reforma', numeroExterior: '100', colonia: 'Juárez', codigoPostal: '06600', municipioAlcaldia: 'Cuauhtémoc', estado: 'CDMX', pais: 'México' } },
+      hasOwnWarehouse: true,
+    }
+
+    await createCompanyOnboarding(fetcher, 'acct/1', 'account-jwt', request, 'alta-matriz-1')
+
+    const [url, init] = fetcher.mock.calls[0]
+    expect(url).toBe('/api/v1/accounts/acct%2F1/company-onboarding')
+    expect(init?.method).toBe('POST')
+    expect(headers(init).get('authorization')).toBe('Bearer account-jwt')
+    expect(headers(init).get('idempotency-key')).toBe('alta-matriz-1')
+    expect(init?.body).toBe(JSON.stringify(request))
+  })
+
   it('consulta una invitación por su código sin exponerlo en otra cabecera', async () => {
     const preview = { firstName: 'Luis', companyName: 'Café Laurel', roleNames: ['Personal'], email: 'luis@example.com', accountExists: false }
     const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(preview))

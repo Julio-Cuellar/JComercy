@@ -60,11 +60,14 @@ describe('CompanyPickerView', () => {
     await user.type(screen.getByRole('textbox', { name: 'Estado' }), 'CDMX')
     await user.clear(screen.getByRole('textbox', { name: 'País' }))
     await user.type(screen.getByRole('textbox', { name: 'País' }), 'México')
+    await user.click(screen.getByRole('checkbox', { name: 'Esta matriz cuenta con almacén propio' }))
     await user.click(screen.getByRole('button', { name: 'Crear empresa' }))
 
     await waitFor(() => expect(createCompany).toHaveBeenCalledWith(expect.objectContaining({
       tradeName: 'Café Laurel', legalName: 'Café Laurel SA', rfc: 'CAL900101AA1',
       fiscalAddress: expect.objectContaining({ calle: 'Reforma', codigoPostal: '06600', pais: 'México' }),
+      headOffice: expect.objectContaining({ name: 'Café Laurel', phoneNumber: '5512345678', address: expect.objectContaining({ calle: 'Reforma' }) }),
+      hasOwnWarehouse: true,
     })))
     expect(await screen.findByText('Café Laurel')).toBeVisible()
     expect(loadCompanies).toHaveBeenCalledTimes(2)

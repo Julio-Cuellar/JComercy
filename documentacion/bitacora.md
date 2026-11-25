@@ -2363,6 +2363,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `CompanyOnboardingController` protege la ruta por sesión de cuenta, propiedad y permiso `companies.create`; `CompanyOnboardingService` coordina los servicios existentes en una transacción y respeta la `Idempotency-Key`. Los datos fiscales de la empresa y el domicilio/nombre/teléfono de matriz se reciben por separado. **ROJO previo:** BIT-220, 2 fallas 404 por ruta inexistente. **VERDE:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=CompanyOnboardingIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 2 pruebas, 0 fallas, `BUILD SUCCESS`; valida alta sin almacén, almacén activo de matriz, activación de empresa y token del dueño con sucursal y `*`.
 - **Afectaciones:** nuevo endpoint `/api/v1/accounts/{publicAccountId}/company-onboarding`; requiere actualizar OpenAPI, el formulario de registro y la línea base de contratos en fases posteriores. No requiere migración.
 
+### BIT-222 · Formulario solicita almacén propio y usa onboarding (ROJO)
+
+- **Qué se hizo:** se añadieron pruebas frontend para enviar la decisión de almacén propio y llamar la nueva ruta de alta con datos de empresa y matriz.
+- **Cómo se hizo:** `companyManagement.test.ts` verifica URL, token, clave de idempotencia y payload; `CompanyPickerView.test.tsx` verifica la casilla y los datos enviados. **ROJO válido:** `./docker-node.sh npm test -- --run src/api/companyManagement.test.ts src/auth/CompanyPickerView.test.tsx` → 2 archivos con falla, 2 pruebas fallidas (export de API ausente y casilla no encontrada), 38 pasan.
+- **Afectaciones:** falta conectar el formulario del selector al nuevo endpoint; sin cambio de producción todavía.
+
 ### ERR-108 · El alta no crea matriz y la sesión de la dueña queda sin sucursal
 
 - **De qué trata:** el endpoint previo solo guardaba la empresa. `CompanyAccessService` añade al token de dueña exclusivamente las sucursales activas, por lo que con cero sucursales `branchIds` quedaba vacío.
