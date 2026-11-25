@@ -16,8 +16,17 @@ public record WarehouseLocation(
         LocationType type,
         LocationStatus status,
         BigDecimal capacity,
-        String capacityUnitCode
+        String capacityUnitCode,
+        LocationKind kind
 ) {
+
+    /** Ubicaciones heredadas y clientes anteriores representan zonas de almacenamiento. */
+    public WarehouseLocation(UUID id, UUID publicLocationId, UUID warehouseId, UUID parentLocationId,
+                             String code, String name, LocationType type, LocationStatus status,
+                             BigDecimal capacity, String capacityUnitCode) {
+        this(id, publicLocationId, warehouseId, parentLocationId, code, name, type, status,
+                capacity, capacityUnitCode, LocationKind.STORAGE);
+    }
 
     public WarehouseLocation {
         Objects.requireNonNull(id, "id must not be null");
@@ -26,6 +35,7 @@ public record WarehouseLocation(
         code = required(code, "code").toUpperCase();
         Objects.requireNonNull(type, "type must not be null");
         Objects.requireNonNull(status, "status must not be null");
+        Objects.requireNonNull(kind, "kind must not be null");
         capacityUnitCode = optionalUpper(capacityUnitCode);
         if (capacity != null && capacity.signum() <= 0) {
             throw new InventoryDomainException("capacity must be greater than zero");
@@ -39,7 +49,7 @@ public record WarehouseLocation(
     }
 
     public boolean acceptsStock() {
-        return status == LocationStatus.ACTIVE;
+        return status == LocationStatus.ACTIVE && kind.acceptsStock();
     }
 
     private static String required(String value, String field) {

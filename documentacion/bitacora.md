@@ -2436,6 +2436,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl inventory/inventory-domain -am -Dtest=LocationKindTest -Dsurefire.failIfNoSpecifiedTests=false test` → ROJO de compilación esperado: `LocationKind` aún no existe.
 - **Afectaciones:** el dominio aún no cambia; la etapa VERDE agregará tipo de ubicación con valor por defecto compatible para las ubicaciones actuales.
 
+### BIT-234 · Tipos físicos de ubicación del almacén (VERDE)
+
+- **Qué se hizo:** el dominio distingue espacios estructurales de las ubicaciones que sí pueden guardar existencias. Las ubicaciones existentes se interpretan como `STORAGE`.
+- **Cómo se hizo:** se creó `LocationKind` y se integró al agregado conservando el constructor anterior. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl inventory/inventory-domain -am -Dtest=LocationKindTest -Dsurefire.failIfNoSpecifiedTests=false test` → 2 pruebas pasan.
+- **Afectaciones:** cambios de dominio compatibles con datos/clientes previos; persistencia y validación jerárquica quedan para ciclos TDD siguientes.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
