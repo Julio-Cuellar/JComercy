@@ -142,17 +142,53 @@ export function WarehousesView({ session, runCompany, canManage, canRead, canRea
     }
   }, [runCompany])
 
+  const showLocations = useCallback(async (warehouse: Warehouse) => {
+    if (locationsWarehouseId === warehouse.id) {
+      setLocationsWarehouseId('')
+      setLocationFormOpen(false)
+      return
+    }
+    setLocationsWarehouseId(warehouse.id)
+    setLocations([])
+    setLocationsLoading(true)
+    setLocationsError(false)
+    setLocationFormOpen(false)
+    try {
+      const rows = await runCompany(async (current) => (await listLocations(window.fetch.bind(window), warehouse.id, current.companyToken)).data)
+      setLocations(rows)
+      if (canReadStock) {
+        const [stock, productRows] = await runCompany(async (current) => Promise.all([
+          getBalances(window.fetch.bind(window), current.companyId, current.companyToken),
+          listProducts(window.fetch.bind(window), current.companyId, current.companyToken),
+        ]))
+        setBalances(stock.data.filter((balance) => balance.warehouseId === warehouse.id))
+        setProducts(productRows.data)
+      } else {
+        setBalances([])
+        setProducts([])
+      }
+    } catch {
+      setLocationsError(true)
+    } finally {
+      setLocationsLoading(false)
+    }
+  }, [canReadStock, locationsWarehouseId, runCompany])
+
   const loadRef = useRef(loadWarehouses)
+  const showLocationsRef = useRef(showLocations)
   useEffect(() => {
     loadRef.current = loadWarehouses
   }, [loadWarehouses])
+  useEffect(() => {
+    showLocationsRef.current = showLocations
+  }, [showLocations])
   useEffect(() => {
     void loadRef.current()
   }, [session.companyId])
 
   useEffect(() => {
     if (!warehouseId || !warehouses.some((warehouse) => warehouse.id === warehouseId) || locationsWarehouseId === warehouseId) return
-    void showLocations(warehouses.find((warehouse) => warehouse.id === warehouseId)!)
+    void showLocationsRef.current(warehouses.find((warehouse) => warehouse.id === warehouseId)!)
   }, [warehouseId, warehouses, locationsWarehouseId])
 
   async function saveWarehouse(event: FormEvent<HTMLFormElement>) {
@@ -236,38 +272,6 @@ export function WarehousesView({ session, runCompany, canManage, canRead, canRea
       setErrorMessage('No pudimos dar acceso a la sucursal. Revisa tu conexión e inténtalo de nuevo.')
     } finally {
       setGrantingWarehouseId('')
-    }
-  }
-
-  async function showLocations(warehouse: Warehouse) {
-    if (locationsWarehouseId === warehouse.id) {
-      setLocationsWarehouseId('')
-      setLocationFormOpen(false)
-      return
-    }
-    setLocationsWarehouseId(warehouse.id)
-    setLocations([])
-    setLocationsLoading(true)
-    setLocationsError(false)
-    setLocationFormOpen(false)
-    try {
-      const rows = await runCompany(async (current) => (await listLocations(window.fetch.bind(window), warehouse.id, current.companyToken)).data)
-      setLocations(rows)
-      if (canReadStock) {
-        const [stock, productRows] = await runCompany(async (current) => Promise.all([
-          getBalances(window.fetch.bind(window), current.companyId, current.companyToken),
-          listProducts(window.fetch.bind(window), current.companyId, current.companyToken),
-        ]))
-        setBalances(stock.data.filter((balance) => balance.warehouseId === warehouse.id))
-        setProducts(productRows.data)
-      } else {
-        setBalances([])
-        setProducts([])
-      }
-    } catch {
-      setLocationsError(true)
-    } finally {
-      setLocationsLoading(false)
     }
   }
 

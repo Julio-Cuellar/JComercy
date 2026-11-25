@@ -153,6 +153,12 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** RED en BIT-275: ambas pruebas de `App.test.tsx` fallaban al no cambiar la ruta. GREEN: `./docker-node.sh npm test -- --run src/App.test.tsx src/warehouses/WarehousesView.test.tsx` → 2 archivos y 20 pruebas pasan; `npm run build` correcto; `npm run lint` → cero advertencias/errores. También se verificó en navegador que el clic cambió a `/almacenes/155808ab-cba6-4611-b992-63b84cf94cb7` y mostró secciones y productos.
 - **Afectaciones:** se corrige la navegación del frontend; no cambia API ni datos. La sesión demo actual queda en la página de detalle del almacén.
 
+### BIT-281 · Preparar publicación sin el dibujo opcional del almacén
+
+- **Qué se hizo:** se preparó una rama basada en `origin/main` que conserva el detalle y la organización funcional de almacenes, POS y contabilidad, excluyendo la vista superior personal y el editor gráfico con herramientas de arrastre/modelado.
+- **Cómo se hizo:** se filtró la historia de seis commits dedicados al plano/editor durante el rebase y se reconciliaron la evidencia TDD y esta bitácora. La corrección de estabilidad de la navegación del detalle se conserva. Frontend: `./docker-node.sh npm run test:coverage` → 24 archivos, 317 pruebas; 97.29% sentencias, 90.9% ramas, 98.46% funciones, 99.48% líneas. Build y lint se verifican para esta rama antes de publicar.
+- **Afectaciones:** el dibujo y editor no estarán en `main`; siguen disponibles en la rama original de trabajo. El detalle del almacén, ubicaciones, existencias y filtros permanecen en `main`.
+
 ### BIT-275 · RED de navegación desde la lista de almacenes
 
 - **Qué se hizo:** se añadieron pruebas de integración para abrir el detalle desde el nombre del almacén y desde «Ver almacén» dentro de la aplicación completa.
@@ -162,8 +168,8 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 ### BIT-274 · Evidencia integral de TDD para experiencia comercial
 
 - **Qué se hizo:** se consolidó el resultado de las etapas de almacenes, punto de venta y navegación contable, junto con investigación de productos del mercado, verificaciones y límites de alcance.
-- **Cómo se hizo:** se creó `documentacion/tdd/plan-ui-ux-comercio.tdd.md`; frontend `./docker-node.sh npm run test:coverage` → 24 archivos y 316 pruebas, 97.29% sentencias, 90.9% ramas, 98.46% funciones, 99.48% líneas; `./docker-node.sh npm run build` correcto; `./docker-node.sh npm run lint` sin advertencias ni errores; backend `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → `BUILD SUCCESS`, 644 pruebas, 0 fallas, 0 errores, 14 omitidas. `curl http://localhost:5173/` respondió HTTP 200.
-- **Afectaciones:** queda documentada la limitación de borradores/plano locales y que automatización de pólizas, corte de caja, conciliación bancaria y exportación requieren contratos y reglas aún inexistentes; PAC/CFDI no forma parte del alcance. Se conservó sin reiniciar el backend con H2 en memoria.
+- **Cómo se hizo:** se creó `documentacion/tdd/plan-ui-ux-comercio.tdd.md`; frontend en la rama original `./docker-node.sh npm run test:coverage` → 24 archivos y 316 pruebas; `./docker-node.sh npm run build` correcto; `./docker-node.sh npm run lint` sin advertencias ni errores; backend `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → `BUILD SUCCESS`, 644 pruebas, 0 fallas, 0 errores, 14 omitidas. `curl http://localhost:5173/` respondió HTTP 200. La evidencia de la rama filtrada se actualiza en BIT-281.
+- **Afectaciones:** automatización de pólizas, corte de caja, conciliación bancaria y exportación requieren contratos y reglas aún inexistentes; PAC/CFDI no forma parte del alcance. Se conservó sin reiniciar el backend con H2 en memoria.
 
 ### BIT-273 · Encabezados por sección contable
 
