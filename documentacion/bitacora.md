@@ -147,6 +147,12 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 4 pruebas pasan y 1 falla porque el encabezado principal aún dice «Contabilidad».
 - **Afectaciones:** test solamente; verifica que cada ruta contable sea una página reconocible y no repita el título general del módulo.
 
+### BIT-276 · Conectar navegación al detalle del almacén
+
+- **Qué se hizo:** se conectó `onNavigate` desde `App` a la lista de almacenes; el nombre y «Ver almacén» abren el detalle y cargan la organización y existencias del almacén.
+- **Cómo se hizo:** RED en BIT-275: ambas pruebas de `App.test.tsx` fallaban al no cambiar la ruta. GREEN: `./docker-node.sh npm test -- --run src/App.test.tsx src/warehouses/WarehousesView.test.tsx` → 2 archivos y 20 pruebas pasan; `npm run build` correcto; `npm run lint` → cero advertencias/errores. También se verificó en navegador que el clic cambió a `/almacenes/155808ab-cba6-4611-b992-63b84cf94cb7` y mostró secciones y productos.
+- **Afectaciones:** se corrige la navegación del frontend; no cambia API ni datos. La sesión demo actual queda en la página de detalle del almacén.
+
 ### BIT-275 · RED de navegación desde la lista de almacenes
 
 - **Qué se hizo:** se añadieron pruebas de integración para abrir el detalle desde el nombre del almacén y desde «Ver almacén» dentro de la aplicación completa.

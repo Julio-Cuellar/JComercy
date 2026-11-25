@@ -260,6 +260,7 @@ function App() {
             canManage={can(currentSession, 'inventory.warehouses.manage')}
             canRead={can(currentSession, 'inventory.warehouses.read')}
             canReadStock={can(currentSession, 'inventory.stock.read')}
+            onNavigate={navigate}
           />
         )
       case 'almacenDetalle':
