@@ -24,9 +24,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /**
- * Las 147 operaciones de los tres contratos OpenAPI (la línea base de F1: ruta, método y permiso) y las que de verdad se
- * implementan (76) viven ahora en una sola aplicación. Esta prueba comprueba que lo que se sirve está declarado en un
- * contrato, que no se perdió ninguna de las 76, y que las operaciones de ventas siguen pidiendo el permiso de su contrato.
+ * Las 148 operaciones de los tres contratos OpenAPI (la línea base de F1 más la activación por cuenta dueña) y las que de
+ * verdad se implementan (77) viven ahora en una sola aplicación. Esta prueba comprueba que lo que se sirve está declarado
+ * en un contrato, que no se perdió ninguna de las 77, y que las operaciones de ventas siguen pidiendo el permiso de su contrato.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -38,7 +38,7 @@ class ContractAcrossTheMonolithIntegrationTest {
     @Autowired private MockMvc mockMvc;
 
     @Test
-    @DisplayName("Todo lo que la aplicación única sirve está en los contratos, y sirve las 76 operaciones que los tres módulos servían")
+    @DisplayName("Todo lo que la aplicación única sirve está en los contratos, y sirve las 77 operaciones que los módulos implementan")
     void everythingServedIsInTheContractsAndNothingWasLost() throws IOException {
         Set<String> contract = new TreeSet<>();
         for (String row : Files.readAllLines(BASELINE, StandardCharsets.UTF_8)) {
@@ -56,12 +56,12 @@ class ContractAcrossTheMonolithIntegrationTest {
             }
         }
 
-        assertThat(contract).hasSize(147);
+        assertThat(contract).hasSize(148);
         // Lo que se sirve debe estar declarado: ninguna operación se inventó ni cambió de ruta al juntar los módulos.
         assertThat(served).as("operaciones que la aplicación sirve y ningún contrato declara").isSubsetOf(contract);
-        // El contrato de company-management declara más de lo que hoy se implementa (43 de 114); la suma de lo implementado
-        // en los tres módulos por separado era 76 (43 + 27 + 6) y no puede bajar al unirlos.
-        assertThat(served).as("operaciones implementadas").hasSize(76);
+        // El contrato de company-management declara más de lo que hoy se implementa (44 de 115); las 77 operaciones
+        // implementadas en los tres módulos (44 + 27 + 6) deben seguir disponibles al unirlos.
+        assertThat(served).as("operaciones implementadas").hasSize(77);
     }
 
     @Test
