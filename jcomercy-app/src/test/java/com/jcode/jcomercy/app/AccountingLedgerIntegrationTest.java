@@ -52,8 +52,18 @@ class AccountingLedgerIntegrationTest {
     .header("Authorization", token)).andExpect(status().isOk()).andExpect(jsonPath("$.assets").value(1250.0))
     .andExpect(jsonPath("$.liabilities").value(1250.0));
   mvc.perform(post("/api/v1/companies/{company}/accounting/entries/{entryId}/reverse", COMPANY, entryId)
-    .header("Authorization", token).header("Idempotency-Key", UUID.randomUUID().toString()))
+    .header("Authorization", token).header("Idempotency-Key", UUID.randomUUID().toString())
+    .contentType(MediaType.APPLICATION_JSON).content("{\"date\":\"2026-11-25\"}"))
     .andExpect(status().isCreated()).andExpect(jsonPath("$.description").value("Reverso de Compra de insumos"));
+  mvc.perform(get("/api/v1/companies/{company}/accounting/entries", COMPANY).header("Authorization", token))
+    .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '%s')].status".formatted(entryId)).value("REVERSED"));
+  mvc.perform(get("/api/v1/companies/{company}/accounting/reports/trial-balance?from=2026-11-01&to=2026-11-30", COMPANY)
+    .header("Authorization", token)).andExpect(status().isOk()).andExpect(jsonPath("$[0].debit").value(1250.0))
+    .andExpect(jsonPath("$[0].credit").value(1250.0)).andExpect(jsonPath("$[1].debit").value(1250.0))
+    .andExpect(jsonPath("$[1].credit").value(1250.0));
+  mvc.perform(get("/api/v1/companies/{company}/accounting/reports/balance-sheet?asOf=2026-11-30", COMPANY)
+    .header("Authorization", token)).andExpect(status().isOk()).andExpect(jsonPath("$.assets").value(0.0))
+    .andExpect(jsonPath("$.liabilities").value(0.0));
  }
 
  private void createAccount(String token, String code, String name, String type) throws Exception {

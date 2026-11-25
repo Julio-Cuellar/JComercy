@@ -2520,6 +2520,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=AccountingLedgerIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → ROJO: el API aún no expone el balance general (`404`).
 - **Afectaciones:** la reversión debe conservar el asiento original, publicar las líneas opuestas y actualizar los informes operativos.
 
+### BIT-248 · Incluir asientos revertidos en informes (ROJO)
+
+- **Qué se hizo:** el journey ahora exige que un reverso deje el asiento original señalado como revertido, conserve ambos movimientos históricos y netee el balance general a cero.
+- **Cómo se hizo:** repetición de `AccountingLedgerIntegrationTest` → ROJO en balanza: el informe omitía el asiento original al marcarlo `REVERSED`.
+- **Afectaciones:** los informes deben sumar publicaciones históricas independientemente de que estén revertidas; su estado sirve para explicar el historial, no para borrar el efecto original.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
