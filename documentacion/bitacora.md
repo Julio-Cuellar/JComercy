@@ -2286,18 +2286,18 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `companyManagement.test.ts` comprueba la ruta, el cuerpo opcional y la autenticación en ambos recorridos. En la ejecución combinada `npm exec vitest run src/auth/EmployeeInvitationView.test.tsx src/api/companyManagement.test.ts src/auth/CompanyPickerView.test.tsx`, las pruebas de API pasan (9); la vista aún está en ROJO con 4 fallas mientras se implementa.
 - **Afectaciones:** solo contrato frontend; coincide con las dos formas del `POST /employee-invitations/{code}/acceptance` existente. No cambia el backend.
 
-### BIT-214 · Pruebas de aceptación de invitaciones (fase 3, ROJO)
+### BIT-214 · Aceptación de invitaciones para el personal (fase 3)
 
-- **Qué se hizo:** se definieron recorridos para el enlace de invitación: iniciar sesión si el correo ya tiene cuenta, crear una cuenta si todavía no existe y recuperar una invitación vencida.
-- **Cómo se hizo:** `EmployeeInvitationView.test.tsx` ejercita los recorridos. **ROJO:** `npm exec vitest run src/auth/EmployeeInvitationView.test.tsx` → 4 pruebas fallidas porque la vista aún no renderiza contenido ni procesa el enlace.
-- **Afectaciones:** solo pruebas y estructura mínima de la vista. ERR-103 queda abierto hasta implementar el flujo.
+- **Qué se hizo:** se conectó `/activar-acceso?codigo=…`, el enlace del correo. La pantalla muestra negocio, acceso y correo. Si la persona ya tiene cuenta, inicia sesión con el login común antes de aceptar; si no, crea su cuenta al aceptar y luego inicia sesión con las mismas credenciales. Un error de login posterior a crear la cuenta lleva al login normal, porque el enlace ya se consumió.
+- **Cómo se hizo:** `EmployeeInvitationView.test.tsx` cubre ambos flujos, contraseñas distintas, enlace vencido y recuperación si el login falla tras aceptar. **ROJO:** la vista mínima con 4 pruebas → 4 fallidas; la prueba de recuperación también falló antes de atender el enlace de un solo uso. **VERDE:** `npm exec vitest run src/auth/EmployeeInvitationView.test.tsx src/api/companyManagement.test.ts src/auth/CompanyPickerView.test.tsx` → 41 de 41; `npm run build` → BUILD SUCCESS.
+- **Afectaciones:** frontend; usa las rutas de invitación existentes y el mismo `/api/v1/auth/login` de dueños y personal. No cambia el backend ni el contrato. ERR-103 queda resuelto.
 
-### ERR-103 · El enlace de invitación de personal no tiene una pantalla frontend para aceptarse
+### ERR-103 · El enlace de invitación de personal no tenía una pantalla frontend para aceptarse
 
 - **De qué trata:** el backend consulta y acepta invitaciones, pero el frontend no muestra la empresa, no pide autenticación y no crea la cuenta del personal invitado.
 - **Cuándo se manifiesta:** al abrir `/activar-acceso?codigo=…`, que es el enlace enviado en el correo de invitación.
-- **Cómo mitigarlo:** pendiente de la fase 3; por ahora el acceso se debe activar manualmente por otra vía.
-- **Estado:** ABIERTO.
+- **Cómo mitigarlo:** la vista `/activar-acceso?codigo=…` consulta la invitación, registra a personal nuevo o usa su cuenta existente, y activa la membresía. Si el enlace ya no sirve, indica que solicite uno nuevo.
+- **Estado:** RESUELTO (BIT-213, BIT-214; pruebas frontend dirigidas: 41 de 41).
 
 ### ERR-102 · La cuenta dueña no puede activar su propia empresa desde la sesión de cuenta
 

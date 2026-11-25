@@ -75,6 +75,28 @@ describe('EmployeeInvitationView', () => {
     expect(acceptInvitation).not.toHaveBeenCalled()
   })
 
+  it('si el acceso se creó pero falla el inicio de sesión, ofrece volver al login sin reusar el enlace', async () => {
+    const user = userEvent.setup()
+    const acceptInvitation = vi.fn().mockResolvedValue(undefined)
+    const signIn = vi.fn().mockRejectedValue(new Error('red'))
+    render(<EmployeeInvitationView
+      code="codigo-4"
+      loadInvitation={() => Promise.resolve(invitation())}
+      acceptInvitation={acceptInvitation}
+      signIn={signIn}
+      onAccepted={vi.fn()}
+    />)
+
+    await screen.findByText('Café Laurel')
+    await user.type(screen.getByLabelText('Elige una contraseña'), 'clave-nueva-123')
+    await user.type(screen.getByLabelText('Confirma tu contraseña'), 'clave-nueva-123')
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta y activar acceso' }))
+
+    expect(await screen.findByText('Tu acceso ya quedó activado. Inicia sesión con el correo de la invitación.')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Ir a iniciar sesión' })).toHaveAttribute('href', '/')
+    expect(acceptInvitation).toHaveBeenCalledOnce()
+  })
+
   it('explica cómo recuperar una invitación vencida o inválida', async () => {
     render(<EmployeeInvitationView
       code="caducado"

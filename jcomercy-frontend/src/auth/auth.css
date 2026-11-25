@@ -38,6 +38,31 @@
   line-height: 1.5;
 }
 
+.invitation-summary {
+  display: grid;
+  margin-top: 22px;
+  border-top: 1px solid var(--linea);
+}
+
+.invitation-summary > div {
+  display: grid;
+  grid-template-columns: minmax(96px, 0.75fr) 1fr;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--linea);
+}
+
+.invitation-summary dt {
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.invitation-summary dd {
+  min-width: 0;
+  color: var(--tinta);
+  overflow-wrap: anywhere;
+}
+
 .auth-form {
   display: grid;
   gap: 18px;

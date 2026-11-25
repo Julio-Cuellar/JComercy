@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CompanyPickerView } from './auth/CompanyPickerView'
+import { EmployeeInvitationView } from './auth/EmployeeInvitationView'
 import {
   signIn,
   loadCompanies,
@@ -12,7 +13,7 @@ import {
   type Session,
 } from './auth/session'
 import type { CompanyAccess } from './api/types'
-import { activateCompany, createCompany, listBranches, registerAccount } from './api/companyManagement'
+import { acceptEmployeeInvitation, activateCompany, createCompany, getEmployeeInvitation, listBranches, registerAccount } from './api/companyManagement'
 import type { CreateCompanyRequest } from './api/types'
 import { listBranchWarehouses } from './api/inventory'
 import { branchLabel } from './ventas/catalog'
@@ -119,6 +120,29 @@ function App() {
     setSession(await signIn(fetcher, credentials))
   }
 
+  const handleInvitationSignIn = useCallback(
+    (credentials: { email: string; password: string }) => signIn(fetcher, credentials),
+    []
+  )
+
+  const loadInvitation = useCallback(
+    async (code: string) => (await getEmployeeInvitation(fetcher, code)).data,
+    []
+  )
+
+  const handleAcceptInvitation = useCallback(
+    async (code: string, password?: string, accountToken?: string) => {
+      await acceptEmployeeInvitation(fetcher, code, { password, accountToken })
+    },
+    []
+  )
+
+  const finishInvitation = useCallback((account: AccountSession) => {
+    window.history.replaceState(null, '', '/')
+    setRoute('inicio')
+    setSession(account)
+  }, [])
+
   async function handleRegister(request: Parameters<typeof registerAccount>[1]) {
     await registerAccount(fetcher, request, window.crypto.randomUUID())
   }
@@ -182,6 +206,17 @@ function App() {
     setBranchId('')
     setBranchLabels({})
     navigate('inicio')
+  }
+
+  if (window.location.pathname === '/activar-acceso') {
+    const code = new URLSearchParams(window.location.search).get('codigo') ?? ''
+    return <EmployeeInvitationView
+      acceptInvitation={handleAcceptInvitation}
+      code={code}
+      loadInvitation={loadInvitation}
+      onAccepted={finishInvitation}
+      signIn={handleInvitationSignIn}
+    />
   }
 
   if (session.state === 'signed-out') {
