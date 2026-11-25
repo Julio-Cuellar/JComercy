@@ -68,6 +68,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-100 | Un manejador de errores acotado a su módulo deja sin atender las rutas inexistentes y los métodos no permitidos | RESUELTO (BIT-205) |
 | ERR-101 | Con un origen de navegador que la aplicación no conoce, entrar muestra un aviso que no dice el motivo | ABIERTO (BIT-210) |
 | ERR-102 | La cuenta dueña no podía activar su propia empresa desde la sesión de cuenta | RESUELTO (BIT-211, BIT-212) |
+| ERR-103 | El enlace de invitación de personal no tiene una pantalla frontend para aceptarse | ABIERTO (BIT-214) |
 
 ---
 
@@ -2284,6 +2285,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Qué se hizo:** se agregaron tipos y llamadas frontend para consultar la invitación y aceptarla, tanto con contraseña nueva como con el token de una cuenta existente.
 - **Cómo se hizo:** `companyManagement.test.ts` comprueba la ruta, el cuerpo opcional y la autenticación en ambos recorridos. En la ejecución combinada `npm exec vitest run src/auth/EmployeeInvitationView.test.tsx src/api/companyManagement.test.ts src/auth/CompanyPickerView.test.tsx`, las pruebas de API pasan (9); la vista aún está en ROJO con 4 fallas mientras se implementa.
 - **Afectaciones:** solo contrato frontend; coincide con las dos formas del `POST /employee-invitations/{code}/acceptance` existente. No cambia el backend.
+
+### BIT-214 · Pruebas de aceptación de invitaciones (fase 3, ROJO)
+
+- **Qué se hizo:** se definieron recorridos para el enlace de invitación: iniciar sesión si el correo ya tiene cuenta, crear una cuenta si todavía no existe y recuperar una invitación vencida.
+- **Cómo se hizo:** `EmployeeInvitationView.test.tsx` ejercita los recorridos. **ROJO:** `npm exec vitest run src/auth/EmployeeInvitationView.test.tsx` → 4 pruebas fallidas porque la vista aún no renderiza contenido ni procesa el enlace.
+- **Afectaciones:** solo pruebas y estructura mínima de la vista. ERR-103 queda abierto hasta implementar el flujo.
+
+### ERR-103 · El enlace de invitación de personal no tiene una pantalla frontend para aceptarse
+
+- **De qué trata:** el backend consulta y acepta invitaciones, pero el frontend no muestra la empresa, no pide autenticación y no crea la cuenta del personal invitado.
+- **Cuándo se manifiesta:** al abrir `/activar-acceso?codigo=…`, que es el enlace enviado en el correo de invitación.
+- **Cómo mitigarlo:** pendiente de la fase 3; por ahora el acceso se debe activar manualmente por otra vía.
+- **Estado:** ABIERTO.
 
 ### ERR-102 · La cuenta dueña no puede activar su propia empresa desde la sesión de cuenta
 
