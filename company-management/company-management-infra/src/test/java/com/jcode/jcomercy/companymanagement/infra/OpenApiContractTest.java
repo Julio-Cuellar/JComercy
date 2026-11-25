@@ -69,6 +69,22 @@ class OpenApiContractTest {
     }
 
     @Test
+    @DisplayName("El contrato incluye el alta con matriz activa y almacén opcional")
+    @SuppressWarnings("unchecked")
+    void companyOnboardingDeclaresTheOwnerFlow() throws Exception {
+        Map<String, Object> paths = (Map<String, Object>) contractSpec().get("paths");
+        Map<String, Object> path = (Map<String, Object>) paths.get("/api/v1/accounts/{publicAccountId}/company-onboarding");
+        assertThat(path).as("ruta de onboarding de cuenta dueña").isNotNull();
+        Map<String, Object> operation = (Map<String, Object>) path.get("post");
+        assertThat(operation.get("x-required-permission")).isEqualTo("companies.create");
+        Map<String, Object> requestBody = (Map<String, Object>) operation.get("requestBody");
+        Map<String, Object> content = (Map<String, Object>) requestBody.get("content");
+        Map<String, Object> json = (Map<String, Object>) content.get("application/json");
+        Map<String, Object> schema = (Map<String, Object>) json.get("schema");
+        assertThat(schema.get("$ref")).isEqualTo("#/components/schemas/CompanyOnboardingRequest");
+    }
+
+    @Test
     @DisplayName("Las operaciones implementadas con cuerpo declaran 400 y 415 en el contrato")
     @SuppressWarnings("unchecked")
     void operationsWithABodyDeclareMalformedRequestResponses() throws Exception {

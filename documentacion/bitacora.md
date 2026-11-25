@@ -2405,6 +2405,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** nuevos helpers HTTP y tipos de DTO; `CompanySettingsView` tiene carga, reintento, campos etiquetados, foco visible, estado de guardado, éxito/error y controles de solo lectura; los ajustes se muestran en paneles progresivos para conservar una acción primaria visible. **ROJO:** BIT-226 y BIT-227. **VERDE:** `./docker-node.sh npm test -- --run src/api/companyManagement.test.ts src/app/routes.test.ts src/App.test.tsx` → 3 archivos, 26 pruebas pasan, incluye guardar ambos perfiles desde la aplicación; `./docker-node.sh npm run lint` → 0 avisos/errores; `./docker-node.sh npm run build` → TypeScript y Vite correctos.
 - **Afectaciones:** añade la ruta frontend `/configuracion` y consume GET/PATCH company-management. La pantalla de sucursal edita la sucursal activa; si la cuenta tiene varias, se selecciona en el control superior.
 
+### BIT-229 · Contrato para onboarding y actualización de perfiles (ROJO)
+
+- **Qué se hizo:** se añadió una aserción de contrato para el endpoint de alta de empresa/matriz con almacén opcional.
+- **Cómo se hizo:** `OpenApiContractTest` comprueba la ruta, el permiso `companies.create` y el esquema request; la prueba existente de respuestas de contratos detectó los PATCH de empresa y sucursal recién implementados. **ROJO válido:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl company-management/company-management-infra -am -Dtest=OpenApiContractTest -Dsurefire.failIfNoSpecifiedTests=false test` → 4 pruebas, 2 fallas: falta la ruta de onboarding; PATCH de empresa y matriz no declaran 400/415.
+- **Afectaciones:** sincronizar OpenAPI y guía Markdown con el endpoint, las peticiones completas y los errores HTTP; actualizar línea base y conteo del monolito por una operación nueva.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
