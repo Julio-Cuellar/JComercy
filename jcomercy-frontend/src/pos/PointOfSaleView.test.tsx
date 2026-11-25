@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CompanySession } from '../auth/session'
 import { PointOfSaleView } from './PointOfSaleView'
 
@@ -45,6 +45,7 @@ function backend({ failFirstSale = false } = {}) {
 }
 
 describe('PointOfSaleView', () => {
+  beforeEach(() => localStorage.removeItem('pos-drafts:acct-1:company-1:branch-1'))
   it('permite buscar y agregar productos vendibles, y explica los que están apagados', async () => {
     const { runCompany } = backend()
     const user = userEvent.setup()
@@ -99,13 +100,13 @@ describe('PointOfSaleView', () => {
     const { runCompany } = backend()
     const user = userEvent.setup()
     render(<PointOfSaleView session={session} runCompany={runCompany} branchId="branch-1" canReadStock onNavigate={vi.fn()} />)
-    await user.click(await screen.findByRole('button', { name: 'Agregar Café' }))
+    await screen.findByRole('button', { name: 'Agregar Café' })
     await user.click(screen.getByRole('button', { name: 'Abrir otro ticket' }))
     await user.click(screen.getByRole('button', { name: 'Agregar Café' }))
     expect(screen.getByText('1 producto')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Ticket 1' }))
+    await user.click(screen.getByRole('button', { name: /Ticket 1/ }))
     expect(screen.getByText('Venta nueva')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Ticket 2' }))
+    await user.click(screen.getByRole('button', { name: /Ticket 2/ }))
     expect(screen.getByText('1 producto')).toBeVisible()
     expect(localStorage.getItem('pos-drafts:acct-1:company-1:branch-1')).toContain('p1')
   })

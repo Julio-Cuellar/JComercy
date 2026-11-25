@@ -29,6 +29,11 @@
 .pos-ticket { position: sticky; top: 92px; display: grid; max-height: calc(100svh - 120px); gap: 13px; overflow: auto; padding: 16px; border: 1px dashed var(--linea-fuerte); border-radius: var(--radio); background: var(--papel-alto); }
 .pos-ticket-top { position: sticky; top: -16px; z-index: 1; display: flex; align-items: end; justify-content: space-between; gap: 15px; padding: 14px 0 11px; border-bottom: 1px solid var(--linea); background: var(--papel-alto); }
 .pos-ticket-top h2 { font-size: 19px; }
+.pos-ticket-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+.pos-ticket-tabs button { min-height: 34px; padding: 5px 11px; border: 1px solid var(--linea-fuerte); border-radius: 999px; background: var(--papel-alto); color: var(--tinta); cursor: pointer; font: inherit; font-size: 13px; }
+.pos-ticket-tabs button[aria-pressed="true"] { border-color: var(--azul); background: var(--azul-suave); }
+.pos-ticket-tabs button:disabled { cursor: not-allowed; opacity: .55; }
+.pos-ticket-tabs .pos-new-ticket { border-color: transparent; background: none; color: var(--color-status-pending-text); font-weight: 700; }
 .pos-total { font-family: var(--display); font-size: 27px; line-height: 1; }
 .pos-ticket-empty { padding: 11px 0; color: var(--color-text-2); font-size: 14px; line-height: 1.5; }
 .pos-ticket-lines { display: grid; padding: 0; margin: 0; list-style: none; }

@@ -36,6 +36,15 @@ type PaymentInput = {
   reference: string
 }
 
+type PosDraft = { id: string; number: number; ticket: Ticket; payments: PaymentInput[] }
+
+function loadPosDrafts(key: string): PosDraft[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) ?? '[]') as PosDraft[]
+    return Array.isArray(value) ? value.filter((draft) => typeof draft.id === 'string' && Number.isFinite(draft.number) && Array.isArray(draft.ticket?.lines) && Array.isArray(draft.payments)) : []
+  } catch { return [] }
+}
+
 const methodLabel: Record<PaymentMethod, string> = {
   CASH: 'Efectivo',
   CARD: 'Tarjeta',
@@ -94,12 +103,15 @@ function paymentError(error: unknown) {
 }
 
 export function PointOfSaleView({ session, runCompany, branchId, canReadStock, onNavigate }: Props) {
+  const draftKey = `pos-drafts:${session.accountId}:${session.companyId}:${branchId}`
+  const [drafts, setDrafts] = useState<PosDraft[]>(() => loadPosDrafts(draftKey))
+  const [activeDraftId, setActiveDraftId] = useState(() => loadPosDrafts(draftKey)[0]?.id ?? 'ticket-1')
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [query, setQuery] = useState('')
-  const [ticket, setTicket] = useState<Ticket>(clearTicket())
-  const [payments, setPayments] = useState<PaymentInput[]>([{ id: 1, method: 'CASH', amount: '', reference: '' }])
+  const [ticket, setTicket] = useState<Ticket>(() => loadPosDrafts(draftKey)[0]?.ticket ?? clearTicket())
+  const [payments, setPayments] = useState<PaymentInput[]>(() => loadPosDrafts(draftKey)[0]?.payments ?? [{ id: 1, method: 'CASH', amount: '', reference: '' }])
   const [nextPaymentId, setNextPaymentId] = useState(2)
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('')
   const [attempt, setAttempt] = useState<Attempt<CreateSaleRequest, Sale> | null>(null)
@@ -107,6 +119,25 @@ export function PointOfSaleView({ session, runCompany, branchId, canReadStock, o
   const nextKeyRef = useRef('')
   const [checkoutProblems, setCheckoutProblems] = useState<string[]>([])
   const [sending, setSending] = useState(false)
+  const previousDraftKey = useRef(draftKey)
+
+  useEffect(() => {
+    if (previousDraftKey.current === draftKey) return
+    previousDraftKey.current = draftKey
+    const loaded = loadPosDrafts(draftKey)
+    setDrafts(loaded)
+    setActiveDraftId(loaded[0]?.id ?? 'ticket-1')
+    setTicket(loaded[0]?.ticket ?? clearTicket())
+    setPayments(loaded[0]?.payments ?? [{ id: 1, method: 'CASH', amount: '', reference: '' }])
+    attemptRef.current = null
+    setAttempt(null)
+  }, [draftKey])
+
+  useEffect(() => {
+    const current: PosDraft = { id: activeDraftId, number: Number(activeDraftId.replace(/\D/g, '')) || 1, ticket, payments }
+    const snapshot = [...drafts.filter((draft) => draft.id !== activeDraftId), current]
+    localStorage.setItem(draftKey, JSON.stringify(snapshot))
+  }, [draftKey, drafts, activeDraftId, ticket, payments])
 
   const fetchCatalog = useCallback(async () => {
     if (!branchId) {
@@ -191,13 +222,16 @@ export function PointOfSaleView({ session, runCompany, branchId, canReadStock, o
         )
         return response
       })
-      updateAttempt(
-        applyOutcome(begun.attempt, {
+      const outcome = applyOutcome(begun.attempt, {
           kind: 'ok',
           status: result.status as 200 | 201,
           sale: result.sale,
         })
-      )
+      updateAttempt(outcome)
+      if (outcome.status === 'completed') {
+        setTicket(clearTicket())
+        setPayments([{ id: nextPaymentId, method: 'CASH', amount: '', reference: '' }])
+      }
     } catch (error) {
       updateAttempt(applyOutcome(begun.attempt, paymentError(error)))
     } finally {
@@ -248,6 +282,35 @@ export function PointOfSaleView({ session, runCompany, branchId, canReadStock, o
     setTicket(clearTicket())
     setPayments([{ id: nextPaymentId, method: 'CASH', amount: '', reference: '' }])
     setNextPaymentId((id) => id + 1)
+    setQuery('')
+    setCheckoutProblems([])
+    updateAttempt(null)
+  }
+
+  function openAnotherTicket() {
+    if (attempt && attempt.status !== 'completed') return
+    const current = { id: activeDraftId, number: Number(activeDraftId.replace(/\D/g, '')) || 1, ticket, payments }
+    const number = Math.max(0, ...drafts.map((draft) => draft.number), current.number) + 1
+    const next: PosDraft = { id: `ticket-${number}`, number, ticket: clearTicket(), payments: [{ id: nextPaymentId, method: 'CASH', amount: '', reference: '' }] }
+    setDrafts([...drafts.filter((draft) => draft.id !== current.id), current, next])
+    setActiveDraftId(next.id)
+    setTicket(next.ticket)
+    setPayments(next.payments)
+    setNextPaymentId((id) => id + 1)
+    setQuery('')
+    setCheckoutProblems([])
+    updateAttempt(null)
+  }
+
+  function switchTicket(targetId: string) {
+    if (targetId === activeDraftId || (attempt && attempt.status !== 'completed')) return
+    const current = { id: activeDraftId, number: Number(activeDraftId.replace(/\D/g, '')) || 1, ticket, payments }
+    const saved = drafts.find((draft) => draft.id === targetId)
+    if (!saved) return
+    setDrafts([...drafts.filter((draft) => draft.id !== current.id), current])
+    setActiveDraftId(saved.id)
+    setTicket(saved.ticket)
+    setPayments(saved.payments)
     setQuery('')
     setCheckoutProblems([])
     updateAttempt(null)
@@ -398,6 +461,10 @@ export function PointOfSaleView({ session, runCompany, branchId, canReadStock, o
                 </div>
                 <strong className="pos-total">{formatMoney(totalCents)}</strong>
               </div>
+              <nav aria-label="Tickets abiertos" className="pos-ticket-tabs">
+                {[...drafts.filter((draft) => draft.id !== activeDraftId), { id: activeDraftId, number: Number(activeDraftId.replace(/\D/g, '')) || 1, ticket, payments }].sort((a, b) => a.number - b.number).map((draft) => <button aria-pressed={draft.id === activeDraftId} disabled={Boolean(attempt && attempt.status !== 'completed')} key={draft.id} onClick={() => switchTicket(draft.id)} type="button">Ticket {draft.number}{draft.ticket.lines.length ? ` · ${draft.ticket.lines.length}` : ''}</button>)}
+                <button className="pos-new-ticket" disabled={Boolean(attempt && attempt.status !== 'completed')} onClick={openAnotherTicket} type="button">Abrir otro ticket</button>
+              </nav>
               {attempt && !editAllowed && (
                 <div className="pos-warning" role="status">
                   {outcomeMessage(attempt)}

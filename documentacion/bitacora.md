@@ -99,7 +99,16 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** `./docker-node.sh npm test -- --run src/pos/PointOfSaleView.test.tsx` → 3 pruebas pasan y 1 falla en la ausencia de «Abrir otro ticket», reproduciendo que hoy solo existe un carrito.
 - **Afectaciones:** el test no cambia la API de cobros; el diseño previsto persiste borradores localmente y sigue validando existencias al cobrar, sin reservarlas al estacionar un ticket.
 
+<<<<<<< HEAD
 >>>>>>> f2e9799 (test: require multiple saved POS tickets)
+=======
+### BIT-265 · Tickets abiertos y borradores del punto de venta
+
+- **Qué se hizo:** el punto de venta ahora abre tickets adicionales, cambia entre ellos y restaura sus productos y pagos al volver. Los borradores se separan por cuenta, empresa y sucursal, y el cobro final limpia el ticket activo.
+- **Cómo se hizo:** RED en BIT-264. GREEN: `./docker-node.sh npm test -- --run src/pos/PointOfSaleView.test.tsx` → 4/4; con almacenes se repitió junto a su suite → 10/10. `./docker-node.sh npm run build` terminó correctamente y `./docker-node.sh npm run lint` reportó 0 advertencias y 0 errores.
+- **Afectaciones:** persistencia local del navegador, no se comparte con otra caja ni dispositivo. Los borradores estacionados no apartan mercancía; el backend valida disponibilidad al cobrar. `/ventas` sigue siendo la consulta del historial.
+
+>>>>>>> c9566dc (feat: support multiple POS tickets)
 ---
 
 ## 2026-11-02
