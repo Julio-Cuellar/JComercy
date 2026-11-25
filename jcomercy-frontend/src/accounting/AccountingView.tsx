@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/http'
-import { createAccount, createPeriod, getAccountMappings, getBalanceSheet, getGeneralLedger, getIncomeStatement, getTrialBalance, listAccounts, listEntries, listPeriods, postEntry, saveAccountMapping, type AccountType, type AccountingAccount, type AccountingPeriod, type BalanceSheet, type GeneralLedgerRow, type IncomeStatement, type JournalEntry, type TrialBalanceRow } from '../api/accounting'
+import { closePeriod, createAccount, createPeriod, getAccountMappings, getBalanceSheet, getGeneralLedger, getIncomeStatement, getTrialBalance, listAccounts, listEntries, listPeriods, postEntry, saveAccountMapping, type AccountType, type AccountingAccount, type AccountingPeriod, type BalanceSheet, type GeneralLedgerRow, type IncomeStatement, type JournalEntry, type TrialBalanceRow } from '../api/accounting'
 import type { CompanySession } from '../auth/session'
 import type { AppRoute } from '../app/routes'
 import './accounting.css'
@@ -37,6 +37,7 @@ export function AccountingView({ session, runCompany, canManage, canRead, sectio
   const [feedback, setFeedback] = useState('')
   const [mode, setMode] = useState<Mode>(null)
   const [saving, setSaving] = useState(false)
+  const [closingPeriodId, setClosingPeriodId] = useState('')
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [type, setType] = useState<AccountType>('ASSET')
@@ -111,6 +112,17 @@ export function AccountingView({ session, runCompany, canManage, canRead, sectio
     } catch (reason) { setError(reason instanceof ApiError ? reason.message : 'No pudimos guardar la equivalencia contable.') }
   }
 
+  async function closeAccountingPeriod(period: AccountingPeriod) {
+    if (!period.id || closingPeriodId) return
+    setClosingPeriodId(period.id); setError(''); setFeedback('')
+    try {
+      await runCompany((current) => closePeriod(window.fetch.bind(window), current.companyId, current.companyToken, period.id!))
+      setFeedback(`Período ${period.name} cerrado.`)
+      await load()
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : 'No pudimos cerrar el período. Revisa si hay movimientos pendientes.') }
+    finally { setClosingPeriodId('') }
+  }
+
   const totalDebit = balance.reduce((sum, row) => sum + Number(row.debit), 0)
   const totalCredit = balance.reduce((sum, row) => sum + Number(row.credit), 0)
   const openPeriods = periods.filter((period) => !period.closed)
@@ -139,7 +151,7 @@ export function AccountingView({ session, runCompany, canManage, canRead, sectio
         {mappingPurposes.map(([purpose,label]) => <div className="accounting-mapping-row" key={purpose}><span>{label}</span><select aria-label={`Cuenta para ${label}`} value={mappingSelections[purpose] ?? ''} onChange={(event) => setMappingSelections((current) => ({...current,[purpose]:event.target.value}))}><option value="">Sin asignar</option>{accounts.filter((account) => account.active).map((account) => <option key={account.code} value={account.code}>{account.code} · {account.name}</option>)}</select><button aria-label={`Guardar equivalencia de ${label}`} className="text-button" disabled={!canManage || !mappingSelections[purpose]} onClick={() => void saveMapping(purpose,mappingSelections[purpose])} type="button">Guardar</button></div>)}
       </details>}
       {is('contabilidad','contabilidadCuentas') && <section className="accounting-section"><h2>Catálogo de cuentas</h2>{accounts.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Código</th><th>Cuenta</th><th>Tipo</th><th>Estado</th></tr></thead><tbody>{accounts.map((account) => <tr key={account.code}><td><code>{account.code}</code></td><td>{account.name}</td><td>{accountTypes.find(([type]) => type === account.type)?.[1] ?? account.type}</td><td>{account.active ? 'Activa' : 'Inactiva'}</td></tr>)}</tbody></table></div> : <p>Aún no hay cuentas. Agrega las cuentas que usa tu negocio para organizar los movimientos.</p>}</section>}
-      {is('contabilidad','contabilidadPeriodos') && <section className="accounting-section"><h2>Períodos</h2>{periods.length ? <ul className="accounting-periods">{periods.map((period) => <li key={period.id ?? period.name}><strong>{period.name}</strong><span>{period.startDate} — {period.endDate}</span><span>{period.closed ? 'Cerrado' : 'Abierto'}</span></li>)}</ul> : <p>Aún no hay períodos contables.</p>}</section>}
+      {is('contabilidad','contabilidadPeriodos') && <section className="accounting-section"><h2>Períodos</h2>{periods.length ? <ul className="accounting-periods">{periods.map((period) => <li key={period.id ?? period.name}><strong>{period.name}</strong><span>{period.startDate} — {period.endDate}</span><span>{period.closed ? 'Cerrado' : 'Abierto'}</span>{canManage && !period.closed && period.id && <button className="text-button" disabled={Boolean(closingPeriodId)} onClick={() => void closeAccountingPeriod(period)} type="button">{closingPeriodId === period.id ? 'Cerrando período…' : `Cerrar período ${period.name}`}</button>}</li>)}</ul> : <p>Aún no hay períodos contables.</p>}</section>}
       {is('contabilidad','contabilidadBalanza') && <section className="accounting-section"><div className="accounting-section-heading"><h2>Balanza de comprobación</h2><div className="accounting-dates"><label><span>Desde</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label><span>Hasta</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label></div></div>
         {balance.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Cuenta</th><th>Tipo</th><th>Debe</th><th>Haber</th></tr></thead><tbody>{balance.map((row) => <tr key={row.accountCode}><td><code>{row.accountCode}</code> {row.name}</td><td>{accountTypes.find(([type]) => type === row.type)?.[1] ?? row.type}</td><td>{Number(row.debit).toFixed(2)}</td><td>{Number(row.credit).toFixed(2)}</td></tr>)}</tbody><tfoot><tr><th colSpan={2}>Totales</th><th>{totalDebit.toFixed(2)}</th><th>{totalCredit.toFixed(2)}</th></tr></tfoot></table></div> : <p>La balanza aparecerá cuando registres movimientos en el período elegido.</p>}
       </section>}

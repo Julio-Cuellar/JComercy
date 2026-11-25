@@ -123,6 +123,12 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 3 pruebas pasan y 1 falla por no encontrar la acción «Cerrar período Noviembre 2026».
 - **Afectaciones:** prueba únicamente; el backend ya tiene el endpoint de cierre y bloquea asientos del período cerrado. La vista aún no lo exponía.
 
+### BIT-269 · Cierre de períodos desde contabilidad
+
+- **Qué se hizo:** quien administra la contabilidad puede cerrar un período abierto desde la sección Períodos; la lista se actualiza y ya no presenta la acción para períodos cerrados.
+- **Cómo se hizo:** RED en BIT-268; GREEN: `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 4/4; build de frontend exitoso; lint → 0 advertencias y 0 errores. Se conectó a `POST /periods/{periodId}/close` ya existente.
+- **Afectaciones:** conserva las reglas del backend que impiden registrar asientos dentro de un período cerrado. No modifica entradas ya contabilizadas.
+
 ---
 
 ## 2026-11-02
