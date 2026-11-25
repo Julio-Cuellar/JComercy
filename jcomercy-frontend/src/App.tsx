@@ -25,6 +25,7 @@ import { WarehousesView } from './warehouses/WarehousesView'
 import { InventoryView } from './inventory/InventoryView'
 import { PointOfSaleView } from './pos/PointOfSaleView'
 import { SalesView } from './sales/SalesView'
+import { CompanySettingsView } from './settings/CompanySettingsView'
 import './App.css'
 
 const fetcher = (input: RequestInfo | URL, init?: RequestInit) => window.fetch(input, init)
@@ -284,6 +285,8 @@ function App() {
             canCancel={can(currentSession, 'sales.cancel')}
           />
         )
+      case 'configuracion':
+        return <CompanySettingsView session={currentSession} branchId={branchId} />
       default:
         return <ComingSoon route={currentRoute} />
     }
@@ -409,6 +412,7 @@ function menuItemsLabel(route: AppRoute) {
       inventario: 'Inventario',
       vender: 'Punto de venta',
       ventas: 'Ventas',
+      configuracion: 'Configuración',
     } as const
   )[route]
 }

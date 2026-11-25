@@ -5,6 +5,8 @@ import type {
   CreateCompanyRequest,
   CompanyOnboardingRequest,
   CompanyOnboardingResponse,
+  CompanyProfile,
+  BranchProfile,
   BranchPage,
   CompanyAccess,
   CompanySessionResponse,
@@ -53,6 +55,30 @@ export function createCompanyOnboarding(
 ): Promise<JsonResponse<CompanyOnboardingResponse>> {
   return requestJson(fetcher, 'cm', `/api/v1/accounts/${encodeURIComponent(accountId)}/company-onboarding`, {
     method: 'POST', token: accountToken, body: request, idempotencyKey,
+  })
+}
+
+export function getCompany(fetcher: Fetcher, companyId: string, companyToken: string): Promise<JsonResponse<CompanyProfile>> {
+  return requestJson(fetcher, 'cm', `/api/v1/companies/${encodeURIComponent(companyId)}`, { token: companyToken })
+}
+
+export function getBranch(fetcher: Fetcher, companyId: string, branchId: string, companyToken: string): Promise<JsonResponse<BranchProfile>> {
+  return requestJson(fetcher, 'cm', `/api/v1/companies/${encodeURIComponent(companyId)}/branches/${encodeURIComponent(branchId)}`, { token: companyToken })
+}
+
+export function updateCompanySettings(
+  fetcher: Fetcher, companyId: string, companyToken: string,
+  request: Omit<CompanyProfile, 'publicCompanyId' | 'publicAccountId' | 'status' | 'website' | 'logoUrl'> & Partial<Pick<CompanyProfile, 'website' | 'logoUrl'>>,
+): Promise<JsonResponse<CompanyProfile>> {
+  return requestJson(fetcher, 'cm', `/api/v1/companies/${encodeURIComponent(companyId)}`, { method: 'PATCH', token: companyToken, body: request })
+}
+
+export function updateBranchSettings(
+  fetcher: Fetcher, companyId: string, branchId: string, companyToken: string,
+  request: Pick<BranchProfile, 'name' | 'phoneNumber' | 'timeZone'> & { domicilio: BranchProfile['domicilio'] },
+): Promise<JsonResponse<BranchProfile>> {
+  return requestJson(fetcher, 'cm', `/api/v1/companies/${encodeURIComponent(companyId)}/branches/${encodeURIComponent(branchId)}`, {
+    method: 'PATCH', token: companyToken, body: request,
   })
 }
 

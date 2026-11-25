@@ -29,6 +29,39 @@ export interface Branch {
   name?: string
 }
 
+export interface Address {
+  calle: string
+  numeroExterior: string
+  numeroInterior?: string
+  colonia: string
+  codigoPostal: string
+  municipioAlcaldia: string
+  estado: string
+  pais: string
+}
+
+export interface CompanyProfile extends RegisteredCompany {
+  rfc: string
+  taxRegime: string
+  incorporationDate: string
+  phone: string
+  email: string
+  website: string
+  logoUrl: string
+  fiscalAddress: Address
+}
+
+export interface BranchProfile {
+  publicBranchId: string
+  publicCompanyId: string
+  name: string
+  type: string
+  status: string
+  phoneNumber: string
+  timeZone: string
+  domicilio: Address
+}
+
 export interface BranchPage {
   items: Branch[]
   page?: {

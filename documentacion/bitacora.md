@@ -74,7 +74,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-106 | Dependencias de desarrollo del frontend con dos avisos de severidad alta | ABIERTO (BIT-218) |
 | ERR-107 | El OpenAPI describía una respuesta de ciclo de vida distinta a la empresa que devuelve la activación | RESUELTO (BIT-219) |
 | ERR-108 | El alta de empresa no crea una matriz y la dueña entra sin sucursal operativa | RESUELTO (BIT-221) |
-| ERR-109 | No hay configuración visible de empresa ni de sucursales | ABIERTO (diagnóstico TDD) |
+| ERR-109 | No hay configuración visible de empresa ni de sucursales | RESUELTO (BIT-228) |
 | ERR-110 | El registro no pregunta si la matriz tiene almacén propio | RESUELTO (BIT-223) |
 
 ---
@@ -2398,6 +2398,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Qué se hizo:** se agregó un recorrido de aplicación que entra como dueña, abre Configuración, cambia el nombre comercial y de matriz y guarda ambos perfiles.
 - **Cómo se hizo:** `App.test.tsx` responde los perfiles de empresa/matriz en el backend simulado; la prueba comprueba la vista, confirmación y PATCH de ambas rutas. **ROJO válido:** `./docker-node.sh npm test -- --run src/api/companyManagement.test.ts src/app/routes.test.ts src/App.test.tsx` → 3 archivos, 4 pruebas fallan (helpers ausentes, navegación y pantalla ausentes), 22 pasan.
 - **Afectaciones:** completar la vista y navegación, formularios y carga/guardado con el token de empresa.
+
+### BIT-228 · Pantalla Configuración de empresa y sucursal (VERDE)
+
+- **Qué se hizo:** se agregó «Configuración» a la navegación autorizada, con pestañas separadas para datos de empresa y sucursal activa. El dueño puede consultar y guardar perfiles; el personal solo ve las secciones autorizadas por `companies.*` o `branches.*`.
+- **Cómo se hizo:** nuevos helpers HTTP y tipos de DTO; `CompanySettingsView` tiene carga, reintento, campos etiquetados, foco visible, estado de guardado, éxito/error y controles de solo lectura; los ajustes se muestran en paneles progresivos para conservar una acción primaria visible. **ROJO:** BIT-226 y BIT-227. **VERDE:** `./docker-node.sh npm test -- --run src/api/companyManagement.test.ts src/app/routes.test.ts src/App.test.tsx` → 3 archivos, 26 pruebas pasan, incluye guardar ambos perfiles desde la aplicación; `./docker-node.sh npm run lint` → 0 avisos/errores; `./docker-node.sh npm run build` → TypeScript y Vite correctos.
+- **Afectaciones:** añade la ruta frontend `/configuracion` y consume GET/PATCH company-management. La pantalla de sucursal edita la sucursal activa; si la cuenta tiene varias, se selecciona en el control superior.
+
+### ERR-109 · No existía configuración visible de empresa ni sucursales
+
+- **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
+- **Cuándo se manifiesta:** el dueño entraba a operar, pero no podía consultar o cambiar los datos de la empresa y de la matriz/sucursal.
+- **Cómo mitigarlo:** la vista «Configuración» carga datos desde company-management y ofrece guardar empresa y sucursal activa con los permisos correspondientes. **Resuelto:** GET/PATCH de perfiles, vista responsive de formularios y journey de aplicación pasan (BIT-225 y BIT-228).
+- **Estado:** RESUELTO (BIT-225, BIT-228; backend 3/3 journeys y frontend 26/26 pruebas dirigidas).
 
 ### ERR-110 · El registro no preguntaba si la matriz tenía almacén propio
 

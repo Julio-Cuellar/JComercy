@@ -18,7 +18,7 @@ function mockBackend(selectedCompanyToken = companyToken, options: {
   branches?: { publicBranchId: string; name: string }[]
   warehousesByBranch?: Record<string, { id: string; companyId: string; scope: string; branchId: string | null; code: string; name: string; status: string }[]>
 } = {}) {
-  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
     const path = new URL(String(input), window.location.origin).pathname
     if (path.endsWith('/auth/login')) return jsonResponse({ accessToken: accountToken, refreshToken: 'refresh', tokenType: 'Bearer', expiresIn: 3600 })
     if (path.endsWith('/company-accesses')) return jsonResponse(companyAccess)
@@ -110,7 +110,7 @@ describe('aplicación', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Listo, guardado.')
     expect(fetchMock.mock.calls.some(([input, init]) => String(input).endsWith('/companies/company_1') && init?.method === 'PATCH')).toBe(true)
 
-    await user.click(screen.getByRole('button', { name: 'Matriz' }))
+    await user.click(screen.getByRole('tab', { name: 'Sucursal' }))
     const branchName = await screen.findByRole('textbox', { name: 'Nombre de la sucursal' })
     await user.clear(branchName)
     await user.type(branchName, 'Matriz Centro')

@@ -1,0 +1,18 @@
+.settings-view { max-width: 920px; }
+.settings-view h1 { margin-bottom: 6px; }
+.settings-intro { margin: 0; color: var(--tinta); }
+.settings-tabs { display: flex; gap: 18px; margin: 24px 0 22px; border-bottom: 1px solid var(--linea-fuerte); }
+.settings-tabs button { padding: 10px 2px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--tinta); font: inherit; font-weight: 600; cursor: pointer; }
+.settings-tabs button[aria-selected="true"] { border-color: var(--azul); }
+.settings-form { display: grid; gap: 18px; }
+.settings-form h2 { margin: 0; font-family: var(--display); font-size: 21px; font-weight: 600; }
+.settings-form h3 { margin: 6px 0 -4px; padding-top: 18px; border-top: 1px solid var(--linea); font-family: var(--display); font-size: 18px; font-weight: 600; }
+.settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+.settings-field { display: grid; gap: 6px; color: var(--tinta); font-weight: 600; }
+.settings-field input { min-width: 0; min-height: 42px; padding: 9px 11px; border: 2px solid var(--linea-fuerte); border-radius: 10px; background: var(--papel-alto); color: var(--tinta); font: inherit; font-weight: 400; }
+.settings-field input:focus { border-color: var(--azul); outline: 0; }
+.settings-field input:disabled { background: var(--papel); color: var(--tinta); opacity: .75; }
+.settings-form > .button { justify-self: start; }
+.settings-feedback { margin: 0; padding: 10px 0; color: #1F7A56; font-weight: 600; }
+.settings-feedback.is-error { color: var(--rojo); }
+@media (max-width: 600px) { .settings-grid { grid-template-columns: minmax(0, 1fr); } }
