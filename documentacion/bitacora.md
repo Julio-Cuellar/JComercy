@@ -81,6 +81,12 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-113 | El nuevo API contable no estaba declarado en OpenAPI | RESUELTO (BIT-256) |
 | ERR-114 | El proxy del frontend apuntaba al puerto anterior del backend y bloqueaba el inicio de sesión | RESUELTO (BIT-259) |
 
+### BIT-260 · RED de navegación de almacenes y contabilidad
+
+- **Qué se hizo:** se añadió un test que exige una página independiente por almacén y rutas de contabilidad por sección.
+- **Cómo se hizo:** `./docker-node.sh npm test -- --run src/app/routes.test.ts` → 3 pruebas pasan y 1 falla; la ruta `/almacenes/warehouse-7` devuelve `almacenes` en lugar de `almacenDetalle`, reproduciendo la carencia prevista. Se modificó `jcomercy-frontend/src/app/routes.test.ts`.
+- **Afectaciones:** este checkpoint RED no cambia el runtime; establece el contrato de navegación para el detalle y las páginas contables.
+
 ---
 
 ## 2026-11-02

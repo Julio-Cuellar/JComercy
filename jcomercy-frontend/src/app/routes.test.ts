@@ -25,6 +25,15 @@ describe('rutas de la operación', () => {
     expect(allowedRoute('productos', { state: 'company', permissions: ['sales.create'] } as never)).toBe(false)
   })
 
+  it('abre detalles de almacén por identificador y páginas contables por sección', () => {
+    expect(routeForPath('/almacenes/warehouse-7')).toBe('almacenDetalle')
+    expect(routePath('contabilidadMayor')).toBe('/contabilidad/libro-mayor')
+    expect(routeForPath('/contabilidad/libro-mayor')).toBe('contabilidadMayor')
+    expect(routeForPath('/contabilidad/equivalencias')).toBe('contabilidadEquivalencias')
+    expect(allowedRoute('contabilidadMayor', { state: 'company', permissions: ['accounting.read'] } as never)).toBe(true)
+    expect(allowedRoute('almacenDetalle', { state: 'company', permissions: ['accounting.read'] } as never)).toBe(false)
+  })
+
   it('reserva la configuración a quien tenga permisos para consultar empresa o sucursales', () => {
     expect(menuFor({ state: 'company', permissions: ['branches.read'] } as never).at(-1)?.label).toBe('Configuración')
     expect(menuFor({ state: 'company', permissions: ['sales.create'] } as never).map((item) => item.label)).not.toContain('Configuración')
