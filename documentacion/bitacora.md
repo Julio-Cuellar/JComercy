@@ -79,6 +79,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-111 | Los informes contables omitían el asiento original tras revertirlo | RESUELTO (BIT-249) |
 | ERR-112 | La empresa podía crear períodos contables que se solapan en fechas | RESUELTO (BIT-253) |
 | ERR-113 | El nuevo API contable no estaba declarado en OpenAPI | RESUELTO (BIT-256) |
+| ERR-114 | El proxy del frontend apuntaba al puerto anterior del backend y bloqueaba el inicio de sesión | RESUELTO (BIT-259) |
 
 ---
 
@@ -2595,6 +2596,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Qué se hizo:** se agregó una seed de arranque para cuenta dueña, empresa, matriz, almacén con ubicaciones, productos, existencias, precios y venta. Solo se activa cuando `JCOMERCY_DEVELOPMENT_SEED_ENABLED=enabled`; correo y contraseña son configurables y se documentaron en el `README`.
 - **Cómo se hizo:** RED: commit `5a47e10` agrega la integración; con `enabled`, la consulta del titular esperaba 1 registro y obtuvo 0. GREEN: `DevelopmentDataSeeder` crea el recorrido mediante los servicios existentes, genera un token interno para completar la venta y omite la carga si el correo de seed ya existe. Prueba dirigida `DevelopmentSeedIntegrationTest` → 2/2 pasan; backend completo `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → `BUILD SUCCESS`, 644 pruebas, 0 fallas, 0 errores, 14 omitidas. Tras empaquetar el JAR se reinició el backend con la variable `enabled`; el log confirma la carga y el login demo respondió 200 con una empresa.
 - **Afectaciones:** al arrancar con la variable activa se agregan datos de prueba a los cuatro módulos operativos. No borra datos ni duplica la seed; el valor por defecto sigue siendo `disabled`. Esta instancia sirve en el puerto 8080. RabbitMQ no está disponible; los eventos permanecen pendientes en Outbox hasta que vuelva el broker.
+
+### BIT-259 · Reparar el proxy del login y comprobar acceso demo
+
+- **Qué se hizo:** se corrigió la conexión del frontend al backend después del reinicio; la dueña demo pudo entrar a la empresa y llegar a Contabilidad.
+- **Cómo se hizo:** el API directo respondía 200, mientras `/api/v1/auth/login` a través del puerto 5173 respondía 502. Se detectó que el contenedor Vite tenía `APP_URL=http://host.docker.internal:8081`; se reinició el frontend con `APP_URL=http://host.docker.internal:8080`. El proxy respondió 200; en navegador se inició sesión con `demo@jcomercy.local` y apareció el selector con Comercio Semilla, luego cargó la pantalla Contabilidad.
+- **Afectaciones:** vuelve a funcionar el enrutamiento `/api` del frontend local hacia el backend en 8080; no cambia el código del producto.
+
+### ERR-114 · El proxy del frontend apuntaba al puerto anterior del backend y bloqueaba el inicio de sesión
+
+- **De qué trata:** el contenedor del frontend conserva `APP_URL` al arrancar; apuntaba al puerto 8081, aunque el backend reiniciado escucha en 8080. La interfaz convertía el 502 del proxy en un mensaje genérico de acceso.
+- **Cuándo se manifiesta:** al enviar credenciales válidas desde `http://localhost:5173`, mientras la API directa en `http://localhost:8080` responde correctamente.
+- **Cómo mitigarlo:** reiniciar Vite con `APP_URL=http://host.docker.internal:8080`. **Resuelto:** el proxy de login devolvió 200 y se completó el acceso hasta la pantalla de Contabilidad (BIT-259).
+- **Estado:** RESUELTO (BIT-259).
 
 ### ERR-113 · El nuevo API contable no estaba declarado en OpenAPI
 
