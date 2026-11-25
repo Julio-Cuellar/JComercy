@@ -2430,6 +2430,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → `BUILD SUCCESS`; 2,375 pruebas Surefire, 0 fallas, 0 errores y 14 omitidas. `./docker-node.sh npm run test:coverage` → 23 archivos, 307 pruebas; 97.29% sentencias, 90.9% ramas, 98.46% funciones, 99.48% líneas. `./docker-node.sh npm run lint` → sin errores/avisos; `./docker-node.sh npm run build` → correcto. No existe runner browser E2E configurado para este flujo; se usaron pruebas Vitest de aplicación/componentes y pruebas de integración Spring.
 - **Afectaciones:** solo documentación de verificación. El servidor local en uso no se reinició, por lo que su backend aún necesita reinicio para cargar el código actualizado; sus datos H2 en memoria se conservaron.
 
+### BIT-233 · Tipos físicos de ubicación del almacén (ROJO)
+
+- **Qué se hizo:** se añadieron pruebas de dominio para distinguir contenedores físicos (sección, pasillo, anaquel y estante) de ubicaciones que reciben existencias (nivel y espacio de almacenamiento).
+- **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl inventory/inventory-domain -am -Dtest=LocationKindTest -Dsurefire.failIfNoSpecifiedTests=false test` → ROJO de compilación esperado: `LocationKind` aún no existe.
+- **Afectaciones:** el dominio aún no cambia; la etapa VERDE agregará tipo de ubicación con valor por defecto compatible para las ubicaciones actuales.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
