@@ -38,6 +38,20 @@
 .locations-panel { padding: 14px 0 18px 14px; border-left: 2px solid var(--linea-fuerte); }
 .locations-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 10px; }
 .locations-heading h3 { font-size: 17px; }
+.locations-heading p { margin-top: 3px; color: var(--color-text-2); font-size: 13px; }
+.warehouse-code-toggle { display: inline-flex; align-items: center; gap: 7px; color: var(--tinta); font-size: 13px; }
+.warehouse-code-toggle input { accent-color: var(--azul); }
+.locations-tree, .location-stock-list { display: grid; gap: 5px; padding-left: 22px; margin: 0; list-style: none; }
+.locations-tree { padding-left: 0; }
+.locations-tree > li { padding: 9px 0 8px 14px; border-left: 2px solid var(--linea-fuerte); }
+.location-tree-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px 14px; }
+.location-tree-row > strong { color: var(--tinta); font-weight: 700; }
+.location-tree-row > span { color: var(--color-text-2); font-size: 13px; }
+.location-tree-row code { color: var(--color-text-2); font-family: var(--mono); font-size: 12px; }
+.location-stock-list { margin-top: 7px; }
+.location-stock-list li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--linea); }
+.location-stock-list strong { font-weight: 600; }
+.location-stock-empty { padding: 5px 0 0 22px; color: var(--color-text-2); font-size: 13px; }
 .locations-empty { color: var(--color-text-2); font-size: 14px; line-height: 1.5; }
 .locations-list { display: grid; padding: 0; margin: 0; list-style: none; }
 .locations-list li { display: grid; grid-template-columns: minmax(120px, 1fr) auto auto; gap: 16px; align-items: center; padding: 10px 4px; border-top: 1px solid var(--linea); }
@@ -48,6 +62,8 @@
 .location-form > label { display: grid; gap: 6px; font-weight: 700; }
 .location-form input { width: 100%; min-height: 43px; padding: 8px 11px; border: 2px solid var(--linea-fuerte); border-radius: var(--radio-chico); background: var(--papel-alto); color: var(--tinta); }
 .location-form input:focus { border-color: var(--azul); outline: none; }
+.location-form select { min-height: 43px; padding: 8px 11px; border: 2px solid var(--linea-fuerte); border-radius: var(--radio-chico); background: var(--papel-alto); color: var(--tinta); }
+.location-form select:focus { border-color: var(--azul); outline: none; }
 .location-form .warehouse-form-actions { grid-column: 1 / -1; }
 .warehouses-note { color: var(--color-text-2); font-size: 13px; }
 

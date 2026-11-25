@@ -8,6 +8,8 @@ import {
   createWarehouse,
   listCompanyWarehouses,
   listLocations,
+  getBalances,
+  listProducts,
 } from '../api/inventory'
 import type {
   CreateBranchWarehouseRequest,
@@ -16,6 +18,8 @@ import type {
   Warehouse,
   WarehouseLocation,
   WarehouseType,
+  StockBalance,
+  Product,
 } from '../api/types'
 import type { CompanySession } from '../auth/session'
 import './warehouses.css'
@@ -25,6 +29,43 @@ type Props = {
   runCompany: <T>(request: (session: CompanySession) => Promise<T>) => Promise<T>
   canManage: boolean
   canRead: boolean
+  canReadStock?: boolean
+}
+
+const locationKinds = [
+  ['SECTION', 'Sección'], ['AISLE', 'Pasillo'], ['RACK', 'Anaquel'], ['SHELF', 'Estante'], ['BIN', 'Espacio'], ['STORAGE', 'Almacenamiento'],
+] as const
+
+function locationKindLabel(kind?: string) {
+  return locationKinds.find(([value]) => value === kind)?.[1] ?? 'Almacenamiento'
+}
+
+function LocationTree({ locations, balances, products, showCodes }: {
+  locations: WarehouseLocation[]; balances: StockBalance[]; products: Product[]; showCodes: boolean
+}) {
+  const productNames = new Map(products.map((product) => [product.id, product.name]))
+  const byLocation = new Map<string, StockBalance[]>()
+  for (const balance of balances) byLocation.set(balance.locationId, [...(byLocation.get(balance.locationId) ?? []), balance])
+  const renderChildren = (parentId: string | null): React.ReactNode => {
+    const children = locations.filter((location) => location.parentLocationId === parentId)
+    if (!children.length) return null
+    return <ul className="locations-tree">{children.map((location) => {
+      const stock = byLocation.get(location.id) ?? []
+      return <li key={location.id}>
+        <div className="location-tree-row">
+          <strong>{location.name || location.code}</strong>
+          <span>{locationKindLabel(location.kind)}</span>
+          {showCodes && <code>{location.code}</code>}
+        </div>
+        {stock.length ? <ul className="location-stock-list">{stock.map((balance) => <li key={balance.id}>
+          <span>{productNames.get(balance.productId) ?? 'Producto'}</span><strong>{balance.onHand} disponibles</strong>
+        </li>)}</ul> : location.kind === 'BIN' || location.kind === 'STORAGE'
+          ? <p className="location-stock-empty">Sin mercancía registrada</p> : null}
+        {renderChildren(location.id)}
+      </li>
+    })}</ul>
+  }
+  return <>{renderChildren(null)}</>
 }
 
 const warehouseTypes: { value: WarehouseType; label: string }[] = [
@@ -35,26 +76,7 @@ const warehouseTypes: { value: WarehouseType; label: string }[] = [
   { value: 'VIRTUAL', label: 'Virtual' },
 ]
 
-function locationTypeLabel(type: string): string {
-  return (
-    (
-      {
-        INTERNAL: 'Almacenamiento',
-        RECEIVING: 'Recepción',
-        PICKING: 'Preparación',
-        DISPATCH: 'Salida',
-        TRANSIT: 'Tránsito',
-        SUPPLIER: 'Proveedor',
-        CUSTOMER: 'Cliente',
-        INVENTORY_LOSS: 'Merma',
-        QUARANTINE: 'Cuarentena',
-        CUSTOM: 'Otra',
-      } as Record<string, string>
-    )[type] ?? 'Otra'
-  )
-}
-
-export function WarehousesView({ session, runCompany, canManage, canRead }: Props) {
+export function WarehousesView({ session, runCompany, canManage, canRead, canReadStock = false }: Props) {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -78,6 +100,11 @@ export function WarehousesView({ session, runCompany, canManage, canRead }: Prop
   const [savingLocation, setSavingLocation] = useState(false)
   const [locationCode, setLocationCode] = useState('')
   const [locationName, setLocationName] = useState('')
+  const [locationKind, setLocationKind] = useState<CreateLocationRequest['kind']>('STORAGE')
+  const [parentLocationId, setParentLocationId] = useState('')
+  const [balances, setBalances] = useState<StockBalance[]>([])
+  const [products, setProducts] = useState<Product[]>([])
+  const [showCodes, setShowCodes] = useState(() => localStorage.getItem(`warehouse-layout-codes:${session.accountId}`) === 'true')
 
   const loadWarehouses = useCallback(async () => {
     try {
@@ -196,10 +223,19 @@ export function WarehousesView({ session, runCompany, canManage, canRead }: Prop
     setLocationsError(false)
     setLocationFormOpen(false)
     try {
-      const rows = await runCompany(
-        async (current) => (await listLocations(window.fetch.bind(window), warehouse.id, current.companyToken)).data
-      )
+      const rows = await runCompany(async (current) => (await listLocations(window.fetch.bind(window), warehouse.id, current.companyToken)).data)
       setLocations(rows)
+      if (canReadStock) {
+        const [stock, productRows] = await runCompany(async (current) => Promise.all([
+          getBalances(window.fetch.bind(window), current.companyId, current.companyToken),
+          listProducts(window.fetch.bind(window), current.companyId, current.companyToken),
+        ]))
+        setBalances(stock.data.filter((balance) => balance.warehouseId === warehouse.id))
+        setProducts(productRows.data)
+      } else {
+        setBalances([])
+        setProducts([])
+      }
     } catch {
       setLocationsError(true)
     } finally {
@@ -217,6 +253,8 @@ export function WarehousesView({ session, runCompany, canManage, canRead }: Prop
       code: locationCode.trim(),
       name: locationName.trim(),
       type: 'INTERNAL',
+      kind: locationKind ?? 'STORAGE',
+      parentLocationId: parentLocationId || null,
     }
     try {
       await runCompany((current) =>
@@ -225,6 +263,8 @@ export function WarehousesView({ session, runCompany, canManage, canRead }: Prop
       setFeedback(`Listo, ubicación agregada a ${warehouse.name}.`)
       setLocationCode('')
       setLocationName('')
+      setLocationKind('STORAGE')
+      setParentLocationId('')
       setLocationFormOpen(false)
       const rows = await runCompany(
         async (current) => (await listLocations(window.fetch.bind(window), warehouse.id, current.companyToken)).data
@@ -421,11 +461,12 @@ export function WarehousesView({ session, runCompany, canManage, canRead }: Prop
                   {canRead && (
                     <button
                       aria-expanded={locationsWarehouseId === warehouse.id}
+                      aria-label={`${locationsWarehouseId === warehouse.id ? 'Ocultar' : 'Ver'} almacén ${warehouse.name}`}
                       className="text-button"
                       onClick={() => void showLocations(warehouse)}
                       type="button"
                     >
-                      {locationsWarehouseId === warehouse.id ? 'Ocultar ubicaciones' : 'Ver ubicaciones'}
+                      {locationsWarehouseId === warehouse.id ? 'Ocultar almacén' : 'Ver almacén'}
                     </button>
                   )}
                   {canManage && warehouse.scope === 'COMPANY_SHARED' && (
@@ -455,9 +496,13 @@ export function WarehousesView({ session, runCompany, canManage, canRead }: Prop
                 </div>
               </article>
               {locationsWarehouseId === warehouse.id && (
-                <section aria-label={`Ubicaciones de ${warehouse.name}`} className="locations-panel">
+                <section aria-label={`Organización de ${warehouse.name}`} className="locations-panel">
                   <div className="locations-heading">
-                    <h3>Ubicaciones</h3>
+                    <div><h3>Estructura del almacén</h3><p>Pasillos, anaqueles y espacios de guardado</p></div>
+                    <label className="warehouse-code-toggle"><input checked={showCodes} onChange={(event) => {
+                      setShowCodes(event.target.checked)
+                      localStorage.setItem(`warehouse-layout-codes:${session.accountId}`, String(event.target.checked))
+                    }} type="checkbox" /> Mostrar códigos</label>
                     {canManage && (
                       <button className="text-button" onClick={() => setLocationFormOpen((open) => !open)} type="button">
                         {locationFormOpen ? 'Cerrar formulario' : 'Agregar ubicación'}
@@ -474,18 +519,10 @@ export function WarehousesView({ session, runCompany, canManage, canRead }: Prop
                     </div>
                   )}
                   {!locationsLoading && !locationsError && locations.length === 0 && (
-                    <p className="locations-empty">Aún no hay ubicaciones. Agrega pasillos, estantes u otros lugares de guardado.</p>
+                    <p className="locations-empty">Aún no hay espacios organizados. Agrega secciones, pasillos o lugares de guardado.</p>
                   )}
                   {!locationsLoading && !locationsError && locations.length > 0 && (
-                    <ul className="locations-list">
-                      {locations.map((location) => (
-                        <li key={location.id}>
-                          <span>{location.name || location.code}</span>
-                          <code>{location.code}</code>
-                          <small>{locationTypeLabel(location.type)}</small>
-                        </li>
-                      ))}
-                    </ul>
+                    <LocationTree locations={locations} balances={balances} products={products} showCodes={showCodes} />
                   )}
                   {locationFormOpen && canManage && (
                     <form className="location-form" onSubmit={(event) => void saveLocation(event, warehouse)}>
@@ -497,6 +534,13 @@ export function WarehousesView({ session, runCompany, canManage, canRead }: Prop
                         <span>Código</span>
                         <input onChange={(event) => setLocationCode(event.target.value)} required value={locationCode} />
                       </label>
+                      <label><span>Tipo de espacio</span><select value={locationKind} onChange={(event) => setLocationKind(event.target.value as CreateLocationRequest['kind'])}>
+                        {locationKinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      </select></label>
+                      <label><span>Dentro de</span><select value={parentLocationId} onChange={(event) => setParentLocationId(event.target.value)}>
+                        <option value="">Almacén (nivel principal)</option>
+                        {locations.filter((location) => ['SECTION', 'AISLE', 'RACK', 'SHELF'].includes(location.kind ?? '')).map((location) => <option key={location.id} value={location.id}>{location.name || location.code}</option>)}
+                      </select></label>
                       <div className="warehouse-form-actions">
                         <button className="button button-primary" disabled={savingLocation} type="submit">
                           {savingLocation ? 'Guardando ubicación…' : 'Guardar ubicación'}

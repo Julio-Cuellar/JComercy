@@ -2460,6 +2460,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `./docker-node.sh npm test -- --run src/warehouses/WarehousesView.test.tsx` → ROJO: la vista no ofrece la acción «Ver almacén» ni un detalle de organización.
 - **Afectaciones:** el frontend necesitará presentar la jerarquía existente, estados vacíos y mercancía respetando permisos de lectura.
 
+### BIT-238 · Detalle físico del almacén (VERDE)
+
+- **Qué se hizo:** cada almacén abre un detalle jerárquico con secciones, pasillos, anaqueles y espacios; en ubicaciones terminales muestra productos y cantidades cuando la sesión tiene permiso de leer existencias. La persona puede mostrar/ocultar códigos y la preferencia queda en su navegador.
+- **Cómo se hizo:** se reusaron los endpoints de ubicaciones, saldos y productos; el formulario agrega tipo y padre. `./docker-node.sh npm test -- --run src/warehouses/WarehousesView.test.tsx` → 5/5; `./docker-node.sh npm run build` → correcto; `./docker-node.sh npm run lint` → 0 avisos/errores.
+- **Afectaciones:** se amplían tipos REST frontend; la lectura de saldos/productos solo se consulta con `inventory.stock.read`; preferencias de presentación se guardan por `accountId` en localStorage.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.

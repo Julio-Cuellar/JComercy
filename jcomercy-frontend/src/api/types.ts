@@ -240,6 +240,7 @@ export interface CreateLocationRequest {
   type: 'INTERNAL' | 'RECEIVING' | 'PICKING' | 'DISPATCH' | 'TRANSIT' | 'SUPPLIER' | 'CUSTOMER' | 'INVENTORY_LOSS' | 'QUARANTINE' | 'CUSTOM'
   capacity?: number
   capacityUnitCode?: string
+  kind?: 'SECTION' | 'AISLE' | 'RACK' | 'SHELF' | 'BIN' | 'STORAGE'
 }
 
 export interface WarehouseLocation {
@@ -253,6 +254,7 @@ export interface WarehouseLocation {
   status?: string
   capacity?: number | null
   capacityUnitCode?: string | null
+  kind?: 'SECTION' | 'AISLE' | 'RACK' | 'SHELF' | 'BIN' | 'STORAGE'
 }
 
 export interface StockAvailability {

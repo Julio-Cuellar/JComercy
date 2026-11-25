@@ -12,7 +12,10 @@ const session: CompanySession = {
 
 function backend() {
   let warehouses: Warehouse[] = []
-  let locations = [{ id: 'loc-1', publicLocationId: 'public-loc-1', warehouseId: 'wh-1', parentLocationId: null, code: 'PASILLO-A', name: 'Pasillo A', type: 'INTERNAL', status: 'ACTIVE' }]
+  let locations = [
+    { id: 'loc-1', publicLocationId: 'public-loc-1', warehouseId: 'wh-1', parentLocationId: null, code: 'PASILLO-A', name: 'Pasillo A', type: 'INTERNAL', kind: 'AISLE', status: 'ACTIVE' },
+    { id: 'loc-2', publicLocationId: 'public-loc-2', warehouseId: 'wh-1', parentLocationId: 'loc-1', code: 'ESP-1', name: 'Espacio 1', type: 'INTERNAL', kind: 'STORAGE', status: 'ACTIVE' },
+  ]
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     if (url.endsWith('/locations') && init?.method === 'POST') {
@@ -130,7 +133,7 @@ describe('WarehousesView', () => {
     await user.type(screen.getByLabelText('Código'), 'PRINCIPAL')
     await user.click(screen.getByRole('button', { name: 'Crear almacén' }))
     await screen.findByText('Almacén principal')
-    await user.click(await screen.findByRole('button', { name: 'Ver ubicaciones' }))
+    await user.click(await screen.findByRole('button', { name: 'Ver almacén Almacén principal' }))
     expect(await screen.findByText('Pasillo A')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Agregar ubicación' }))
     await user.type(screen.getByLabelText('Nombre de la ubicación'), 'Estante 1')
@@ -142,6 +145,6 @@ describe('WarehousesView', () => {
     const call = fetcher.mock.calls.find(([url, init]) => String(url).endsWith('/warehouses/wh-1/locations') && init?.method === 'POST')
     expect(call).toBeDefined()
     expect(new Headers(call?.[1]?.headers).get('idempotency-key')).toBeTruthy()
-    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ code: 'EST-1', name: 'Estante 1', type: 'INTERNAL' })
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ code: 'EST-1', name: 'Estante 1', type: 'INTERNAL', kind: 'STORAGE', parentLocationId: null })
   })
 })
