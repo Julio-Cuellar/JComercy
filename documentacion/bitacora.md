@@ -2279,6 +2279,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** prueba ROJA con `npm exec vitest run src/auth/CompanyPickerView.test.tsx src/api/companyManagement.test.ts` → 34 pruebas, 3 fallidas por CTA/mensaje/ruta ausentes. VERDE con el mismo comando → 34 de 34. `npm run build` → BUILD SUCCESS.
 - **Afectaciones:** interfaz y API frontend para sesiones de cuenta. No cambia la selección de empresa activa ni las rutas del staff; el botón solo existe para una empresa `OWNER` no activa. ERR-102 queda resuelto de extremo a extremo.
 
+### BIT-213 · API frontend para aceptar invitaciones de personal
+
+- **Qué se hizo:** se agregaron tipos y llamadas frontend para consultar la invitación y aceptarla, tanto con contraseña nueva como con el token de una cuenta existente.
+- **Cómo se hizo:** `companyManagement.test.ts` comprueba la ruta, el cuerpo opcional y la autenticación en ambos recorridos. En la ejecución combinada `npm exec vitest run src/auth/EmployeeInvitationView.test.tsx src/api/companyManagement.test.ts src/auth/CompanyPickerView.test.tsx`, las pruebas de API pasan (9); la vista aún está en ROJO con 4 fallas mientras se implementa.
+- **Afectaciones:** solo contrato frontend; coincide con las dos formas del `POST /employee-invitations/{code}/acceptance` existente. No cambia el backend.
+
 ### ERR-102 · La cuenta dueña no puede activar su propia empresa desde la sesión de cuenta
 
 - **De qué trata:** la activación existente exige sesión de empresa, pero la cuenta dueña aún está en sesión de cuenta al terminar de crearla. El selector deja la empresa inactiva y la instrucción actual pide a un administrador que el dueño no tiene.

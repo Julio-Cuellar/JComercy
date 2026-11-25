@@ -93,6 +93,14 @@ export interface RegisteredCompany {
   status: string
 }
 
+export interface EmployeeInvitationPreview {
+  firstName: string
+  companyName: string
+  roleNames: string[]
+  email: string
+  accountExists: boolean
+}
+
 export interface EnterCompanyRequest {
   password?: string
 }

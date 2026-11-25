@@ -7,6 +7,7 @@ import type {
   CompanyAccess,
   CompanySessionResponse,
   EnterCompanyRequest,
+  EmployeeInvitationPreview,
   LoginRequest,
   RefreshAccountTokenRequest,
   RegisteredAccount,
@@ -89,4 +90,23 @@ export function refreshAccountToken(
 ): Promise<JsonResponse<AccountTokenResponse>> {
   const body: RefreshAccountTokenRequest = { refreshToken }
   return requestJson(fetcher, 'cm', '/api/v1/auth/refresh', { method: 'POST', body })
+}
+
+export function getEmployeeInvitation(
+  fetcher: Fetcher,
+  code: string,
+): Promise<JsonResponse<EmployeeInvitationPreview>> {
+  return requestJson(fetcher, 'cm', `/api/v1/employee-invitations/${encodeURIComponent(code)}`)
+}
+
+export function acceptEmployeeInvitation(
+  fetcher: Fetcher,
+  code: string,
+  options: { password?: string; accountToken?: string } = {},
+): Promise<JsonResponse<void>> {
+  return requestJson(fetcher, 'cm', `/api/v1/employee-invitations/${encodeURIComponent(code)}/acceptance`, {
+    method: 'POST',
+    token: options.accountToken,
+    body: options.password === undefined ? undefined : { password: options.password },
+  })
 }

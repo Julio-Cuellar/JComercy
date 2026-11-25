@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   enterCompany,
+  acceptEmployeeInvitation,
   activateCompany,
   createCompany,
+  getEmployeeInvitation,
   listBranches,
   listCompanyAccesses,
   login,
@@ -25,6 +27,34 @@ function headers(init?: RequestInit): Headers {
 }
 
 describe('company-management endpoints', () => {
+  it('consulta una invitación por su código sin exponerlo en otra cabecera', async () => {
+    const preview = { firstName: 'Luis', companyName: 'Café Laurel', roleNames: ['Personal'], email: 'luis@example.com', accountExists: false }
+    const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(preview))
+
+    await getEmployeeInvitation(fetcher, 'codigo-seguro')
+
+    const [url, init] = fetcher.mock.calls[0]
+    expect(url).toBe('/api/v1/employee-invitations/codigo-seguro')
+    expect(init?.method).toBe('GET')
+    expect(headers(init).has('authorization')).toBe(false)
+  })
+
+  it('acepta una invitación con contraseña nueva o con la sesión de una cuenta existente', async () => {
+    const anonymous = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(undefined, 204))
+    await acceptEmployeeInvitation(anonymous, 'codigo-seguro', { password: 'clave-nueva' })
+    const [anonymousUrl, anonymousInit] = anonymous.mock.calls[0]
+    expect(anonymousUrl).toBe('/api/v1/employee-invitations/codigo-seguro/acceptance')
+    expect(anonymousInit?.method).toBe('POST')
+    expect(anonymousInit?.body).toBe(JSON.stringify({ password: 'clave-nueva' }))
+    expect(headers(anonymousInit).has('authorization')).toBe(false)
+
+    const existing = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(undefined, 204))
+    await acceptEmployeeInvitation(existing, 'codigo-seguro', { accountToken: 'staff-account-jwt' })
+    const [, existingInit] = existing.mock.calls[0]
+    expect(existingInit?.body).toBeUndefined()
+    expect(headers(existingInit).get('authorization')).toBe('Bearer staff-account-jwt')
+  })
+
   it('crea y activa una empresa de la cuenta con token y claves de idempotencia', async () => {
     const company = { publicCompanyId: 'com_1', publicAccountId: 'acct_1', legalName: 'Café Laurel SA', tradeName: 'Café Laurel', status: 'CONFIGURING' }
     const fetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(company, 201))
