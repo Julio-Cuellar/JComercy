@@ -2590,6 +2590,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** backend `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → `BUILD SUCCESS`, 642 pruebas, 0 fallas, 0 errores, 14 omitidas; frontend `./docker-node.sh npm run test:coverage` → 24 archivos y 309 pruebas pasan, 97.29% sentencias, 90.9% ramas, 98.46% funciones y 99.48% líneas; `npm run lint` → cero advertencias/errores; `npm run build` → build de producción exitoso. No se reinició la aplicación local para conservar su base H2 en memoria.
 - **Afectaciones:** evidencia de verificación para los cuatro módulos backend y el frontend. El proceso local que ya estaba activo todavía no carga los cambios de backend; reiniciarlo borraría los datos demo en memoria.
 
+### BIT-258 · Carga de datos demo según variable de desarrollo
+
+- **Qué se hizo:** se agregó una seed de arranque para cuenta dueña, empresa, matriz, almacén con ubicaciones, productos, existencias, precios y venta. Solo se activa cuando `JCOMERCY_DEVELOPMENT_SEED_ENABLED=enabled`; correo y contraseña son configurables y se documentaron en el `README`.
+- **Cómo se hizo:** RED: commit `5a47e10` agrega la integración; con `enabled`, la consulta del titular esperaba 1 registro y obtuvo 0. GREEN: `DevelopmentDataSeeder` crea el recorrido mediante los servicios existentes, genera un token interno para completar la venta y omite la carga si el correo de seed ya existe. Prueba dirigida `DevelopmentSeedIntegrationTest` → 2/2 pasan; backend completo `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → `BUILD SUCCESS`, 644 pruebas, 0 fallas, 0 errores, 14 omitidas. `git diff --check` limpio.
+- **Afectaciones:** al arrancar con la variable activa se agregan datos de prueba a los cuatro módulos operativos. No borra datos ni duplica la seed; el valor por defecto sigue siendo `disabled`. El proceso que estaba ejecutándose no se reinició, por lo que esta configuración se aplicará al siguiente arranque.
+
 ### ERR-113 · El nuevo API contable no estaba declarado en OpenAPI
 
 - **De qué trata:** las rutas nuevas se servían desde la aplicación, pero no estaban en el conjunto de contratos API versionados.

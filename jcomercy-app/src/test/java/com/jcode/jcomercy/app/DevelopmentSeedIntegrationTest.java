@@ -2,6 +2,7 @@ package com.jcode.jcomercy.app;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.DefaultApplicationArguments;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DevelopmentSeedIntegrationTest {
 
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private DevelopmentDataSeeder seeder;
 
     @Test
     void loadsOwnerCompanyWarehouseStockAndSalesWhenDevelopmentSeedIsEnabled() {
@@ -36,6 +38,16 @@ class DevelopmentSeedIntegrationTest {
             .isEqualTo(1);
         assertThat(count("select count(*) from sales.sale"))
             .isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void doesNotDuplicateTheDemoDataWhenStartupSeederRunsAgain() {
+        seeder.run(new DefaultApplicationArguments());
+
+        assertThat(count("select count(*) from company_management.owner_person where email = ?", "semilla@jcomercy.test"))
+            .isEqualTo(1);
+        assertThat(count("select count(*) from sales.sale"))
+            .isEqualTo(1);
     }
 
     private int count(String sql, Object... args) {

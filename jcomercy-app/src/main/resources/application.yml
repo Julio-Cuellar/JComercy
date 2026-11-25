@@ -51,6 +51,12 @@ server:
   port: ${SERVER_PORT:8080}
 
 jcomercy:
+  development:
+    # Solo carga registros de demostración cuando la variable vale exactamente "enabled".
+    seed:
+      enabled: ${JCOMERCY_DEVELOPMENT_SEED_ENABLED:disabled}
+      email: ${JCOMERCY_DEVELOPMENT_SEED_EMAIL:demo@jcomercy.local}
+      password: '${JCOMERCY_DEVELOPMENT_SEED_PASSWORD:JComercyDemo123!}'
   # Dirección pública de la aplicación: los enlaces de los correos (recuperar contraseña, activar acceso) apuntan aquí.
   public-url: ${JCOMERCY_PUBLIC_URL:http://localhost:3000}
   mail:

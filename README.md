@@ -37,3 +37,17 @@ cd jcomercy-frontend && ./docker-node.sh npm ci --ignore-scripts && PUBLICAR=1 .
 ```
 
 La guía de [ejecución local](documentacion/guia-ejecucion-local.md) explica la base de datos, RabbitMQ, correo, configuración del navegador y pruebas.
+
+## Datos de demostración para desarrollo
+
+La aplicación carga automáticamente una empresa demostrativa al arrancar cuando `JCOMERCY_DEVELOPMENT_SEED_ENABLED` vale exactamente `enabled`. La variable está apagada por defecto.
+
+Configura estas variables en el entorno del proceso antes de iniciar JComercy:
+
+```sh
+export JCOMERCY_DEVELOPMENT_SEED_ENABLED=enabled
+export JCOMERCY_DEVELOPMENT_SEED_EMAIL=demo@jcomercy.local
+export JCOMERCY_DEVELOPMENT_SEED_PASSWORD='JComercyDemo123!'
+```
+
+Al iniciar se crean la cuenta dueña, empresa, matriz, almacén con ubicaciones, productos, existencias, precios y una venta. Si esa cuenta ya existe, el cargador no duplica ni reemplaza información. Para usar otra cuenta semilla, configura un correo distinto. Cambia el correo y la contraseña en cualquier entorno compartido; deja la variable apagada fuera de desarrollo.
