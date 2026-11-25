@@ -2,6 +2,7 @@ package com.jcode.jcomercy.companymanagement.application.service;
 
 import com.jcode.jcomercy.companymanagement.application.dto.CompanyDto;
 import com.jcode.jcomercy.companymanagement.domain.exception.EntityNotFoundException;
+import com.jcode.jcomercy.companymanagement.domain.exception.UnauthorizedAccessException;
 import com.jcode.jcomercy.companymanagement.domain.model.company.Company;
 import com.jcode.jcomercy.companymanagement.domain.model.company.DomicilioFiscal;
 import com.jcode.jcomercy.companymanagement.domain.port.AccountRepositoryPort;
@@ -92,9 +93,27 @@ public class CompanyApplicationService {
             () -> activateCompanyInternal(publicCompanyId, actorUserId, correlationId));
     }
 
+    @Transactional
+    public CompanyDto activateCompanyForAccount(String publicAccountId, String publicCompanyId, String actorUserId,
+                                                String correlationId, String idempotencyKey) {
+        return idempotencyRegistry.execute("company.activate:" + publicCompanyId, idempotencyKey, () -> {
+            Company company = companyRepository.findByPublicCompanyId(publicCompanyId)
+                .orElseThrow(() -> new EntityNotFoundException("Company", publicCompanyId));
+            if (!company.getPublicAccountId().equals(publicAccountId)) {
+                throw new UnauthorizedAccessException("No tienes acceso a esta empresa. Pide acceso a quien administra la cuenta.");
+            }
+            return activateCompanyInternal(company, actorUserId, correlationId);
+        });
+    }
+
     private CompanyDto activateCompanyInternal(String publicCompanyId, String actorUserId, String correlationId) {
         Company company = companyRepository.findByPublicCompanyId(publicCompanyId)
             .orElseThrow(() -> new EntityNotFoundException("Company", publicCompanyId));
+
+        return activateCompanyInternal(company, actorUserId, correlationId);
+    }
+
+    private CompanyDto activateCompanyInternal(Company company, String actorUserId, String correlationId) {
 
         company.activate();
         Company saved = companyRepository.save(company);

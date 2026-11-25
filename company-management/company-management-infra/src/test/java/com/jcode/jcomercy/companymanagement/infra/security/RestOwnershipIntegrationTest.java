@@ -212,12 +212,14 @@ class RestOwnershipIntegrationTest {
     @DisplayName("El dueño no activa desde su cuenta una empresa que pertenece a otra cuenta")
     void ownerCannotActivateCompanyFromAnotherAccount() throws Exception {
         String companyOfB = createCompany(accountB, tokenB);
+        String tokenBInCompany = enter(accountB, companyOfB, tokenB);
+        String statusBefore = statusOf("/api/v1/companies/" + companyOfB, tokenBInCompany);
 
         mockMvc.perform(post("/api/v1/accounts/{accountId}/companies/{targetCompanyId}/activation", accountA, companyOfB)
                 .header("Authorization", tokenA).header("Idempotency-Key", UUID.randomUUID().toString()))
             .andExpect(status().isForbidden());
 
-        assertThat(statusOf("/api/v1/companies/" + companyOfB, tokenB)).isEqualTo("PENDING");
+        assertThat(statusOf("/api/v1/companies/" + companyOfB, tokenBInCompany)).isEqualTo(statusBefore);
     }
 
     @Test

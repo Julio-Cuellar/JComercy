@@ -85,6 +85,24 @@ public class CompanyController {
             .body(activated);
     }
 
+    @PostMapping("/accounts/{publicAccountId}/companies/{targetCompanyId}/activation")
+    @RequiresPermission(value = "companies.activate", action = "activar la empresa")
+    public ResponseEntity<CompanyDto> activateCompanyForAccount(
+        @PathVariable String publicAccountId,
+        @PathVariable String targetCompanyId,
+        Principal principal,
+        @RequestHeader(value = "Idempotency-Key", required = true) String idempotencyKey,
+        @RequestHeader(value = "X-Correlation-Id", required = false) String correlationId
+    ) {
+        CompanyDto activated = companyApplicationService.activateCompanyForAccount(
+            publicAccountId, targetCompanyId, actor(principal), correlationId, idempotencyKey);
+        log.info("Empresa activada por su cuenta companyId={} accountId={} actor={} correlationId={}",
+            targetCompanyId, publicAccountId, principal.getName(), correlationId);
+        return ResponseEntity.ok()
+            .header("ETag", "\"" + activated.version() + "\"")
+            .body(activated);
+    }
+
     private static String actor(Principal principal) {
         if (principal == null || principal.getName() == null || principal.getName().isBlank()) {
             throw new UnauthorizedAccessException("Autenticación requerida");
