@@ -129,6 +129,12 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** RED en BIT-268; GREEN: `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 4/4; build de frontend exitoso; lint → 0 advertencias y 0 errores. Se conectó a `POST /periods/{periodId}/close` ya existente.
 - **Afectaciones:** conserva las reglas del backend que impiden registrar asientos dentro de un período cerrado. No modifica entradas ya contabilizadas.
 
+### BIT-270 · RED de reversa de asientos
+
+- **Qué se hizo:** se añadió una prueba para revertir un asiento desde la lista de asientos y enviar la fecha junto con una clave de idempotencia.
+- **Cómo se hizo:** `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 4 pruebas pasan y 1 falla porque no existe el control «Revertir asiento ASI-0001».
+- **Afectaciones:** test solamente; el backend ya crea el asiento de reversa e impide borrar el historial contable.
+
 ---
 
 ## 2026-11-02

@@ -94,4 +94,27 @@ describe('AccountingView', () => {
     expect(await screen.findByText('Cerrado')).toBeVisible()
     expect(fetcher.mock.calls.some(([url, init]) => String(url).endsWith('/periods/period-1/close') && init?.method === 'POST')).toBe(true)
   })
+
+  it('permite revertir un asiento con un nuevo folio y registra la petición idempotente', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/accounts') || url.endsWith('/periods') || url.includes('/trial-balance') || url.endsWith('/account-mappings')) return Response.json([])
+      if (url.endsWith('/entries/entry-1/reverse') && init?.method === 'POST') return Response.json({ id: 'entry-2', folio: 'ASI-0002', description: 'Reversa de ASI-0001', date: '2026-11-25', currency: 'MXN', status: 'POSTED', lines: [] }, { status: 201 })
+      if (url.endsWith('/entries')) return Response.json([{ id: 'entry-1', folio: 'ASI-0001', description: 'Apertura de caja', date: '2026-11-25', currency: 'MXN', status: 'POSTED', lines: [] }])
+      if (url.includes('/balance-sheet')) return Response.json({ assets: 0, liabilities: 0, equity: 0, liabilitiesAndEquity: 0 })
+      if (url.includes('/income-statement')) return Response.json({ income: 0, expenses: 0, netResult: 0 })
+      throw new Error(`Ruta inesperada: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const runCompany = <T,>(request: (current: CompanySession) => Promise<T>) => request(session)
+    const user = userEvent.setup()
+    render(<AccountingView session={session} runCompany={runCompany} canManage canRead section="contabilidadAsientos" />)
+    await user.click(await screen.findByRole('button', { name: 'Revertir asiento ASI-0001' }))
+
+    expect(await screen.findByText('Asiento ASI-0001 revertido.')).toBeVisible()
+    const reverseCall = fetcher.mock.calls.find(([url, init]) => String(url).endsWith('/entries/entry-1/reverse') && init?.method === 'POST')
+    expect(reverseCall).toBeDefined()
+    expect(new Headers(reverseCall?.[1]?.headers).get('idempotency-key')).toBeTruthy()
+    expect(JSON.parse(String(reverseCall?.[1]?.body))).toHaveProperty('date')
+  })
 })
