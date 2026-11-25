@@ -153,10 +153,11 @@ jcomercy-resource-security
 company-management/{company-management-domain,company-management-application,company-management-infra}
 inventory/{inventory-domain,inventory-application,inventory-infra,inventory-api}
 sales/{sales-domain,sales-application,sales-infra}
+accounting/{accounting-domain,accounting-application,accounting-infra}
 jcomercy-app
 jcomercy-architecture
 ```
 
-Cada módulo es también un módulo Java. `domain` y `application` declaran sus capas; `infra` es `open module` para que Spring y JPA puedan usar reflexión. Esto limita dependencias durante la compilación; el jar corre en el classpath y no hay aislamiento entre módulos durante la ejecución.
+Los bounded contexts se publican como módulos Maven separados. Las capas de dominio declaran módulos Java; las capas Spring de infraestructura se cargan en el classpath para el arranque modular de la aplicación. Esto limita dependencias durante la compilación cuando corresponde; no hay aislamiento entre módulos durante la ejecución.
 
-Las reglas vigentes son: `domain` no conoce `application`, `infra` ni otros contextos; un contexto solo usa otro mediante su API (por ahora, Ventas usa `inventory-api`); las capas `infra` de contextos distintos no dependen entre sí. Cada contexto es dueño de su esquema (`company_management`, `inventory` o `sales`) y de sus migraciones en `src/main/resources/db/migration/<modulo>/`; no hay claves foráneas entre esquemas. Consulta la [decisión del monolito modular](adr-monolito-modular.md) para el detalle.
+Las reglas vigentes son: `domain` no conoce `application`, `infra` ni otros contextos; un contexto solo usa otro mediante su API (por ahora, Ventas usa `inventory-api`); las capas `infra` de contextos distintos no dependen entre sí. Cada contexto es dueño de su esquema (`company_management`, `inventory`, `sales` o `accounting`) y de sus migraciones en `src/main/resources/db/migration/<modulo>/`; no hay claves foráneas entre esquemas. Contabilidad implementa el registro y análisis operativo manual; CFDI y SAT quedan en el futuro módulo `tax_mx_sat`, cuando exista una integración PAC contratada. Consulta la [decisión del monolito modular](adr-monolito-modular.md) para el detalle.

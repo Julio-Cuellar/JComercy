@@ -2546,6 +2546,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** se añadieron funciones de API, pantalla y rutas; `./docker-node.sh npm test -- --run src/app/routes.test.ts src/accounting/AccountingView.test.tsx` → 4/4; `./docker-node.sh npm run build` → correcto; `./docker-node.sh npm run lint` → 0 avisos/errores.
 - **Afectaciones:** la navegación y acceso directo respetan permisos; los formularios esperan al menos dos cuentas activas y un período abierto para publicar.
 
+### BIT-251 · Alcance y arquitectura documentados
+
+- **Qué se hizo:** se documentaron reglas de cuentas/períodos/pólizas/reportes y el límite explícito sin CFDI, SAT, PAC ni contabilización automática; se actualizó la estructura Maven actual y el modelo de organización física del almacén.
+- **Cómo se hizo:** `documentacion/diseno-modulo-contabilidad.md`, `documentacion/estructura-base-jcomercy.md` y `documentacion/modelo-datos-warehouse.md`.
+- **Afectaciones:** fija la frontera entre `accounting` y el futuro `tax_mx_sat`; evita que operaciones manuales se presenten como cumplimiento fiscal. Las ubicaciones anteriores migran a `STORAGE`.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.

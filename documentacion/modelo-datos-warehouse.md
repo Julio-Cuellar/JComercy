@@ -88,11 +88,14 @@ name
 type                   // INTERNAL, RECEIVING, PICKING, DISPATCH, TRANSIT,
                        // SUPPLIER, CUSTOMER, INVENTORY_LOSS, QUARANTINE, CUSTOM
 status                 // ACTIVE, INACTIVE, BLOCKED
+kind                   // SECTION, AISLE, RACK, SHELF, BIN, STORAGE
 capacity               // opcional
 capacityUnitCode       // opcional
 ```
 
 Una ubicación bloqueada no recibe stock nuevo.
+
+`kind` describe la organización física y no reemplaza `type`: `SECTION`, `AISLE`, `RACK` y `SHELF` ordenan el árbol y solo pueden contener niveles; `BIN` y `STORAGE` son terminales y reciben existencias. Los datos anteriores migran con `STORAGE`. La estructura es compartida por quienes tengan permiso de administrar almacenes. Preferencias visuales personales (por ejemplo, mostrar códigos) pertenecen al usuario y no alteran la ubicación física.
 
 ### 3.4 UnitOfMeasure
 
