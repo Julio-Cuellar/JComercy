@@ -73,7 +73,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-105 | El smoke de la aplicación única esperaba el conteo contractual anterior | RESUELTO (BIT-216, BIT-218) |
 | ERR-106 | Dependencias de desarrollo del frontend con dos avisos de severidad alta | ABIERTO (BIT-218) |
 | ERR-107 | El OpenAPI describía una respuesta de ciclo de vida distinta a la empresa que devuelve la activación | RESUELTO (BIT-219) |
-| ERR-108 | El alta de empresa no crea una matriz y la dueña entra sin sucursal operativa | ABIERTO (BIT-220) |
+| ERR-108 | El alta de empresa no crea una matriz y la dueña entra sin sucursal operativa | RESUELTO (BIT-221) |
 | ERR-109 | No hay configuración visible de empresa ni de sucursales | ABIERTO (diagnóstico TDD) |
 | ERR-110 | El registro no pregunta si la matriz tiene almacén propio | ABIERTO (BIT-220) |
 
@@ -2356,6 +2356,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Qué se hizo:** se añadieron dos pruebas HTTP del alta: matriz para la cuenta dueña con almacén opcional y alta con almacén propio de la matriz. Ambas comprueban que el dueño entra con alcance de sucursal y permisos completos.
 - **Cómo se hizo:** **ROJO válido:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=CompanyOnboardingIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 2 pruebas, 2 fallas `404` porque `/api/v1/accounts/{publicAccountId}/company-onboarding` aún no existe. Una primera corrida tuvo error de compilación en una cadena de prueba; se corrigió antes del ROJO válido. Todavía no se modificó código de producción.
 - **Afectaciones:** el contrato de alta deberá crear empresa y matriz como una operación segura ante reintentos, y admitir la decisión del almacén propio; no hay migración prevista.
+
+### BIT-221 · Alta del dueño crea y activa la matriz (VERDE)
+
+- **Qué se hizo:** se agregó el alta orquestada de empresa, matriz y almacén propio opcional. La matriz queda activa para que el dueño reciba su sucursal al entrar; el almacén se crea y activa solo cuando se solicita.
+- **Cómo se hizo:** `CompanyOnboardingController` protege la ruta por sesión de cuenta, propiedad y permiso `companies.create`; `CompanyOnboardingService` coordina los servicios existentes en una transacción y respeta la `Idempotency-Key`. Los datos fiscales de la empresa y el domicilio/nombre/teléfono de matriz se reciben por separado. **ROJO previo:** BIT-220, 2 fallas 404 por ruta inexistente. **VERDE:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=CompanyOnboardingIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 2 pruebas, 0 fallas, `BUILD SUCCESS`; valida alta sin almacén, almacén activo de matriz, activación de empresa y token del dueño con sucursal y `*`.
+- **Afectaciones:** nuevo endpoint `/api/v1/accounts/{publicAccountId}/company-onboarding`; requiere actualizar OpenAPI, el formulario de registro y la línea base de contratos en fases posteriores. No requiere migración.
+
+### ERR-108 · El alta no crea matriz y la sesión de la dueña queda sin sucursal
+
+- **De qué trata:** el endpoint previo solo guardaba la empresa. `CompanyAccessService` añade al token de dueña exclusivamente las sucursales activas, por lo que con cero sucursales `branchIds` quedaba vacío.
+- **Cuándo se manifiesta:** una dueña terminaba el alta, entraba a la empresa y abría Punto de venta; la interfaz informaba que no tenía sucursal asignada.
+- **Cómo mitigarlo:** el alta orquestada crea y activa la matriz en la misma operación antes de permitir entrar. **Resuelto:** `CompanyOnboardingService` implementa el flujo; `CompanyOnboardingIntegrationTest` verifica la sucursal en el token.
+- **Estado:** RESUELTO (BIT-221; 2 journeys de integración pasan).
 
 ### ERR-108 · El alta no crea matriz y la sesión de la dueña queda sin sucursal
 

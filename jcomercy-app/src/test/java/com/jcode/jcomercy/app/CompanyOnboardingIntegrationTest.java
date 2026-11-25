@@ -56,7 +56,7 @@ class CompanyOnboardingIntegrationTest {
         assertThat(claims.get("branchIds", java.util.List.class)).contains(branchId);
         assertThat((String) claims.get("permissions")).contains("*");
 
-        mockMvc.perform(get("/api/v1/companies/{companyId}/branches/{branchId}/warehouses", companyId, branchId)
+        mockMvc.perform(get("/api/v1/branches/{branchId}/warehouses", branchId)
                 .header("Authorization", bearer(companyToken)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$").isArray())
@@ -84,7 +84,7 @@ class CompanyOnboardingIntegrationTest {
             .andExpect(status().isOk());
         String companyToken = enterCompany(owner, companyId);
 
-        mockMvc.perform(get("/api/v1/companies/{companyId}/branches/{branchId}/warehouses", companyId, branchId)
+        mockMvc.perform(get("/api/v1/branches/{branchId}/warehouses", branchId)
                 .header("Authorization", bearer(companyToken)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].publicWarehouseId").value(warehouse.path("publicWarehouseId").asText()))
