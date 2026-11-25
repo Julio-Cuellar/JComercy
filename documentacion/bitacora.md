@@ -75,7 +75,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-107 | El OpenAPI describía una respuesta de ciclo de vida distinta a la empresa que devuelve la activación | RESUELTO (BIT-219) |
 | ERR-108 | El alta de empresa no crea una matriz y la dueña entra sin sucursal operativa | RESUELTO (BIT-221) |
 | ERR-109 | No hay configuración visible de empresa ni de sucursales | ABIERTO (diagnóstico TDD) |
-| ERR-110 | El registro no pregunta si la matriz tiene almacén propio | ABIERTO (BIT-220) |
+| ERR-110 | El registro no pregunta si la matriz tiene almacén propio | RESUELTO (BIT-223) |
 
 ---
 
@@ -2368,6 +2368,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Qué se hizo:** se añadieron pruebas frontend para enviar la decisión de almacén propio y llamar la nueva ruta de alta con datos de empresa y matriz.
 - **Cómo se hizo:** `companyManagement.test.ts` verifica URL, token, clave de idempotencia y payload; `CompanyPickerView.test.tsx` verifica la casilla y los datos enviados. **ROJO válido:** `./docker-node.sh npm test -- --run src/api/companyManagement.test.ts src/auth/CompanyPickerView.test.tsx` → 2 archivos con falla, 2 pruebas fallidas (export de API ausente y casilla no encontrada), 38 pasan.
 - **Afectaciones:** falta conectar el formulario del selector al nuevo endpoint; sin cambio de producción todavía.
+
+### BIT-223 · Registro aclara datos de matriz y almacén propio (VERDE)
+
+- **Qué se hizo:** el registro envía empresa, matriz y la decisión de almacén en la misma llamada; el teléfono y domicilio capturados se asignan a la matriz. La casilla no seleccionada conserva el alta sin almacén.
+- **Cómo se hizo:** se creó el tipo/payload del onboarding, su cliente HTTP y se conectó el formulario del selector; se agregó foco visual del checkbox con el azul del sistema y una sola acción primaria. **ROJO previo:** BIT-222, 2 fallas de endpoint y casilla. **VERDE:** `./docker-node.sh npm test -- --run src/api/companyManagement.test.ts src/auth/CompanyPickerView.test.tsx` → 2 archivos, 40 pruebas pasan; `./docker-node.sh npm run lint` → 0 advertencias y 0 errores.
+- **Afectaciones:** las altas frontend nuevas llaman `/company-onboarding`; no cambia el inicio de sesión ni el alta de personal.
+
+### ERR-110 · El registro no preguntaba si la matriz tenía almacén propio
+
+- **De qué trata:** el formulario de empresa no capturaba decisión sobre almacén propio y no creaba un almacén ligado a la matriz.
+- **Cuándo se manifiesta:** al dar de alta una empresa, no era posible preparar su almacén de matriz en el mismo flujo.
+- **Cómo mitigarlo:** el formulario ahora pregunta «Esta matriz cuenta con almacén propio» y manda la respuesta al onboarding; si es sí, la API crea y activa el almacén propio. **Resuelto:** queda comprobado en el API y en el journey backend con almacén activo (BIT-221), y el formulario/API frontend pasan (BIT-223).
+- **Estado:** RESUELTO (BIT-221 y BIT-223).
 
 ### ERR-108 · El alta no crea matriz y la sesión de la dueña queda sin sucursal
 

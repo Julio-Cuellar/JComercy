@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, NetworkError } from '../api/http'
-import type { CompanyAccess, CreateCompanyRequest } from '../api/types'
+import type { CompanyAccess, CompanyOnboardingRequest } from '../api/types'
 import { CompanyPickerView } from './CompanyPickerView'
 
 function deferred<T>() {
@@ -38,7 +38,7 @@ describe('CompanyPickerView', () => {
     const user = userEvent.setup()
     let companies: CompanyAccess[] = []
     const loadCompanies = vi.fn(async () => companies)
-    const createCompany = vi.fn(async (_request: CreateCompanyRequest) => {
+    const createCompany = vi.fn(async (_request: CompanyOnboardingRequest) => {
       companies = [company()]
     })
     render(<CompanyPickerView loadCompanies={loadCompanies} createCompany={createCompany} enter={vi.fn()} signOut={vi.fn()} />)
@@ -64,8 +64,8 @@ describe('CompanyPickerView', () => {
     await user.click(screen.getByRole('button', { name: 'Crear empresa' }))
 
     await waitFor(() => expect(createCompany).toHaveBeenCalledWith(expect.objectContaining({
-      tradeName: 'Café Laurel', legalName: 'Café Laurel SA', rfc: 'CAL900101AA1',
-      fiscalAddress: expect.objectContaining({ calle: 'Reforma', codigoPostal: '06600', pais: 'México' }),
+      company: expect.objectContaining({ tradeName: 'Café Laurel', legalName: 'Café Laurel SA', rfc: 'CAL900101AA1',
+        fiscalAddress: expect.objectContaining({ calle: 'Reforma', codigoPostal: '06600', pais: 'México' }) }),
       headOffice: expect.objectContaining({ name: 'Café Laurel', phoneNumber: '5512345678', address: expect.objectContaining({ calle: 'Reforma' }) }),
       hasOwnWarehouse: true,
     })))

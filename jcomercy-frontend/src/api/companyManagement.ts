@@ -3,6 +3,8 @@ import type {
   AccountTokenResponse,
   AccountRegistrationRequest,
   CreateCompanyRequest,
+  CompanyOnboardingRequest,
+  CompanyOnboardingResponse,
   BranchPage,
   CompanyAccess,
   CompanySessionResponse,
@@ -38,6 +40,18 @@ export function createCompany(
   idempotencyKey: string,
 ): Promise<JsonResponse<RegisteredCompany>> {
   return requestJson(fetcher, 'cm', `/api/v1/accounts/${encodeURIComponent(accountId)}/companies`, {
+    method: 'POST', token: accountToken, body: request, idempotencyKey,
+  })
+}
+
+export function createCompanyOnboarding(
+  fetcher: Fetcher,
+  accountId: string,
+  accountToken: string,
+  request: CompanyOnboardingRequest,
+  idempotencyKey: string,
+): Promise<JsonResponse<CompanyOnboardingResponse>> {
+  return requestJson(fetcher, 'cm', `/api/v1/accounts/${encodeURIComponent(accountId)}/company-onboarding`, {
     method: 'POST', token: accountToken, body: request, idempotencyKey,
   })
 }

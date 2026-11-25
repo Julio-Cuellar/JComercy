@@ -13,8 +13,8 @@ import {
   type Session,
 } from './auth/session'
 import type { CompanyAccess } from './api/types'
-import { acceptEmployeeInvitation, activateCompany, createCompany, getEmployeeInvitation, listBranches, registerAccount } from './api/companyManagement'
-import type { CreateCompanyRequest } from './api/types'
+import { acceptEmployeeInvitation, activateCompany, createCompanyOnboarding, getEmployeeInvitation, listBranches, registerAccount } from './api/companyManagement'
+import type { CompanyOnboardingRequest } from './api/types'
 import { listBranchWarehouses } from './api/inventory'
 import { branchLabel } from './ventas/catalog'
 import { allowedRoute, menuFor, routeForPath, routePath, type AppRoute } from './app/routes'
@@ -147,7 +147,7 @@ function App() {
     await registerAccount(fetcher, request, window.crypto.randomUUID())
   }
 
-  async function handleCreateCompany(request: CreateCompanyRequest) {
+  async function handleCreateCompany(request: CompanyOnboardingRequest) {
     if (session.state !== 'account') throw new Error('Inicia sesión para crear tu empresa.')
     const requestFingerprint = JSON.stringify(request)
     let pending = pendingCompanyCreation.current
@@ -156,8 +156,8 @@ function App() {
       pendingCompanyCreation.current = pending
     }
     if (!pending.companyId) {
-      const created = await createCompany(fetcher, session.accountId, session.accountToken, request, pending.idempotencyKey)
-      pending.companyId = created.data.publicCompanyId
+      const created = await createCompanyOnboarding(fetcher, session.accountId, session.accountToken, request, pending.idempotencyKey)
+      pending.companyId = created.data.company.publicCompanyId
     }
     await activateCompany(fetcher, session.accountId, pending.companyId, session.accountToken, `${pending.idempotencyKey}-activation`)
     pendingCompanyCreation.current = null

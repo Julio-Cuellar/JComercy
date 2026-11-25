@@ -85,6 +85,22 @@ export interface CreateCompanyRequest {
   }
 }
 
+export interface CompanyOnboardingRequest {
+  company: CreateCompanyRequest
+  headOffice: {
+    name: string
+    phoneNumber: string
+    address: CreateCompanyRequest['fiscalAddress']
+  }
+  hasOwnWarehouse: boolean
+}
+
+export interface CompanyOnboardingResponse {
+  company: RegisteredCompany
+  headOffice: { publicBranchId: string; publicCompanyId: string; name: string; type: string; status: string }
+  warehouse: { publicWarehouseId: string; scope: string; status: string } | null
+}
+
 export interface RegisteredCompany {
   publicCompanyId: string
   publicAccountId: string

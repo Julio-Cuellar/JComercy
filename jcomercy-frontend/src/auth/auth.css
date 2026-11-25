@@ -201,6 +201,24 @@
   grid-column: 1 / -1;
 }
 
+.company-warehouse-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 0;
+  color: var(--tinta);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.company-warehouse-choice input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--azul);
+  flex: 0 0 auto;
+}
+
 .company-optional {
   font-size: 13px;
   font-weight: 400;

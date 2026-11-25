@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { ApiError, NetworkError } from '../api/http'
-import type { CreateCompanyRequest } from '../api/types'
+import type { CompanyOnboardingRequest, CreateCompanyRequest } from '../api/types'
 
 type FormValues = Omit<CreateCompanyRequest, 'fiscalAddress'> & CreateCompanyRequest['fiscalAddress']
 
@@ -11,7 +11,7 @@ const emptyValues: FormValues = {
 }
 
 interface CompanyRegistrationFormProps {
-  createCompany: (request: CreateCompanyRequest) => Promise<void>
+  createCompany: (request: CompanyOnboardingRequest) => Promise<void>
   onCancel: () => void
   onCreated: () => void
 }
@@ -21,6 +21,7 @@ export function CompanyRegistrationForm({ createCompany, onCancel, onCreated }: 
   const [values, setValues] = useState(emptyValues)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [hasOwnWarehouse, setHasOwnWarehouse] = useState(false)
 
   function update(field: keyof FormValues, value: string) {
     setValues((current) => ({ ...current, [field]: value }))
@@ -54,16 +55,22 @@ export function CompanyRegistrationForm({ createCompany, onCancel, onCreated }: 
     setError('')
     const { calle, numeroExterior, numeroInterior, colonia, codigoPostal, municipioAlcaldia, estado, pais, ...company } = values
     try {
-      await createCompany({
+      const fiscalAddress = {
+          calle: calle.trim(), numeroExterior: numeroExterior.trim(), numeroInterior: numeroInterior?.trim() || undefined,
+          colonia: colonia.trim(), codigoPostal: codigoPostal.trim(), municipioAlcaldia: municipioAlcaldia.trim(),
+          estado: estado.trim(), pais: pais.trim(),
+      }
+      const companyDetails = {
         ...company,
         legalName: company.legalName.trim(),
         tradeName: company.tradeName.trim(),
         rfc: company.rfc.trim().toUpperCase(),
-        fiscalAddress: {
-          calle: calle.trim(), numeroExterior: numeroExterior.trim(), numeroInterior: numeroInterior?.trim() || undefined,
-          colonia: colonia.trim(), codigoPostal: codigoPostal.trim(), municipioAlcaldia: municipioAlcaldia.trim(),
-          estado: estado.trim(), pais: pais.trim(),
-        },
+        fiscalAddress,
+      }
+      await createCompany({
+        company: companyDetails,
+        headOffice: { name: companyDetails.tradeName, phoneNumber: companyDetails.phone.trim(), address: fiscalAddress },
+        hasOwnWarehouse,
       })
       onCreated()
     } catch (failure) {
@@ -95,7 +102,8 @@ export function CompanyRegistrationForm({ createCompany, onCancel, onCreated }: 
         {field('phone', 'Teléfono', 'tel')}
         {field('email', 'Correo de la empresa', 'email')}
         {field('website', 'Sitio web', 'url', false, true)}
-        <h3 className="company-registration-section">Domicilio fiscal</h3>
+        <h3 className="company-registration-section">Domicilio de la matriz</h3>
+        <p className="company-registration-wide">Este domicilio y teléfono se guardarán también para la matriz.</p>
         {field('calle', 'Calle')}
         {field('numeroExterior', 'Número exterior')}
         {field('numeroInterior', 'Número interior', 'text', false, true)}
@@ -104,6 +112,10 @@ export function CompanyRegistrationForm({ createCompany, onCancel, onCreated }: 
         {field('municipioAlcaldia', 'Municipio o alcaldía')}
         {field('estado', 'Estado')}
         {field('pais', 'País')}
+        <label className="company-registration-wide company-warehouse-choice">
+          <input checked={hasOwnWarehouse} onChange={(event) => setHasOwnWarehouse(event.target.checked)} type="checkbox" />
+          <span>Esta matriz cuenta con almacén propio</span>
+        </label>
         {error && <p className="inline-error auth-request-error company-registration-wide" role="alert">{error}</p>}
         <button className="button button-primary auth-submit company-registration-wide" disabled={loading} type="submit">
           {loading ? <><span aria-hidden="true" className="loading-dot" />Creando empresa…</> : 'Crear empresa'}

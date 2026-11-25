@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { ApiError, NetworkError } from '../api/http'
-import type { CompanyAccess, CreateCompanyRequest } from '../api/types'
+import type { CompanyAccess, CompanyOnboardingRequest } from '../api/types'
 import { CompanyRegistrationForm } from './CompanyRegistrationForm'
 import './auth.css'
 
@@ -8,7 +8,7 @@ export interface CompanyPickerViewProps {
   loadCompanies: () => Promise<CompanyAccess[]>
   enter: (companyId: string, password?: string) => Promise<void>
   signOut: () => void | Promise<void>
-  createCompany?: (request: CreateCompanyRequest) => Promise<void>
+  createCompany?: (request: CompanyOnboardingRequest) => Promise<void>
   activateCompany?: (companyId: string) => Promise<void>
 }
 
