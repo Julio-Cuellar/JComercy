@@ -540,6 +540,49 @@ paths:
         '422':
           $ref: '#/components/responses/UnprocessableContent'
       x-required-permission: companies.create
+  /api/v1/accounts/{publicAccountId}/company-onboarding:
+    parameters:
+    - $ref: '#/components/parameters/PublicAccountId'
+    - $ref: '#/components/parameters/CorrelationId'
+    post:
+      tags:
+      - Companies
+      summary: Registrar empresa y preparar su matriz
+      description: >-
+        Operación de registro para la cuenta dueña. Guarda los datos de empresa y matriz, crea la primera sucursal como
+        MATRIZ y la activa para que la dueña reciba acceso operativo. Si hasOwnWarehouse es true, crea y activa un
+        almacén propio de esa matriz. La empresa se activa después desde la sesión de cuenta.
+      operationId: onboardOwnerCompany
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompanyOnboardingRequest'
+      responses:
+        '201':
+          description: Empresa y matriz preparadas para la dueña
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyOnboardingResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/UnprocessableContent'
+      x-required-permission: companies.create
   /api/v1/accounts/{publicAccountId}/companies/{targetCompanyId}/activation:
     parameters:
     - $ref: '#/components/parameters/PublicAccountId'
@@ -637,8 +680,12 @@ paths:
                 $ref: '#/components/schemas/Company'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -680,8 +727,12 @@ paths:
                 $ref: '#/components/schemas/BranchPage'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '404':
           $ref: '#/components/responses/NotFound'
       x-required-permission: branches.read
@@ -1224,8 +1275,12 @@ paths:
                 $ref: '#/components/schemas/Branch'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -4445,18 +4500,46 @@ components:
           format: date-time
     CompanyPatchRequest:
       type: object
-      minProperties: 1
+      required:
+      - legalName
+      - tradeName
+      - rfc
+      - taxRegime
+      - incorporationDate
+      - phone
+      - email
+      - fiscalAddress
       properties:
         legalName:
           type: string
-          maxLength: 240
+          minLength: 1
+          maxLength: 255
         tradeName:
           type: string
-          maxLength: 240
-        countryCode:
+          minLength: 1
+          maxLength: 255
+        rfc:
           type: string
-          minLength: 2
-          maxLength: 2
+          minLength: 12
+          maxLength: 13
+        taxRegime:
+          type: string
+        incorporationDate:
+          type: string
+          format: date
+        phone:
+          type: string
+        email:
+          type: string
+          format: email
+        website:
+          type: string
+          format: uri
+        logoUrl:
+          type: string
+          format: uri
+        fiscalAddress:
+          $ref: '#/components/schemas/FiscalAddress'
     Assignment:
       type: object
       properties:
@@ -5795,6 +5878,62 @@ components:
           type: array
           items:
             type: string
+    CompanyOnboardingRequest:
+      type: object
+      required: [company, headOffice, hasOwnWarehouse]
+      properties:
+        company:
+          $ref: '#/components/schemas/CompanyInput'
+        headOffice:
+          type: object
+          required: [name, phoneNumber, address]
+          properties:
+            name:
+              type: string
+              minLength: 1
+              maxLength: 255
+            phoneNumber:
+              type: string
+              minLength: 7
+              maxLength: 30
+            address:
+              $ref: '#/components/schemas/FiscalAddress'
+        hasOwnWarehouse:
+          type: boolean
+          description: Si es true, crea y activa un almacén propio ligado a la matriz.
+          default: false
+    CompanyOnboardingResponse:
+      type: object
+      required: [company, headOffice, warehouse]
+      properties:
+        company:
+          $ref: '#/components/schemas/Company'
+        headOffice:
+          $ref: '#/components/schemas/Branch'
+        warehouse:
+          type: object
+          nullable: true
+          required: [publicWarehouseId, companyId, branchId, scope, code, name, type, status]
+          properties:
+            publicWarehouseId:
+              type: string
+            companyId:
+              type: string
+            branchId:
+              type: string
+            scope:
+              type: string
+              enum: [BRANCH_OWNED]
+            code:
+              type: string
+            name:
+              type: string
+            type:
+              type: string
+              enum: [GENERAL, RECEIVING, DISPATCH, TRANSIT, VIRTUAL]
+            status:
+              type: string
+              enum: [ACTIVE]
     CompanyPage:
       type: object
       properties:
@@ -5894,15 +6033,17 @@ components:
           type: string
     BranchPatchRequest:
       type: object
-      minProperties: 1
+      required: [name, phoneNumber, timeZone, domicilio]
       properties:
         name:
           type: string
           minLength: 1
-          maxLength: 160
-        code:
+          maxLength: 255
+        phoneNumber:
           type: string
-          maxLength: 50
+        timeZone:
+          type: string
+          maxLength: 64
         domicilio:
           $ref: '#/components/schemas/FiscalAddress'
     CreateBranchRequest:

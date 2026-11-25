@@ -2411,6 +2411,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `OpenApiContractTest` comprueba la ruta, el permiso `companies.create` y el esquema request; la prueba existente de respuestas de contratos detectó los PATCH de empresa y sucursal recién implementados. **ROJO válido:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl company-management/company-management-infra -am -Dtest=OpenApiContractTest -Dsurefire.failIfNoSpecifiedTests=false test` → 4 pruebas, 2 fallas: falta la ruta de onboarding; PATCH de empresa y matriz no declaran 400/415.
 - **Afectaciones:** sincronizar OpenAPI y guía Markdown con el endpoint, las peticiones completas y los errores HTTP; actualizar línea base y conteo del monolito por una operación nueva.
 
+### BIT-230 · Contratos y conteo del monolito al día (VERDE)
+
+- **Qué se hizo:** OpenAPI y guía Markdown describen el registro con matriz y almacén opcional, más los PATCH de perfiles que se implementaron. La verificación integrada ahora lee los tres OpenAPI del classpath, por lo que no depende de una línea base externa ausente en este checkout; cuenta 149 operaciones documentadas y 80 implementadas.
+- **Cómo se hizo:** se añadieron esquemas de request/response, permisos y errores 400/415; se precisó que la matriz queda activa mientras la empresa requiere activación por cuenta; el smoke integrado cuenta operaciones directamente de los contratos. **ROJO:** BIT-229, 2 fallas (faltaba onboarding; faltaban 400/415 para perfiles). **VERDE:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl company-management/company-management-infra -am -Dtest=OpenApiContractTest -Dsurefire.failIfNoSpecifiedTests=false test` → 4/4; `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=ContractAcrossTheMonolithIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 2/2; el contrato total es 149 y el monolito publica 80 operaciones declaradas.
+- **Afectaciones:** cambia documentación OpenAPI y conteo de cobertura contractual. Sin cambios de persistencia.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.

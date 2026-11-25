@@ -401,10 +401,10 @@ La respuesta podrá utilizar `ETag`. La cantidad total de empresas no se calcula
 ### 16.1 Endpoint
 
 ```http
-POST /api/v1/accounts/{publicAccountId}/companies
+POST /api/v1/accounts/{publicAccountId}/company-onboarding
 ```
 
-La operación creará la empresa y su sucursal matriz inicial. No creará sucursales adicionales ni membresías de empleados.
+Esta es la operación de registro de la cuenta dueña. Crea empresa y matriz en una transacción; activa la matriz y, si se solicita, crea y activa un almacén propio. La empresa se activa después desde la sesión de cuenta. No registra personal ni crea membresías de empleados.
 
 ### 16.2 Headers requeridos
 
@@ -424,16 +424,37 @@ El `Idempotency-Key` será obligatorio. El usuario deberá tener permiso para cr
   "company": {
     "legalName": "Servicios del Centro, S.A. de C.V.",
     "tradeName": "Servicios del Centro",
-    "countryCode": "MX",
-    "taxProfile": {
-      "rfc": "ABC010101AB1"
+    "rfc": "ABC010101AB1",
+    "taxRegime": "601",
+    "incorporationDate": "2020-01-15",
+    "phone": "3312345678",
+    "email": "contacto@servicioscentro.mx",
+    "fiscalAddress": {
+      "calle": "Av. Central",
+      "numeroExterior": "50",
+      "numeroInterior": "",
+      "colonia": "Centro",
+      "codigoPostal": "44100",
+      "municipioAlcaldia": "Guadalajara",
+      "estado": "Jalisco",
+      "pais": "México"
     }
   },
   "headOffice": {
     "name": "Matriz Centro",
-    "countryCode": "MX",
-    "timeZone": "America/Mexico_City"
-  }
+    "phoneNumber": "3312345678",
+    "address": {
+      "calle": "Av. Central",
+      "numeroExterior": "50",
+      "numeroInterior": "",
+      "colonia": "Centro",
+      "codigoPostal": "44100",
+      "municipioAlcaldia": "Guadalajara",
+      "estado": "Jalisco",
+      "pais": "México"
+    }
+  },
+  "hasOwnWarehouse": true
 }
 ```
 
@@ -442,10 +463,11 @@ El `Idempotency-Key` será obligatorio. El usuario deberá tener permiso para cr
 - La cuenta debe estar activa.
 - El actor debe tener permiso para crear empresas.
 - La empresa se crea en estado `CONFIGURING`.
-- La sucursal matriz se crea en estado `CONFIGURING`.
-- El propietario de la cuenta recibirá membresía inicial sobre la nueva empresa.
+- La sucursal matriz se crea como `MATRIZ` y queda `ACTIVE` para que la cuenta propietaria reciba su sucursal al entrar.
+- La empresa permanece en `CONFIGURING` hasta que su dueña la active desde la sesión de cuenta.
+- La propiedad de la empresa corresponde a la cuenta que inició el registro; no se crea una membresía para el dueño.
 - No se asignarán empleados automáticamente.
-- La capacidad de sucursales se evaluará al activar la matriz, no al crearla.
+- Si `hasOwnWarehouse` es true, se crea y activa un almacén propio ligado a la matriz; de lo contrario, `warehouse` es `null`.
 - La empresa no podrá pertenecer simultáneamente a otra cuenta.
 - Los datos fiscales se validarán mediante el contrato tributario correspondiente cuando aplique.
 
@@ -455,23 +477,9 @@ El `Idempotency-Key` será obligatorio. El usuario deberá tener permiso para cr
 
 ```json
 {
-  "publicCompanyId": "com_01J...",
-  "companyStatus": "CONFIGURING",
-  "headOffice": {
-    "publicBranchId": "brn_01J...",
-    "status": "CONFIGURING",
-    "isHeadOffice": true
-  },
-  "ownerMembership": {
-    "membershipId": "mem_01J...",
-    "status": "ACTIVE"
-  },
-  "nextActions": [
-    "COMPLETE_COMPANY_PROFILE",
-    "COMPLETE_HEAD_OFFICE_PROFILE",
-    "ACTIVATE_COMPANY"
-  ],
-  "correlationId": "cor_01J..."
+  "company": { "publicCompanyId": "com_01J...", "status": "CONFIGURING" },
+  "headOffice": { "publicBranchId": "brn_01J...", "type": "MATRIZ", "status": "ACTIVE" },
+  "warehouse": { "publicWarehouseId": "wh_01J...", "scope": "BRANCH_OWNED", "status": "ACTIVE" }
 }
 ```
 
@@ -483,6 +491,20 @@ El `Idempotency-Key` será obligatorio. El usuario deberá tener permiso para cr
 - `409 Conflict`: RFC ya asociado, clave idempotente incompatible o empresa duplicada según reglas de negocio.
 - `422 Unprocessable Content`: datos fiscales, nombre o zona horaria inválidos.
 - `503 Service Unavailable`: dependencia tributaria o de identidad no disponible cuando sea obligatoria.
+
+### 16.7 Alta de registro con matriz y almacén opcional
+
+El formulario de registro usa el onboarding de la cuenta dueña:
+
+```http
+POST /api/v1/accounts/{publicAccountId}/company-onboarding
+```
+
+La petición envía `company` con los datos fiscales del negocio; `headOffice` con el nombre, teléfono y domicilio de la matriz; y `hasOwnWarehouse` para indicar si esa matriz tiene almacén propio. La dirección de matriz también se registra como domicilio fiscal de la empresa al terminar el alta.
+
+La operación es transaccional e idempotente. Siempre crea y activa la matriz inicial para que la dueña reciba su `branchId` al entrar en la empresa. Cuando `hasOwnWarehouse` es `true`, crea y activa un almacén de alcance `BRANCH_OWNED` ligado a esa matriz. Cuando es `false`, `warehouse` será `null`. La empresa conserva su paso de activación por la sesión de cuenta.
+
+La respuesta `201` contiene `company`, `headOffice` y `warehouse`. Requiere permiso `companies.create`, sesión de cuenta de la propietaria y una `Idempotency-Key`.
 
 ### 16.7 Consistencia y eventos
 
@@ -507,6 +529,8 @@ La consulta devolverá la vista de empresa autorizada para el usuario, con `fiel
 ---
 
 ## 18. Actualización de empresa
+
+El guardado de datos de empresa usa `PATCH /api/v1/companies/{publicCompanyId}` con el permiso `companies.update`. Recibe razón social, nombre comercial, RFC, régimen fiscal, fecha de constitución, teléfono, correo, sitio web, logo y domicilio fiscal; devuelve la empresa actualizada con `ETag`.
 
 La actualización se dividirá por categorías para aplicar permisos específicos y evitar que una operación general modifique datos sensibles accidentalmente.
 

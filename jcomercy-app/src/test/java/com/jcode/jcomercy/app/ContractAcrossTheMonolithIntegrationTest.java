@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -12,39 +13,36 @@ import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import org.yaml.snakeyaml.Yaml;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 
 /**
- * Las 148 operaciones de los tres contratos OpenAPI (la línea base de F1 más la activación por cuenta dueña) y las que de
- * verdad se implementan (77) viven ahora en una sola aplicación. Esta prueba comprueba que lo que se sirve está declarado
- * en un contrato, que no se perdió ninguna de las 77, y que las operaciones de ventas siguen pidiendo el permiso de su contrato.
+ * Las 149 operaciones de los tres contratos OpenAPI y las que de verdad se implementan (80) viven ahora en una sola aplicación.
+ * Esta prueba comprueba que lo que se sirve está declarado, que no se perdió ninguna y que ventas pide su permiso contractual.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 class ContractAcrossTheMonolithIntegrationTest {
 
-    private static final Path BASELINE = Path.of("../jcomercy-architecture/src/test/resources/baseline-contratos.tsv");
+    private static final List<String> CONTRACTS = List.of("static/openapi-company-management-v1.yaml",
+        "static/openapi-inventory-v1.yaml", "static/openapi-sales-v1.yaml");
 
     @Autowired private RequestMappingHandlerMapping mappings;
     @Autowired private MockMvc mockMvc;
 
     @Test
-    @DisplayName("Todo lo que la aplicación única sirve está en los contratos, y sirve las 77 operaciones que los módulos implementan")
+    @DisplayName("Todo lo que la aplicación única sirve está en los contratos, y sirve las 80 operaciones que los módulos implementan")
     void everythingServedIsInTheContractsAndNothingWasLost() throws IOException {
-        Set<String> contract = new TreeSet<>();
-        for (String row : Files.readAllLines(BASELINE, StandardCharsets.UTF_8)) {
-            String[] columns = row.split("\t");
-            contract.add(columns[1] + " " + normalize(columns[2]));
-        }
+        Set<String> contract = contractOperations();
         Set<String> served = new TreeSet<>();
         for (RequestMappingInfo info : mappings.getHandlerMethods().keySet()) {
             if (info.getPathPatternsCondition() == null) continue;
@@ -56,34 +54,61 @@ class ContractAcrossTheMonolithIntegrationTest {
             }
         }
 
-        assertThat(contract).hasSize(148);
+        assertThat(contract).hasSize(149);
         // Lo que se sirve debe estar declarado: ninguna operación se inventó ni cambió de ruta al juntar los módulos.
         assertThat(served).as("operaciones que la aplicación sirve y ningún contrato declara").isSubsetOf(contract);
-        // El contrato de company-management declara más de lo que hoy se implementa (44 de 115); las 77 operaciones
-        // implementadas en los tres módulos (44 + 27 + 6) deben seguir disponibles al unirlos.
-        assertThat(served).as("operaciones implementadas").hasSize(77);
+        assertThat(served).as("operaciones implementadas").hasSize(80);
+        assertThat(contract).contains("POST /api/v1/accounts/{}/company-onboarding");
     }
 
     @Test
     @DisplayName("Cada operación de ventas pide el permiso de su contrato: sin él, 403; con él, ya no")
     void salesOperationsAskForTheirContractPermission() throws IOException {
         String company = "cmp_contract_" + UUID.randomUUID();
-        List<String> rows = Files.readAllLines(BASELINE, StandardCharsets.UTF_8).stream()
-            .filter(row -> row.startsWith("sales\t") && !row.endsWith("\t-")).toList();
+        List<ContractOperation> rows = contractFile(CONTRACTS.get(2));
+        rows = rows.stream().filter(row -> row.permission() != null && !row.permission().isBlank()).toList();
         assertThat(rows).hasSize(6);
-        for (String row : rows) {
-            String[] columns = row.split("\t");
-            String path = columns[2].replaceAll("\\{companyId}|\\{publicCompanyId}", company)
+        for (ContractOperation row : rows) {
+            String path = row.path().replaceAll("\\{companyId}|\\{publicCompanyId}", company)
                 .replaceAll("\\{branchId}|\\{publicBranchId}", "br_1").replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
             String without = AppTokens.bearer(company, List.of("br_1"), "sales.unrelated");
-            String with = AppTokens.bearer(company, List.of("br_1"), columns[3]);
-            HttpMethod method = HttpMethod.valueOf(columns[1]);
+            String with = AppTokens.bearer(company, List.of("br_1"), row.permission());
+            HttpMethod method = HttpMethod.valueOf(row.method());
 
-            String body = validBody(method, columns[2]);
-            assertThat(status(method, path, without, body)).as(row + " sin permiso").isEqualTo(403);
-            assertThat(status(method, path, with, body)).as(row + " con permiso").isNotIn(401, 403);
+            String body = validBody(method, row.path());
+            assertThat(status(method, path, without, body)).as(row.path() + " sin permiso").isEqualTo(403);
+            assertThat(status(method, path, with, body)).as(row.path() + " con permiso").isNotIn(401, 403);
         }
     }
+
+    private Set<String> contractOperations() throws IOException {
+        Set<String> operations = new TreeSet<>();
+        for (String contract : CONTRACTS) {
+            for (ContractOperation operation : contractFile(contract)) {
+                operations.add(operation.method() + " " + normalize(operation.path()));
+            }
+        }
+        return operations;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<ContractOperation> contractFile(String resource) throws IOException {
+        try (InputStream input = new ClassPathResource(resource).getInputStream()) {
+            Map<String, Object> spec = new Yaml().load(input);
+            Map<String, Object> paths = (Map<String, Object>) spec.get("paths");
+            List<ContractOperation> result = new ArrayList<>();
+            paths.forEach((path, item) -> ((Map<String, Object>) item).forEach((method, node) -> {
+                if (Set.of("get", "post", "put", "patch", "delete").contains(method)) {
+                    Map<String, Object> operation = (Map<String, Object>) node;
+                    result.add(new ContractOperation(method.toUpperCase(), path,
+                        (String) operation.get("x-required-permission")));
+                }
+            }));
+            return result;
+        }
+    }
+
+    private record ContractOperation(String method, String path, String permission) { }
 
     private int status(HttpMethod method, String path, String token, String body) {
         try {
