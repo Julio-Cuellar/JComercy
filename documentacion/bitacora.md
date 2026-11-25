@@ -2496,6 +2496,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl accounting/accounting-infra -am -Dtest=AccountingControllerTest -Dsurefire.failIfNoSpecifiedTests=false test` → ROJO: el controlador acepta líneas descuadradas si el servicio de persistencia las reporta, y se observó que la solicitud inválida se valida antes de autorización.
 - **Afectaciones:** autenticación, permisos por empresa y validación de dominio deben aplicarse antes de confirmar asientos.
 
+### BIT-244 · Libro contable operativo (VERDE)
+
+- **Qué se hizo:** se creó el esquema `accounting` y API para catálogo de cuentas, períodos abiertos/cierre, asientos manuales equilibrados, lista de asientos y balanza por fechas. Cada asiento guarda moneda, usuario, folio, llave de idempotencia y sucursal por línea; permisos y empresa del token se revisan.
+- **Cómo se hizo:** servicio transaccional con JDBC, controlador REST, migración Flyway y registro del módulo en la aplicación. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl accounting/accounting-infra -am -Dtest='AccountingControllerTest,JournalEntryTest,AccountingPeriodTest' -Dsurefire.failIfNoSpecifiedTests=false test` → 6 pruebas pasan; `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -DskipTests package` → BUILD SUCCESS.
+- **Afectaciones:** módulo dueño del esquema `accounting`, separado de inventario y ventas. No genera CFDI, calcula impuestos ni habla con SAT/PAC; los asientos se registran manualmente. No se conectaron eventos de venta/inventario porque sus contratos actuales no llevan desglose fiscal ni suficiente costo para automatizar asientos fiables.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
