@@ -93,6 +93,13 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** utiliza los contratos existentes del backend y agrega navegación de sección en `AccountingView`; el test contable previo sigue pasando en la verificación dirigida de BIT-260.
 - **Afectaciones:** las secciones muestran datos manuales y reportes disponibles. Automatización de pólizas, cierres, conciliación bancaria y gráficos comparativos aún no se agregan.
 
+### BIT-264 · RED para tickets abiertos de punto de venta
+
+- **Qué se hizo:** se añadió una prueba para abrir y alternar entre tickets, conservar cada carrito y guardar los borradores asociados a cuenta, empresa y sucursal.
+- **Cómo se hizo:** `./docker-node.sh npm test -- --run src/pos/PointOfSaleView.test.tsx` → 3 pruebas pasan y 1 falla en la ausencia de «Abrir otro ticket», reproduciendo que hoy solo existe un carrito.
+- **Afectaciones:** el test no cambia la API de cobros; el diseño previsto persiste borradores localmente y sigue validando existencias al cobrar, sin reservarlas al estacionar un ticket.
+
+>>>>>>> f2e9799 (test: require multiple saved POS tickets)
 ---
 
 ## 2026-11-02
