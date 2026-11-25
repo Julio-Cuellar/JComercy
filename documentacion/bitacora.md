@@ -2502,6 +2502,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** servicio transaccional con JDBC, controlador REST, migración Flyway y registro del módulo en la aplicación. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl accounting/accounting-infra -am -Dtest='AccountingControllerTest,JournalEntryTest,AccountingPeriodTest' -Dsurefire.failIfNoSpecifiedTests=false test` → 6 pruebas pasan; `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -DskipTests package` → BUILD SUCCESS.
 - **Afectaciones:** módulo dueño del esquema `accounting`, separado de inventario y ventas. No genera CFDI, calcula impuestos ni habla con SAT/PAC; los asientos se registran manualmente. No se conectaron eventos de venta/inventario porque sus contratos actuales no llevan desglose fiscal ni suficiente costo para automatizar asientos fiables.
 
+### BIT-245 · Navegación del módulo contable (ROJO)
+
+- **Qué se hizo:** se añadieron pruebas para mostrar Contabilidad según permiso y resolver su ruta directa.
+- **Cómo se hizo:** `./docker-node.sh npm test -- --run src/app/routes.test.ts` → ROJO: la navegación y el enrutador aún no conocen la ruta `contabilidad`.
+- **Afectaciones:** la nueva pantalla debe quedar oculta para personal sin `accounting.read` y bloquear el acceso directo sin permiso.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.

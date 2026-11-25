@@ -4,11 +4,12 @@ import { allowedRoute, menuFor, routeForPath, routePath } from './routes'
 describe('rutas de la operación', () => {
   it('muestra cada opción solo con el permiso correspondiente', () => {
     expect(menuFor({ state: 'company', permissions: ['*'] } as never).map((item) => item.label)).toEqual([
-      'Inicio', 'Productos', 'Almacenes', 'Inventario', 'Punto de venta', 'Ventas', 'Configuración',
+      'Inicio', 'Productos', 'Almacenes', 'Inventario', 'Punto de venta', 'Ventas', 'Contabilidad', 'Configuración',
     ])
     expect(menuFor({ state: 'company', permissions: ['sales.create'] } as never).map((item) => item.label)).toEqual([
       'Inicio', 'Punto de venta',
     ])
+    expect(menuFor({ state: 'company', permissions: ['accounting.read'] } as never).map((item) => item.label)).toContain('Contabilidad')
     expect(menuFor({ state: 'company', permissions: ['inventory.*'] } as never).map((item) => item.label)).toEqual([
       'Inicio', 'Productos', 'Almacenes', 'Inventario',
     ])
@@ -19,6 +20,7 @@ describe('rutas de la operación', () => {
 
   it('conserva las rutas y bloquea una ruta directa sin permiso', () => {
     expect(routeForPath('/vender')).toBe('vender')
+    expect(routeForPath('/contabilidad')).toBe('contabilidad')
     expect(routePath('productos')).toBe('/productos')
     expect(allowedRoute('productos', { state: 'company', permissions: ['sales.create'] } as never)).toBe(false)
   })
