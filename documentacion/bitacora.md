@@ -72,7 +72,10 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-104 | La ruta de activación por cuenta no figura en OpenAPI ni en la línea base de contratos | RESUELTO (BIT-215) |
 | ERR-105 | El smoke de la aplicación única esperaba el conteo contractual anterior | RESUELTO (BIT-216, BIT-218) |
 | ERR-106 | Dependencias de desarrollo del frontend con dos avisos de severidad alta | ABIERTO (BIT-218) |
-| ERR-107 | El OpenAPI describía una respuesta de ciclo de vida distinta a la empresa que devuelve la activación | ABIERTO (BIT-219) |
+| ERR-107 | El OpenAPI describía una respuesta de ciclo de vida distinta a la empresa que devuelve la activación | RESUELTO (BIT-219) |
+| ERR-108 | El alta de empresa no crea una matriz y la dueña entra sin sucursal operativa | ABIERTO (BIT-220) |
+| ERR-109 | No hay configuración visible de empresa ni de sucursales | ABIERTO (diagnóstico TDD) |
+| ERR-110 | El registro no pregunta si la matriz tiene almacén propio | ABIERTO (BIT-220) |
 
 ---
 
@@ -2347,6 +2350,33 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cuándo se manifiesta:** al comparar la respuesta 200 generada por Spring y el contrato versionado.
 - **Cómo mitigarlo:** se actualizan ambas respuestas documentadas a `Company` y se valida el `$ref` con una prueba de contrato.
 - **Estado:** RESUELTO (BIT-219; OpenAPI 3/3).
+
+### BIT-220 · Journeys de alta con matriz y almacén opcional (ROJO)
+
+- **Qué se hizo:** se añadieron dos pruebas HTTP del alta: matriz para la cuenta dueña con almacén opcional y alta con almacén propio de la matriz. Ambas comprueban que el dueño entra con alcance de sucursal y permisos completos.
+- **Cómo se hizo:** **ROJO válido:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=CompanyOnboardingIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 2 pruebas, 2 fallas `404` porque `/api/v1/accounts/{publicAccountId}/company-onboarding` aún no existe. Una primera corrida tuvo error de compilación en una cadena de prueba; se corrigió antes del ROJO válido. Todavía no se modificó código de producción.
+- **Afectaciones:** el contrato de alta deberá crear empresa y matriz como una operación segura ante reintentos, y admitir la decisión del almacén propio; no hay migración prevista.
+
+### ERR-108 · El alta no crea matriz y la sesión de la dueña queda sin sucursal
+
+- **De qué trata:** el endpoint actual solo guarda la empresa. `CompanyAccessService` añade al token de dueña exclusivamente las sucursales activas, por lo que con cero sucursales `branchIds` queda vacío.
+- **Cuándo se manifiesta:** una dueña termina el alta, entra a la empresa y abre Punto de venta; la interfaz informa que no tiene sucursal asignada.
+- **Cómo mitigarlo:** el flujo nuevo de alta debe crear y activar la matriz antes de permitir entrar a la operación.
+- **Estado:** ABIERTO (BIT-220).
+
+### ERR-109 · No existe configuración visible de empresa ni sucursales
+
+- **De qué trata:** la navegación frontend no declara una ruta de configuración; company-management tampoco expone operaciones de actualización de perfil para empresa o sucursal. El controlador de sucursal solo crea, lista, consulta y activa.
+- **Cuándo se manifiesta:** la dueña entra en la operación y no encuentra dónde consultar o cambiar datos de empresa/matriz.
+- **Cómo mitigarlo:** agregar APIs de lectura/actualización con permiso y vistas de Configuración acotadas a la empresa dueña o a roles autorizados.
+- **Estado:** ABIERTO.
+
+### ERR-110 · El registro no pregunta si la matriz tiene almacén propio
+
+- **De qué trata:** el formulario de empresa no captura una decisión sobre almacén propio y no crea un almacén ligado a la matriz.
+- **Cuándo se manifiesta:** al terminar el registro no existe un almacén de sucursal y el Punto de venta no puede cargar existencias.
+- **Cómo mitigarlo:** capturar la respuesta durante el alta y crear un almacén propio activo solo cuando la dueña indique que sí.
+- **Estado:** ABIERTO (BIT-220).
 
 ### BIT-217 · Cobertura frontend para acceso de dueños y personal
 
