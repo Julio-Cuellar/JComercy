@@ -2565,6 +2565,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** validación transaccional en servicio y bloqueo de lectura en reversión. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=AccountingLedgerIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → BUILD SUCCESS.
 - **Afectaciones:** períodos y reversos quedan serializados por empresa/asiento; no cambia el contrato de alta salvo el error claro cuando hay fechas cruzadas.
 
+### BIT-254 · Verificación de ruta frontend contable
+
+- **Qué se hizo:** la prueba del mapa de servicios frontend incluye la API `accounting` y confirma que conserva la ruta relativa en el mismo origen.
+- **Cómo se hizo:** ajuste de `src/api/services.test.ts` tras incorporar el módulo nuevo al mapa común de servicios.
+- **Afectaciones:** fija el contrato de encaminamiento API para el módulo contable.
+
 ### ERR-112 · La empresa podía crear períodos contables que se solapan
 
 - **De qué trata:** el índice inicial solo evitaba períodos con fechas exactamente iguales, no intervalos cruzados.

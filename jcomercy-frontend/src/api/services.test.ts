@@ -8,6 +8,7 @@ describe('services', () => {
       cm: API_BASE,
       inv: API_BASE,
       sales: API_BASE,
+      accounting: API_BASE,
     })
   })
 
@@ -17,5 +18,6 @@ describe('services', () => {
     )
     expect(serviceUrl('cm', 'api/v1/companies')).toBe('/api/v1/companies')
     expect(serviceUrl('inv', '/')).toBe('/')
+    expect(serviceUrl('accounting', '/api/v1/companies/x/accounting/accounts')).toBe('/api/v1/companies/x/accounting/accounts')
   })
 })
