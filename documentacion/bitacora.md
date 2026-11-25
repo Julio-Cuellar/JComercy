@@ -2514,6 +2514,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → ROJO: no existe `AccountingView`.
 - **Afectaciones:** la pantalla debe consumir la API contable autenticada y ofrecer estados de carga/error además del formulario.
 
+### BIT-247 · Reversos e informes básicos (ROJO)
+
+- **Qué se hizo:** se amplió el journey contable para verificar balance general sencillo y reversión trazable de un asiento publicado.
+- **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=AccountingLedgerIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → ROJO: el API aún no expone el balance general (`404`).
+- **Afectaciones:** la reversión debe conservar el asiento original, publicar las líneas opuestas y actualizar los informes operativos.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
