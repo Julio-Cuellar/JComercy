@@ -2490,6 +2490,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `Account`, `AccountType` y `AccountingPeriod`; `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl accounting/accounting-domain -am -Dtest='JournalEntryTest,AccountingPeriodTest' -Dsurefire.failIfNoSpecifiedTests=false test` → 4/4 pasan.
 - **Afectaciones:** la aplicación podrá validar asientos contra períodos; la persistencia y permisos siguen pendientes.
 
+### BIT-243 · Protección del API contable (ROJO)
+
+- **Qué se hizo:** se añadieron pruebas REST para impedir un asiento descuadrado y una operación desde una empresa ajena.
+- **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl accounting/accounting-infra -am -Dtest=AccountingControllerTest -Dsurefire.failIfNoSpecifiedTests=false test` → ROJO: el controlador acepta líneas descuadradas si el servicio de persistencia las reporta, y se observó que la solicitud inválida se valida antes de autorización.
+- **Afectaciones:** autenticación, permisos por empresa y validación de dominio deben aplicarse antes de confirmar asientos.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
