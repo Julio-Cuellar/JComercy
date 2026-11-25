@@ -77,6 +77,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-109 | No hay configuración visible de empresa ni de sucursales | RESUELTO (BIT-228) |
 | ERR-110 | El registro no pregunta si la matriz tiene almacén propio | RESUELTO (BIT-223) |
 | ERR-111 | Los informes contables omitían el asiento original tras revertirlo | RESUELTO (BIT-249) |
+| ERR-112 | La empresa podía crear períodos contables que se solapan en fechas | RESUELTO (BIT-253) |
 
 ---
 
@@ -2557,6 +2558,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Qué se hizo:** se amplió el journey real para exigir que la misma empresa no cree un período que se cruza en fechas con otro ya registrado.
 - **Cómo se hizo:** `AccountingLedgerIntegrationTest` → ROJO: una segunda ventana temporal solapada todavía se acepta con `201 Created`.
 - **Afectaciones:** un día contable debe pertenecer a un solo período para que cierre y consulta de pólizas no sean ambiguos.
+
+### BIT-253 · Evitar períodos contables solapados (VERDE)
+
+- **Qué se hizo:** el alta de período rechaza cualquier intervalo que se cruce con períodos ya registrados en esa empresa. El contraasiento toma un bloqueo de fila sobre el original para impedir dos reversos simultáneos.
+- **Cómo se hizo:** validación transaccional en servicio y bloqueo de lectura en reversión. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=AccountingLedgerIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → BUILD SUCCESS.
+- **Afectaciones:** períodos y reversos quedan serializados por empresa/asiento; no cambia el contrato de alta salvo el error claro cuando hay fechas cruzadas.
+
+### ERR-112 · La empresa podía crear períodos contables que se solapan
+
+- **De qué trata:** el índice inicial solo evitaba períodos con fechas exactamente iguales, no intervalos cruzados.
+- **Cuándo se manifiesta:** al crear dos períodos de una empresa cuyas fechas se intersectan parcialmente.
+- **Cómo mitigarlo:** no registrar el nuevo período hasta corregir fechas. **Resuelto:** el servicio busca intersecciones antes del insert dentro de la transacción y devuelve validación de negocio (BIT-253).
+- **Estado:** RESUELTO (BIT-253).
 
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 

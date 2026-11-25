@@ -42,6 +42,9 @@ public class AccountingLedgerService {
   return jdbc.queryForList("select id,name,start_date as \"startDate\",end_date as \"endDate\",closed from accounting.period where company_id=? order by start_date desc", companyId);
  }
  @Transactional public AccountingPeriod createPeriod(AccountingPeriod period) {
+  Integer overlaps = jdbc.queryForObject("select count(*) from accounting.period where company_id=? and start_date<=? and end_date>=?",
+   Integer.class,period.companyId(),period.endDate(),period.startDate());
+  if (overlaps != null && overlaps > 0) throw new IllegalArgumentException("Este período se cruza con otro que ya existe.");
   jdbc.update("insert into accounting.period(id,company_id,name,start_date,end_date,closed) values(?,?,?,?,?,?)",
    UUID.randomUUID(), period.companyId(), period.name(), period.startDate(), period.endDate(), false);
   return period;
@@ -79,7 +82,7 @@ public class AccountingLedgerService {
  }
 
  @Transactional public Map<String,Object> reverse(String companyId, String actorId, String sourceKey, UUID originalId, LocalDate reversalDate) {
-  var original = jdbc.queryForMap("select description,entry_date,currency,status,folio from accounting.journal_entry where company_id=? and id=?", companyId, originalId);
+  var original = jdbc.queryForMap("select description,entry_date,currency,status,folio from accounting.journal_entry where company_id=? and id=? for update", companyId, originalId);
   if (!"POSTED".equals(original.get("STATUS"))) throw new IllegalArgumentException("Solo se puede revertir un asiento publicado.");
   var inverseLines = jdbc.query("select account_code,branch_id,debit,credit from accounting.journal_line where company_id=? and entry_id=?",
    (rs,row) -> new JournalLine(rs.getString("account_code"), rs.getString("branch_id"), rs.getBigDecimal("credit"), rs.getBigDecimal("debit")), companyId, originalId);
