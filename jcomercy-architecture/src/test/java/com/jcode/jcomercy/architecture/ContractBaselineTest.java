@@ -21,7 +21,7 @@ import java.util.TreeSet;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ContractBaselineTest {
-    private static final int OPERACIONES_ESPERADAS = 148;
+    private static final int OPERACIONES_ESPERADAS = 149;
     private static final Map<String, Path> CONTRATOS = new LinkedHashMap<>();
 
     static {
@@ -31,7 +31,7 @@ class ContractBaselineTest {
     }
 
     @Test
-    @DisplayName("La línea base conserva las 147 operaciones y sus permisos")
+    @DisplayName("La línea base conserva las 149 operaciones y sus permisos")
     void contratosCoincidenConLaLineaBase() throws IOException {
         List<String> contratoActual = leerOperaciones();
         List<String> lineaBase = Files.readAllLines(

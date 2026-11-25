@@ -2417,6 +2417,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** se añadieron esquemas de request/response, permisos y errores 400/415; se precisó que la matriz queda activa mientras la empresa requiere activación por cuenta; el smoke integrado cuenta operaciones directamente de los contratos. **ROJO:** BIT-229, 2 fallas (faltaba onboarding; faltaban 400/415 para perfiles). **VERDE:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl company-management/company-management-infra -am -Dtest=OpenApiContractTest -Dsurefire.failIfNoSpecifiedTests=false test` → 4/4; `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=ContractAcrossTheMonolithIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 2/2; el contrato total es 149 y el monolito publica 80 operaciones declaradas.
 - **Afectaciones:** cambia documentación OpenAPI y conteo de cobertura contractual. Sin cambios de persistencia.
 
+### BIT-231 · Línea base contractual para onboarding de matriz (ROJO → VERDE)
+
+- **Qué se hizo:** se verificó la línea base arquitectónica tras agregar el endpoint de onboarding; detectaba 148 operaciones y omitía `POST /api/v1/accounts/{publicAccountId}/company-onboarding`.
+- **Cómo se hizo:** **ROJO:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → `BUILD FAILURE` en `ContractBaselineTest` (1 falla): 149 operaciones en OpenAPI frente a 148 esperadas y falta la fila de onboarding. Al elevar la expectativa a 149, la prueba focalizada también falla porque falta esa fila.
+- **Afectaciones:** sincronizar la prueba arquitectónica y `baseline-contratos.tsv` con la operación ya documentada; sin cambios de API ni persistencia.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
