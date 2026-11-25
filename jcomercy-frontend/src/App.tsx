@@ -17,7 +17,7 @@ import { acceptEmployeeInvitation, activateCompany, createCompanyOnboarding, get
 import type { CompanyOnboardingRequest } from './api/types'
 import { listBranchWarehouses } from './api/inventory'
 import { branchLabel } from './ventas/catalog'
-import { allowedRoute, menuFor, routeForPath, routePath, type AppRoute } from './app/routes'
+import { allowedRoute, menuFor, routeForPath, routePath, warehouseIdForPath, type AppRoute } from './app/routes'
 import { runWithCompanySession } from './auth/companyRequest'
 import { SignInView } from './auth/SignInView'
 import { ProductsView } from './products/ProductsView'
@@ -31,6 +31,11 @@ import './App.css'
 
 const fetcher = (input: RequestInfo | URL, init?: RequestInit) => window.fetch(input, init)
 const branchPreferenceKey = (companyId: string) => `jcomercy.branch.${companyId}`
+const routeTitles: Partial<Record<AppRoute, string>> = {
+  almacenDetalle: 'Detalle del almacén', contabilidadCuentas: 'Catálogo de cuentas', contabilidadPeriodos: 'Períodos contables',
+  contabilidadAsientos: 'Asientos', contabilidadMayor: 'Libro mayor', contabilidadBalanza: 'Balanza de comprobación',
+  contabilidadEstados: 'Estados financieros', contabilidadEquivalencias: 'Equivalencias de cuentas',
+}
 
 function accountFrom(session: CompanySession): AccountSession {
   return {
@@ -183,9 +188,9 @@ function App() {
     setSession(entered)
   }
 
-  function navigate(next: AppRoute) {
+  function navigate(next: AppRoute, warehouseId?: string) {
     setRoute(next)
-    const path = routePath(next)
+    const path = routePath(next, warehouseId)
     if (window.location.pathname !== path) window.history.pushState(null, '', path)
   }
 
@@ -230,7 +235,7 @@ function App() {
   }
 
   const canChooseBranch = session.branchIds.length > 1
-  const pageTitle = visibleItems.find((item) => item.route === route)?.label
+  const pageTitle = visibleItems.find((item) => item.route === route)?.label ?? routeTitles[route]
 
   function renderRoute(currentRoute: AppRoute, currentSession: CompanySession) {
     switch (currentRoute) {
@@ -255,6 +260,18 @@ function App() {
             canManage={can(currentSession, 'inventory.warehouses.manage')}
             canRead={can(currentSession, 'inventory.warehouses.read')}
             canReadStock={can(currentSession, 'inventory.stock.read')}
+          />
+        )
+      case 'almacenDetalle':
+        return (
+          <WarehousesView
+            session={currentSession}
+            runCompany={runCompany}
+            canManage={can(currentSession, 'inventory.warehouses.manage')}
+            canRead={can(currentSession, 'inventory.warehouses.read')}
+            canReadStock={can(currentSession, 'inventory.stock.read')}
+            warehouseId={warehouseIdForPath(window.location.pathname) ?? ''}
+            onNavigate={navigate}
           />
         )
       case 'inventario':
@@ -288,7 +305,14 @@ function App() {
           />
         )
       case 'contabilidad':
-        return <AccountingView session={currentSession} runCompany={runCompany} canManage={can(currentSession, 'accounting.manage')} canRead={can(currentSession, 'accounting.read')} />
+      case 'contabilidadCuentas':
+      case 'contabilidadPeriodos':
+      case 'contabilidadAsientos':
+      case 'contabilidadMayor':
+      case 'contabilidadBalanza':
+      case 'contabilidadEstados':
+      case 'contabilidadEquivalencias':
+        return <AccountingView session={currentSession} runCompany={runCompany} canManage={can(currentSession, 'accounting.manage')} canRead={can(currentSession, 'accounting.read')} section={currentRoute} onNavigate={navigate} />
       case 'configuracion':
         return <CompanySettingsView session={currentSession} branchId={branchId} />
       default:
@@ -322,8 +346,8 @@ function App() {
         <nav aria-label="Navegación principal" className="primary-nav">
           {visibleItems.map((item) => (
             <button
-              aria-current={route === item.route ? 'page' : undefined}
-              className={`nav-item ${route === item.route ? 'is-active' : ''}`}
+              aria-current={route === item.route || (item.route === 'almacenes' && route === 'almacenDetalle') || (item.route === 'contabilidad' && route.startsWith('contabilidad')) ? 'page' : undefined}
+              className={`nav-item ${route === item.route || (item.route === 'almacenes' && route === 'almacenDetalle') || (item.route === 'contabilidad' && route.startsWith('contabilidad')) ? 'is-active' : ''}`}
               key={item.route}
               onClick={() => navigate(item.route)}
               type="button"
@@ -408,8 +432,7 @@ function ComingSoon({ route }: { route: AppRoute }) {
 }
 
 function menuItemsLabel(route: AppRoute) {
-  return (
-    {
+  const labels: Partial<Record<AppRoute, string>> = {
       inicio: 'Inicio',
       productos: 'Productos',
       almacenes: 'Almacenes',
@@ -418,8 +441,8 @@ function menuItemsLabel(route: AppRoute) {
       ventas: 'Ventas',
       contabilidad: 'Contabilidad',
       configuracion: 'Configuración',
-    } as const
-  )[route]
+  }
+  return routeTitles[route] ?? labels[route] ?? 'JComercy'
 }
 
 function AccessDenied({ onHome }: { onHome: () => void }) {

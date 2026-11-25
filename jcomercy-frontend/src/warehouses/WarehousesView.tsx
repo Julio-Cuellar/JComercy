@@ -22,6 +22,7 @@ import type {
   Product,
 } from '../api/types'
 import type { CompanySession } from '../auth/session'
+import type { AppRoute } from '../app/routes'
 import './warehouses.css'
 
 type Props = {
@@ -40,17 +41,24 @@ function locationKindLabel(kind?: string) {
   return locationKinds.find(([value]) => value === kind)?.[1] ?? 'Almacenamiento'
 }
 
-function LocationTree({ locations, balances, products, showCodes }: {
+function LocationTree({ locations, balances, products, showCodes, productQuery = '', locationId = '' }: {
   locations: WarehouseLocation[]; balances: StockBalance[]; products: Product[]; showCodes: boolean
+  productQuery?: string; locationId?: string
 }) {
   const productNames = new Map(products.map((product) => [product.id, product.name]))
   const byLocation = new Map<string, StockBalance[]>()
   for (const balance of balances) byLocation.set(balance.locationId, [...(byLocation.get(balance.locationId) ?? []), balance])
-  const renderChildren = (parentId: string | null): React.ReactNode => {
-    const children = locations.filter((location) => location.parentLocationId === parentId)
-    if (!children.length) return null
-    return <ul className="locations-tree">{children.map((location) => {
-      const stock = byLocation.get(location.id) ?? []
+  const descendants = new Set<string>()
+  if (locationId) {
+    const collect = (id: string) => { descendants.add(id); locations.filter((row) => row.parentLocationId === id).forEach((row) => collect(row.id)) }
+    collect(locationId)
+  }
+  const query = productQuery.trim().toLocaleLowerCase('es')
+  const renderLocation = (location: WarehouseLocation): React.ReactNode => {
+      if (locationId && !descendants.has(location.id)) return null
+      const stock = (byLocation.get(location.id) ?? []).filter((row) => !query || (productNames.get(row.productId) ?? '').toLocaleLowerCase('es').includes(query))
+      const childItems = locations.filter((row) => row.parentLocationId === location.id).map(renderLocation).filter(Boolean)
+      if (query && !stock.length && !childItems.length) return null
       return <li key={location.id}>
         <div className="location-tree-row">
           <strong>{location.name || location.code}</strong>
@@ -61,12 +69,13 @@ function LocationTree({ locations, balances, products, showCodes }: {
           <span>{productNames.get(balance.productId) ?? 'Producto'}</span><strong>{balance.onHand} disponibles</strong>
         </li>)}</ul> : location.kind === 'BIN' || location.kind === 'STORAGE'
           ? <p className="location-stock-empty">Sin mercancía registrada</p> : null}
-        {renderChildren(location.id)}
+        {childItems.length ? <ul className="locations-tree">{childItems}</ul> : null}
       </li>
-    })}</ul>
   }
-  return <>{renderChildren(null)}</>
-}
+  const roots = locations.filter((location) => location.parentLocationId === null).map(renderLocation).filter(Boolean)
+  if (!roots.length) return <p className="locations-empty">No hay ubicaciones que coincidan con la búsqueda.</p>
+  return <ul className="locations-tree">{roots}</ul>
+  }
 
 const warehouseTypes: { value: WarehouseType; label: string }[] = [
   { value: 'GENERAL', label: 'General' },
@@ -76,7 +85,7 @@ const warehouseTypes: { value: WarehouseType; label: string }[] = [
   { value: 'VIRTUAL', label: 'Virtual' },
 ]
 
-export function WarehousesView({ session, runCompany, canManage, canRead, canReadStock = false }: Props) {
+export function WarehousesView({ session, runCompany, canManage, canRead, canReadStock = false, warehouseId, onNavigate }: Props & { warehouseId?: string; onNavigate?: (route: AppRoute, warehouseId?: string) => void }) {
   const [warehouses, setWarehouses] = useState<Warehouse[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -104,7 +113,21 @@ export function WarehousesView({ session, runCompany, canManage, canRead, canRea
   const [parentLocationId, setParentLocationId] = useState('')
   const [balances, setBalances] = useState<StockBalance[]>([])
   const [products, setProducts] = useState<Product[]>([])
+  const [productQuery, setProductQuery] = useState('')
+  const [locationQuery, setLocationQuery] = useState('')
   const [showCodes, setShowCodes] = useState(() => localStorage.getItem(`warehouse-layout-codes:${session.accountId}`) === 'true')
+  const productNameById = new Map(products.map((product) => [product.id, product.name]))
+  const locationNameById = new Map(locations.map((location) => [location.id, location.name || location.code]))
+  const filterLocationIds = new Set<string>()
+  if (locationQuery) {
+    const collect = (id: string) => { filterLocationIds.add(id); locations.filter((row) => row.parentLocationId === id).forEach((row) => collect(row.id)) }
+    collect(locationQuery)
+  }
+  const detailBalances = balances.filter((balance) =>
+    (!warehouseId || balance.warehouseId === warehouseId) &&
+    (!productQuery.trim() || (productNameById.get(balance.productId) ?? '').toLocaleLowerCase('es').includes(productQuery.trim().toLocaleLowerCase('es'))) &&
+    (!locationQuery || filterLocationIds.has(balance.locationId))
+  )
 
   const loadWarehouses = useCallback(async () => {
     try {
@@ -126,6 +149,11 @@ export function WarehousesView({ session, runCompany, canManage, canRead, canRea
   useEffect(() => {
     void loadRef.current()
   }, [session.companyId])
+
+  useEffect(() => {
+    if (!warehouseId || !warehouses.some((warehouse) => warehouse.id === warehouseId) || locationsWarehouseId === warehouseId) return
+    void showLocations(warehouses.find((warehouse) => warehouse.id === warehouseId)!)
+  }, [warehouseId, warehouses, locationsWarehouseId])
 
   async function saveWarehouse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -285,11 +313,12 @@ export function WarehousesView({ session, runCompany, canManage, canRead, canRea
     <section aria-labelledby="warehouses-title" className="warehouses-view">
       <header className="warehouses-header">
         <div>
+          {warehouseId && <button className="text-button" onClick={() => onNavigate?.('almacenes')} type="button">‹ Volver a almacenes</button>}
           <p className="eyebrow">Tu operación</p>
-          <h1 id="warehouses-title">Almacenes</h1>
-          <p className="warehouses-intro">Indica dónde guardas la mercancía de tu empresa y tus sucursales.</p>
+          <h1 id="warehouses-title">{warehouseId ? warehouses.find((warehouse) => warehouse.id === warehouseId)?.name ?? 'Detalle del almacén' : 'Almacenes'}</h1>
+          <p className="warehouses-intro">{warehouseId ? 'Consulta la organización y los productos guardados en este almacén.' : 'Indica dónde guardas la mercancía de tu empresa y tus sucursales.'}</p>
         </div>
-        {canManage && (
+        {!warehouseId && canManage && (
           <button
             className="button button-primary"
             onClick={() => {
@@ -410,11 +439,11 @@ export function WarehousesView({ session, runCompany, canManage, canRead, canRea
       )}
       {!loading && !loadError && warehouses.length > 0 && (
         <section aria-label="Almacenes registrados" className="warehouse-list">
-          {warehouses.map((warehouse) => (
+          {warehouses.filter((warehouse) => !warehouseId || warehouse.id === warehouseId).map((warehouse) => (
             <div className="warehouse-entry" key={warehouse.id}>
               <article className="warehouse-row">
                 <div className="warehouse-main">
-                  <h2>{warehouse.name}</h2>
+                  <h2>{warehouseId ? warehouse.name : <button className="warehouse-name-link" onClick={() => onNavigate?.('almacenDetalle', warehouse.id)} type="button">{warehouse.name}</button>}</h2>
                   <code>{warehouse.code}</code>
                 </div>
                 <div className="warehouse-data">
@@ -458,15 +487,14 @@ export function WarehousesView({ session, runCompany, canManage, canRead, canRea
                       {activatingId === warehouse.id ? 'Activando…' : `Activar ${warehouse.name}`}
                     </button>
                   )}
-                  {canRead && (
+                  {canRead && !warehouseId && (
                     <button
-                      aria-expanded={locationsWarehouseId === warehouse.id}
-                      aria-label={`${locationsWarehouseId === warehouse.id ? 'Ocultar' : 'Ver'} almacén ${warehouse.name}`}
+                      aria-label={`Ver almacén ${warehouse.name}`}
                       className="text-button"
-                      onClick={() => void showLocations(warehouse)}
+                      onClick={() => onNavigate?.('almacenDetalle', warehouse.id)}
                       type="button"
                     >
-                      {locationsWarehouseId === warehouse.id ? 'Ocultar almacén' : 'Ver almacén'}
+                      Ver almacén
                     </button>
                   )}
                   {canManage && warehouse.scope === 'COMPANY_SHARED' && (
@@ -495,7 +523,7 @@ export function WarehousesView({ session, runCompany, canManage, canRead, canRea
                   )}
                 </div>
               </article>
-              {locationsWarehouseId === warehouse.id && (
+              {(warehouseId || locationsWarehouseId === warehouse.id) && (
                 <section aria-label={`Organización de ${warehouse.name}`} className="locations-panel">
                   <div className="locations-heading">
                     <div><h3>Estructura del almacén</h3><p>Pasillos, anaqueles y espacios de guardado</p></div>
@@ -522,7 +550,17 @@ export function WarehousesView({ session, runCompany, canManage, canRead, canRea
                     <p className="locations-empty">Aún no hay espacios organizados. Agrega secciones, pasillos o lugares de guardado.</p>
                   )}
                   {!locationsLoading && !locationsError && locations.length > 0 && (
-                    <LocationTree locations={locations} balances={balances} products={products} showCodes={showCodes} />
+                    <div className="warehouse-detail-content">
+                      <div className="warehouse-filters">
+                        <label><span>Buscar producto</span><input aria-label="Buscar producto en almacén" onChange={(event) => setProductQuery(event.target.value)} placeholder="Nombre del producto" value={productQuery} /></label>
+                        <label><span>Sección del almacén</span><select aria-label="Filtrar por sección del almacén" onChange={(event) => setLocationQuery(event.target.value)} value={locationQuery}><option value="">Todas las secciones</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name || location.code}</option>)}</select></label>
+                      </div>
+                      <LocationTree locations={locations} balances={balances} products={products} showCodes={showCodes} productQuery={productQuery} locationId={locationQuery} />
+                      <section className="warehouse-product-list" aria-label="Productos en el almacén">
+                        <h3>Productos en el almacén <span>{detailBalances.length}</span></h3>
+                        {canReadStock ? detailBalances.length ? <ul>{detailBalances.map((balance) => <li key={balance.id}><strong>{productNameById.get(balance.productId) ?? 'Producto'}</strong><span>{locationNameById.get(balance.locationId) ?? 'Sin sección'}</span><b>{balance.onHand} disponibles</b></li>)}</ul> : <p>No hay productos que coincidan con estos filtros.</p> : <p>Tu acceso no incluye consulta de existencias.</p>}
+                      </section>
+                    </div>
                   )}
                   {locationFormOpen && canManage && (
                     <form className="location-form" onSubmit={(event) => void saveLocation(event, warehouse)}>

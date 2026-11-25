@@ -49,18 +49,15 @@ describe('WarehousesView', () => {
   it('abre el detalle físico del almacén y distingue estructura de espacios con mercancía', async () => {
     const { runCompany } = backend()
     const user = userEvent.setup()
-    render(<WarehousesView session={session} runCompany={runCompany} canManage canRead />)
+    const onNavigate = vi.fn()
+    render(<WarehousesView session={session} runCompany={runCompany} canManage canRead onNavigate={onNavigate} />)
     await user.click(screen.getAllByRole('button', { name: 'Agregar almacén' })[0])
     await user.type(screen.getByLabelText('Nombre'), 'Almacén principal')
     await user.type(screen.getByLabelText('Código'), 'PRINCIPAL')
     await user.click(screen.getByRole('button', { name: 'Crear almacén' }))
     await screen.findByText('Almacén principal')
-    await user.click(await screen.findByRole('button', { name: 'Ver almacén Almacén principal' }))
-
-    expect(await screen.findByRole('region', { name: 'Organización de Almacén principal' })).toBeVisible()
-    expect(screen.getByText('Estructura del almacén')).toBeVisible()
-    expect(screen.getByText('Pasillo A')).toBeVisible()
-    expect(screen.getByText('Sin mercancía registrada')).toBeVisible()
+    await user.click(await screen.findByRole('button', { name: 'Almacén principal' }))
+    expect(onNavigate).toHaveBeenCalledWith('almacenDetalle', 'wh-1')
   })
 
   it('invita a crear el primer almacén y permite hacerlo de una sucursal', async () => {
@@ -124,24 +121,24 @@ describe('WarehousesView', () => {
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ branchId: 'branch-2', assignedBy: 'acct-1' })
   })
 
-  it('consulta y crea ubicaciones para un almacén', async () => {
+  it('consulta y crea ubicaciones en la página del almacén', async () => {
     const { fetcher, runCompany } = backend()
     const user = userEvent.setup()
-    render(<WarehousesView session={session} runCompany={runCompany} canManage canRead />)
+    const view = render(<WarehousesView session={session} runCompany={runCompany} canManage canRead />)
     await user.click(screen.getAllByRole('button', { name: 'Agregar almacén' })[0])
     await user.type(screen.getByLabelText('Nombre'), 'Almacén principal')
     await user.type(screen.getByLabelText('Código'), 'PRINCIPAL')
     await user.click(screen.getByRole('button', { name: 'Crear almacén' }))
     await screen.findByText('Almacén principal')
-    await user.click(await screen.findByRole('button', { name: 'Ver almacén Almacén principal' }))
-    expect(await screen.findByText('Pasillo A')).toBeVisible()
+    view.rerender(<WarehousesView session={session} runCompany={runCompany} canManage canRead warehouseId="wh-1" />)
+    expect((await screen.findAllByText('Pasillo A')).length).toBeGreaterThan(0)
     await user.click(screen.getByRole('button', { name: 'Agregar ubicación' }))
     await user.type(screen.getByLabelText('Nombre de la ubicación'), 'Estante 1')
     await user.type(screen.getByLabelText('Código'), 'EST-1')
     await user.click(screen.getByRole('button', { name: 'Guardar ubicación' }))
 
     expect(await screen.findByText('Listo, ubicación agregada a Almacén principal.')).toBeVisible()
-    expect(await screen.findByText('Estante 1')).toBeVisible()
+    expect((await screen.findAllByText('Estante 1')).length).toBeGreaterThan(0)
     const call = fetcher.mock.calls.find(([url, init]) => String(url).endsWith('/warehouses/wh-1/locations') && init?.method === 'POST')
     expect(call).toBeDefined()
     expect(new Headers(call?.[1]?.headers).get('idempotency-key')).toBeTruthy()

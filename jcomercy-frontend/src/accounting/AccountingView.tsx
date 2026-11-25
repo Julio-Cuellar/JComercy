@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/http'
 import { createAccount, createPeriod, getAccountMappings, getBalanceSheet, getIncomeStatement, getTrialBalance, listAccounts, listEntries, listPeriods, postEntry, saveAccountMapping, type AccountType, type AccountingAccount, type AccountingPeriod, type BalanceSheet, type IncomeStatement, type JournalEntry, type TrialBalanceRow } from '../api/accounting'
 import type { CompanySession } from '../auth/session'
+import type { AppRoute } from '../app/routes'
 import './accounting.css'
 
-type Props = { session: CompanySession; runCompany: <T>(request: (session: CompanySession) => Promise<T>) => Promise<T>; canManage: boolean; canRead: boolean }
+type Props = { session: CompanySession; runCompany: <T>(request: (session: CompanySession) => Promise<T>) => Promise<T>; canManage: boolean; canRead: boolean; section?: AppRoute; onNavigate?: (route: AppRoute) => void }
 type Mode = 'account' | 'period' | 'entry' | null
 type Line = { accountCode: string; side: 'debit' | 'credit'; amount: string; branchId: string }
 const accountTypes: [AccountType, string][] = [['ASSET','Activo'],['LIABILITY','Pasivo'],['EQUITY','Capital'],['INCOME','Ingreso'],['EXPENSE','Gasto']]
@@ -12,7 +13,14 @@ const mappingPurposes = [['CASH','Efectivo'],['SALES_INCOME','Ingresos por venta
 const today = () => new Date().toISOString().slice(0, 10)
 const startOfYear = () => `${new Date().getFullYear()}-01-01`
 
-export function AccountingView({ session, runCompany, canManage, canRead }: Props) {
+const accountingSections: { route: AppRoute; label: string }[] = [
+  { route: 'contabilidad', label: 'Resumen' }, { route: 'contabilidadCuentas', label: 'Cuentas' },
+  { route: 'contabilidadPeriodos', label: 'Períodos' }, { route: 'contabilidadAsientos', label: 'Asientos' },
+  { route: 'contabilidadMayor', label: 'Libro mayor' }, { route: 'contabilidadBalanza', label: 'Balanza' },
+  { route: 'contabilidadEstados', label: 'Estados financieros' }, { route: 'contabilidadEquivalencias', label: 'Equivalencias' },
+]
+
+export function AccountingView({ session, runCompany, canManage, canRead, section = 'contabilidad', onNavigate }: Props) {
   const [accounts, setAccounts] = useState<AccountingAccount[]>([])
   const [periods, setPeriods] = useState<AccountingPeriod[]>([])
   const [entries, setEntries] = useState<JournalEntry[]>([])
@@ -95,11 +103,13 @@ export function AccountingView({ session, runCompany, canManage, canRead }: Prop
   const totalDebit = balance.reduce((sum, row) => sum + Number(row.debit), 0)
   const totalCredit = balance.reduce((sum, row) => sum + Number(row.credit), 0)
   const openPeriods = periods.filter((period) => !period.closed)
+  const is = (...sections: AppRoute[]) => sections.includes(section)
   if (!canRead) return <section aria-labelledby="accounting-title"><h1 id="accounting-title">Contabilidad</h1><p>No tienes acceso a la contabilidad de esta empresa.</p></section>
   return <section className="accounting-view" aria-labelledby="accounting-title">
     <header className="accounting-header"><div><p className="eyebrow">Tu operación</p><h1 id="accounting-title">Contabilidad</h1><p>Registra movimientos y revisa que cargos y abonos estén equilibrados.</p></div>
       {canManage && <div className="accounting-actions"><button className="text-button" type="button" onClick={() => setMode('account')}>Agregar cuenta</button><button className="text-button" type="button" onClick={() => setMode('period')}>Nuevo período</button><button className="button button-primary" type="button" onClick={() => setMode('entry')}>Registrar asiento</button></div>}
     </header>
+    <nav aria-label="Secciones de contabilidad" className="accounting-section-nav">{accountingSections.map((item) => <button aria-current={section === item.route ? 'page' : undefined} className={section === item.route ? 'is-active' : ''} key={item.route} onClick={() => onNavigate?.(item.route)} type="button">{item.label}</button>)}</nav>
     {feedback && <p className="accounting-feedback" role="status">{feedback}</p>}
     {error && <div className="accounting-error" role="alert"><p>{error}</p><button className="text-button" type="button" onClick={() => void load()}>Reintentar</button></div>}
     {mode && <form className="accounting-form" onSubmit={(event) => void submit(event)}>
@@ -114,17 +124,18 @@ export function AccountingView({ session, runCompany, canManage, canRead }: Prop
       <div className="accounting-form-actions"><button className="button button-primary" disabled={saving || (mode === 'entry' && (!openPeriods.length || accounts.length < 2))} type="submit">{saving ? 'Guardando…' : mode === 'account' ? 'Guardar cuenta' : mode === 'period' ? 'Crear período' : 'Guardar asiento'}</button></div>
     </form>}
     {loading ? <p role="status">Cargando contabilidad…</p> : !error && <>
-      <details className="accounting-mappings"><summary>Equivalencias de cuentas</summary><p>Indica qué cuenta corresponde a cada uso del negocio.</p>
+      {is('contabilidad','contabilidadEquivalencias') && <details className="accounting-mappings" open={section === 'contabilidadEquivalencias'}><summary>Equivalencias de cuentas</summary><p>Indica qué cuenta corresponde a cada uso del negocio.</p>
         {mappingPurposes.map(([purpose,label]) => <div className="accounting-mapping-row" key={purpose}><span>{label}</span><select aria-label={`Cuenta para ${label}`} value={mappingSelections[purpose] ?? ''} onChange={(event) => setMappingSelections((current) => ({...current,[purpose]:event.target.value}))}><option value="">Sin asignar</option>{accounts.filter((account) => account.active).map((account) => <option key={account.code} value={account.code}>{account.code} · {account.name}</option>)}</select><button aria-label={`Guardar equivalencia de ${label}`} className="text-button" disabled={!canManage || !mappingSelections[purpose]} onClick={() => void saveMapping(purpose,mappingSelections[purpose])} type="button">Guardar</button></div>)}
-      </details>
-      <section className="accounting-section"><h2>Catálogo de cuentas</h2>{accounts.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Código</th><th>Cuenta</th><th>Tipo</th><th>Estado</th></tr></thead><tbody>{accounts.map((account) => <tr key={account.code}><td><code>{account.code}</code></td><td>{account.name}</td><td>{accountTypes.find(([type]) => type === account.type)?.[1] ?? account.type}</td><td>{account.active ? 'Activa' : 'Inactiva'}</td></tr>)}</tbody></table></div> : <p>Aún no hay cuentas. Agrega las cuentas que usa tu negocio para organizar los movimientos.</p>}</section>
-      <section className="accounting-section"><h2>Períodos</h2>{periods.length ? <ul className="accounting-periods">{periods.map((period) => <li key={period.id ?? period.name}><strong>{period.name}</strong><span>{period.startDate} — {period.endDate}</span><span>{period.closed ? 'Cerrado' : 'Abierto'}</span></li>)}</ul> : <p>Aún no hay períodos contables.</p>}</section>
-      <section className="accounting-section"><div className="accounting-section-heading"><h2>Balanza de comprobación</h2><div className="accounting-dates"><label><span>Desde</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label><span>Hasta</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label></div></div>
+      </details>}
+      {is('contabilidad','contabilidadCuentas') && <section className="accounting-section"><h2>Catálogo de cuentas</h2>{accounts.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Código</th><th>Cuenta</th><th>Tipo</th><th>Estado</th></tr></thead><tbody>{accounts.map((account) => <tr key={account.code}><td><code>{account.code}</code></td><td>{account.name}</td><td>{accountTypes.find(([type]) => type === account.type)?.[1] ?? account.type}</td><td>{account.active ? 'Activa' : 'Inactiva'}</td></tr>)}</tbody></table></div> : <p>Aún no hay cuentas. Agrega las cuentas que usa tu negocio para organizar los movimientos.</p>}</section>}
+      {is('contabilidad','contabilidadPeriodos') && <section className="accounting-section"><h2>Períodos</h2>{periods.length ? <ul className="accounting-periods">{periods.map((period) => <li key={period.id ?? period.name}><strong>{period.name}</strong><span>{period.startDate} — {period.endDate}</span><span>{period.closed ? 'Cerrado' : 'Abierto'}</span></li>)}</ul> : <p>Aún no hay períodos contables.</p>}</section>}
+      {is('contabilidad','contabilidadBalanza') && <section className="accounting-section"><div className="accounting-section-heading"><h2>Balanza de comprobación</h2><div className="accounting-dates"><label><span>Desde</span><input type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label><span>Hasta</span><input type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label></div></div>
         {balance.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Cuenta</th><th>Tipo</th><th>Debe</th><th>Haber</th></tr></thead><tbody>{balance.map((row) => <tr key={row.accountCode}><td><code>{row.accountCode}</code> {row.name}</td><td>{accountTypes.find(([type]) => type === row.type)?.[1] ?? row.type}</td><td>{Number(row.debit).toFixed(2)}</td><td>{Number(row.credit).toFixed(2)}</td></tr>)}</tbody><tfoot><tr><th colSpan={2}>Totales</th><th>{totalDebit.toFixed(2)}</th><th>{totalCredit.toFixed(2)}</th></tr></tfoot></table></div> : <p>La balanza aparecerá cuando registres movimientos en el período elegido.</p>}
-      </section>
-      <section className="accounting-section"><h2>Balance general al {to}</h2><dl className="accounting-summary"><div><dt>Activos</dt><dd>{Number(balanceSheet.assets).toFixed(2)} MXN</dd></div><div><dt>Pasivos</dt><dd>{Number(balanceSheet.liabilities).toFixed(2)} MXN</dd></div><div><dt>Capital</dt><dd>{Number(balanceSheet.equity).toFixed(2)} MXN</dd></div><div><dt>Pasivo y capital</dt><dd>{Number(balanceSheet.liabilitiesAndEquity).toFixed(2)} MXN</dd></div></dl></section>
-      <section className="accounting-section"><h2>Estado de resultados</h2><dl className="accounting-summary"><div><dt>Ingresos</dt><dd>{Number(incomeStatement.income).toFixed(2)} MXN</dd></div><div><dt>Gastos</dt><dd>{Number(incomeStatement.expenses).toFixed(2)} MXN</dd></div><div><dt>Resultado</dt><dd>{Number(incomeStatement.netResult).toFixed(2)} MXN</dd></div></dl></section>
-      <section className="accounting-section"><h2>Asientos recientes</h2>{entries.length ? <ul className="accounting-entries">{entries.slice(0,10).map((entry) => <li key={entry.id}><div><code>{entry.folio}</code><strong>{entry.description}</strong></div><span>{entry.date} · {entry.currency}</span></li>)}</ul> : <p>Aún no hay asientos registrados.</p>}</section>
+      </section>}
+      {is('contabilidad','contabilidadEstados') && <><section className="accounting-section"><h2>Balance general al {to}</h2><dl className="accounting-summary"><div><dt>Activos</dt><dd>{Number(balanceSheet.assets).toFixed(2)} MXN</dd></div><div><dt>Pasivos</dt><dd>{Number(balanceSheet.liabilities).toFixed(2)} MXN</dd></div><div><dt>Capital</dt><dd>{Number(balanceSheet.equity).toFixed(2)} MXN</dd></div><div><dt>Pasivo y capital</dt><dd>{Number(balanceSheet.liabilitiesAndEquity).toFixed(2)} MXN</dd></div></dl></section>
+      <section className="accounting-section"><h2>Estado de resultados</h2><dl className="accounting-summary"><div><dt>Ingresos</dt><dd>{Number(incomeStatement.income).toFixed(2)} MXN</dd></div><div><dt>Gastos</dt><dd>{Number(incomeStatement.expenses).toFixed(2)} MXN</dd></div><div><dt>Resultado</dt><dd>{Number(incomeStatement.netResult).toFixed(2)} MXN</dd></div></dl></section></>}
+      {is('contabilidad','contabilidadAsientos') && <section className="accounting-section"><h2>Asientos recientes</h2>{entries.length ? <ul className="accounting-entries">{entries.slice(0,10).map((entry) => <li key={entry.id}><div><code>{entry.folio}</code><strong>{entry.description}</strong></div><span>{entry.date} · {entry.currency}</span></li>)}</ul> : <p>Aún no hay asientos registrados.</p>}</section>}
+      {is('contabilidadMayor') && <section className="accounting-section"><h2>Libro mayor</h2><label className="accounting-ledger-filter"><span>Cuenta</span><select aria-label="Cuenta del libro mayor" onChange={(event) => setCode(event.target.value)} value={code}><option value="">Todas las cuentas</option>{accounts.map((account) => <option key={account.code} value={account.code}>{account.code} · {account.name}</option>)}</select></label>{entries.flatMap((entry) => entry.lines.filter((line) => !code || line.accountCode === code).map((line, index) => <p className="accounting-ledger-row" key={`${entry.id}-${index}`}><code>{entry.folio}</code> {entry.date} · {entry.description} · {line.accountCode} · Debe {Number(line.debit).toFixed(2)} / Haber {Number(line.credit).toFixed(2)}</p>))}</section>}
     </>}
   </section>
 }

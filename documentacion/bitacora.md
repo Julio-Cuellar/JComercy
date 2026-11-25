@@ -83,9 +83,15 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 
 ### BIT-260 · RED de navegación de almacenes y contabilidad
 
-- **Qué se hizo:** se añadió un test que exige una página independiente por almacén y rutas de contabilidad por sección.
-- **Cómo se hizo:** `./docker-node.sh npm test -- --run src/app/routes.test.ts` → 3 pruebas pasan y 1 falla; la ruta `/almacenes/warehouse-7` devuelve `almacenes` en lugar de `almacenDetalle`, reproduciendo la carencia prevista. Se modificó `jcomercy-frontend/src/app/routes.test.ts`.
-- **Afectaciones:** este checkpoint RED no cambia el runtime; establece el contrato de navegación para el detalle y las páginas contables.
+- **Qué se hizo:** se agregó la navegación a una página independiente de detalle de almacén, filtros de nombre y sección, lista de existencias, y rutas para las secciones contables.
+- **Cómo se hizo:** RED: el test `abre detalles de almacén por identificador y páginas contables por sección` falló porque `/almacenes/warehouse-7` resolvía como lista. GREEN: `./docker-node.sh npm test -- --run src/app/routes.test.ts src/warehouses/WarehousesView.test.tsx src/accounting/AccountingView.test.tsx` → 3 archivos y 10 pruebas pasan; `./docker-node.sh npm run build` → compilación exitosa. Se actualizaron `routes.ts`, `App.tsx`, `WarehousesView.tsx`, `AccountingView.tsx`, estilos y pruebas.
+- **Afectaciones:** la estructura y existencias siguen siendo compartidas por almacén; el dueño de la cuenta debe tener `inventory.stock.read` para ver las existencias. El plano dibujado opcional por usuario queda en la siguiente fase.
+
+### BIT-261 · Secciones independientes de contabilidad
+
+- **Qué se hizo:** el módulo contable ahora permite navegar por catálogo, períodos, asientos, libro mayor, balanza, estados financieros y equivalencias.
+- **Cómo se hizo:** utiliza los contratos existentes del backend y agrega navegación de sección en `AccountingView`; el test contable previo sigue pasando en la verificación dirigida de BIT-260.
+- **Afectaciones:** las secciones muestran datos manuales y reportes disponibles. Automatización de pólizas, cierres, conciliación bancaria y gráficos comparativos aún no se agregan.
 
 ---
 
