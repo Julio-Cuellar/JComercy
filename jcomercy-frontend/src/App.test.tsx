@@ -9,6 +9,7 @@ const companyToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], b
 const companyInventoryToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1'], permissions: 'inventory.stock.read' }))
 const companySalesToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1'], permissions: 'sales.read sales.cancel' }))
 const companyProductsToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1'], permissions: 'inventory.products.read' }))
+const companyOwnerToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1'], permissions: '*' }))
 const companyBranchesReadToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1', 'branch_2'], permissions: 'branches.read inventory.stock.read' }))
 const companyWarehousesReadToken = jwt(claims({ ctx: 'company_1', companyIds: ['company_1'], branchIds: ['branch_1', 'branch_2'], permissions: 'inventory.warehouses.read' }))
 const companyAccess = [{ publicCompanyId: 'company_1', tradeName: 'Pan del Centro', logoUrl: '', status: 'ACTIVE', relationship: 'OWNER', roles: [], passwordProtected: false }]
@@ -23,6 +24,19 @@ function mockBackend(selectedCompanyToken = companyToken, options: {
     if (path.endsWith('/company-accesses')) return jsonResponse(companyAccess)
     if (path.endsWith('/company_1/session')) return jsonResponse({ accessToken: selectedCompanyToken, tokenType: 'Bearer', expiresIn: 3600, publicCompanyId: 'company_1' })
     if (path.endsWith('/companies/company_1/branches')) return jsonResponse({ items: options.branches ?? [], page: { limit: 20, nextCursor: null } })
+    if (path.endsWith('/companies/company_1/branches/branch_1')) return jsonResponse({
+      publicBranchId: 'branch_1', publicCompanyId: 'company_1', name: 'Matriz', type: 'MATRIZ', status: 'ACTIVE',
+      phoneNumber: '5512345678', timeZone: 'America/Mexico_City', moneda: 'MXN',
+      domicilio: { calle: 'Reforma', numeroExterior: '100', numeroInterior: '', colonia: 'Juárez', codigoPostal: '06600', municipioAlcaldia: 'Cuauhtémoc', estado: 'CDMX', pais: 'México' },
+    })
+    if (path === '/api/v1/companies/company_1') return jsonResponse({
+      publicCompanyId: 'company_1', publicAccountId: 'account_1', legalName: 'Pan Centro SA', tradeName: 'Pan del Centro',
+      rfc: 'PAN900101AA1', taxRegime: '601', incorporationDate: '2020-01-15', phone: '5512345678',
+      email: 'hola@pan.test', website: '', logoUrl: '', status: 'ACTIVE', fiscalAddress: {
+        calle: 'Reforma', numeroExterior: '100', numeroInterior: '', colonia: 'Juárez', codigoPostal: '06600',
+        municipioAlcaldia: 'Cuauhtémoc', estado: 'CDMX', pais: 'México',
+      },
+    })
     if (path.endsWith('/companies/company_1/products')) return jsonResponse([])
     if (path.endsWith('/companies/company_1/warehouses')) return jsonResponse([])
     if (path.endsWith('/companies/company_1/stock/availability')) return jsonResponse([])
@@ -80,6 +94,29 @@ describe('aplicación', () => {
     await user.click(screen.getByRole('button', { name: 'Cerrar sesión' }))
     expect(await screen.findByRole('heading', { name: 'Inicia sesión' })).toBeVisible()
     expect(screen.queryByText('Pan del Centro')).not.toBeInTheDocument()
+  })
+
+  it('permite a la dueña editar los datos de la empresa y la sucursal activa', async () => {
+    const fetchMock = mockBackend(companyOwnerToken)
+    render(<App />)
+    const user = await enterCompany()
+    await user.click(screen.getAllByRole('button', { name: 'Configuración' })[0])
+
+    expect(await screen.findByRole('heading', { name: 'Configuración' })).toBeVisible()
+    const tradeName = await screen.findByRole('textbox', { name: 'Nombre comercial' })
+    await user.clear(tradeName)
+    await user.type(tradeName, 'Pan del Centro Nuevo')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Listo, guardado.')
+    expect(fetchMock.mock.calls.some(([input, init]) => String(input).endsWith('/companies/company_1') && init?.method === 'PATCH')).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: 'Matriz' }))
+    const branchName = await screen.findByRole('textbox', { name: 'Nombre de la sucursal' })
+    await user.clear(branchName)
+    await user.type(branchName, 'Matriz Centro')
+    await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Listo, guardado.')
+    expect(fetchMock.mock.calls.some(([input, init]) => String(input).endsWith('/companies/company_1/branches/branch_1') && init?.method === 'PATCH')).toBe(true)
   })
 
   it('bloquea una ruta directa si el token no concede permiso', async () => {

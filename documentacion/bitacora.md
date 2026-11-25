@@ -2393,6 +2393,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `companyManagement.test.ts` comprueba rutas, método, token y cuerpo; `routes.test.ts` espera «Configuración» con `branches.read` y la oculta a `sales.create`. **ROJO válido:** `./docker-node.sh npm test -- --run src/api/companyManagement.test.ts src/app/routes.test.ts` → 3 pruebas fallidas por helpers/API y ruta ausentes; 11 pasan.
 - **Afectaciones:** requiere clientes de perfil, navegación protegida y pantalla de configuración; no hay producción nueva todavía.
 
+### BIT-227 · Journey de configuración para la dueña (ROJO)
+
+- **Qué se hizo:** se agregó un recorrido de aplicación que entra como dueña, abre Configuración, cambia el nombre comercial y de matriz y guarda ambos perfiles.
+- **Cómo se hizo:** `App.test.tsx` responde los perfiles de empresa/matriz en el backend simulado; la prueba comprueba la vista, confirmación y PATCH de ambas rutas. **ROJO válido:** `./docker-node.sh npm test -- --run src/api/companyManagement.test.ts src/app/routes.test.ts src/App.test.tsx` → 3 archivos, 4 pruebas fallan (helpers ausentes, navegación y pantalla ausentes), 22 pasan.
+- **Afectaciones:** completar la vista y navegación, formularios y carga/guardado con el token de empresa.
+
 ### ERR-110 · El registro no preguntaba si la matriz tenía almacén propio
 
 - **De qué trata:** el formulario de empresa no capturaba decisión sobre almacén propio y no creaba un almacén ligado a la matriz.
