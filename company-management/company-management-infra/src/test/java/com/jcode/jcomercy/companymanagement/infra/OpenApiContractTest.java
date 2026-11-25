@@ -51,6 +51,18 @@ class OpenApiContractTest {
     }
 
     @Test
+    @DisplayName("La activación desde la cuenta declara el permiso de activar empresas")
+    void ownerActivationFromAccountIsInTheContract() throws Exception {
+        String operation = "POST /api/v1/accounts/{}/companies/{}/activation";
+        Map<String, Map<String, Object>> implemented = operations(generatedSpec());
+        Map<String, Map<String, Object>> documented = operations(contractSpec());
+
+        assertThat(implemented).containsKey(operation);
+        assertThat(documented).containsKey(operation);
+        assertThat(documented.get(operation).get("x-required-permission")).isEqualTo("companies.activate");
+    }
+
+    @Test
     @DisplayName("Las operaciones implementadas con cuerpo declaran 400 y 415 en el contrato")
     @SuppressWarnings("unchecked")
     void operationsWithABodyDeclareMalformedRequestResponses() throws Exception {

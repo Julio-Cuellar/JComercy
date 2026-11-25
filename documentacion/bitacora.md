@@ -69,6 +69,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-101 | Con un origen de navegador que la aplicación no conoce, entrar muestra un aviso que no dice el motivo | ABIERTO (BIT-210) |
 | ERR-102 | La cuenta dueña no podía activar su propia empresa desde la sesión de cuenta | RESUELTO (BIT-211, BIT-212) |
 | ERR-103 | El enlace de invitación de personal no tiene una pantalla frontend para aceptarse | ABIERTO (BIT-214) |
+| ERR-104 | La ruta de activación por cuenta no figura en OpenAPI ni en la línea base de contratos | ABIERTO (BIT-215) |
 
 ---
 
@@ -2291,6 +2292,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Qué se hizo:** se conectó `/activar-acceso?codigo=…`, el enlace del correo. La pantalla muestra negocio, acceso y correo. Si la persona ya tiene cuenta, inicia sesión con el login común antes de aceptar; si no, crea su cuenta al aceptar y luego inicia sesión con las mismas credenciales. Un error de login posterior a crear la cuenta lleva al login normal, porque el enlace ya se consumió.
 - **Cómo se hizo:** `EmployeeInvitationView.test.tsx` cubre ambos flujos, contraseñas distintas, enlace vencido y recuperación si el login falla tras aceptar. **ROJO:** la vista mínima con 4 pruebas → 4 fallidas; la prueba de recuperación también falló antes de atender el enlace de un solo uso. **VERDE:** `npm exec vitest run src/auth/EmployeeInvitationView.test.tsx src/api/companyManagement.test.ts src/auth/CompanyPickerView.test.tsx` → 41 de 41; `npm run build` → BUILD SUCCESS.
 - **Afectaciones:** frontend; usa las rutas de invitación existentes y el mismo `/api/v1/auth/login` de dueños y personal. No cambia el backend ni el contrato. ERR-103 queda resuelto.
+
+### BIT-215 · Ruta de activación por cuenta en el contrato (fase 4, ROJO)
+
+- **Qué se hizo:** se añadió una prueba de contrato que exige que la ruta de activación bajo cuenta figure en OpenAPI con `companies.activate`.
+- **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl company-management/company-management-infra -am -Dtest=OpenApiContractTest -Dsurefire.failIfNoSpecifiedTests=false test` → 3 pruebas, 2 fallidas: la operación ya existe en Spring pero falta en OpenAPI.
+- **Afectaciones:** solo prueba; quedan pendientes OpenAPI, matriz de permisos y la línea base de arquitectura. Se registra ERR-104.
+
+### ERR-104 · La ruta de activación por cuenta no figura en OpenAPI ni en la línea base de contratos
+
+- **De qué trata:** la API implementa la activación de una empresa desde una cuenta dueña, pero la especificación publicada y la matriz de contratos todavía solo describen la ruta por sesión de empresa.
+- **Cuándo se manifiesta:** al comparar OpenAPI generado con el YAML del repo; también falta una fila en la línea base de las operaciones documentadas.
+- **Cómo mitigarlo:** pendiente de la fase 4; mientras se resuelve, la ruta está implementada pero no declarada en el contrato.
+- **Estado:** ABIERTO.
 
 ### ERR-103 · El enlace de invitación de personal no tenía una pantalla frontend para aceptarse
 
