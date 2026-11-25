@@ -147,6 +147,12 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 4 pruebas pasan y 1 falla porque el encabezado principal aún dice «Contabilidad».
 - **Afectaciones:** test solamente; verifica que cada ruta contable sea una página reconocible y no repita el título general del módulo.
 
+### BIT-274 · Evidencia integral de TDD para experiencia comercial
+
+- **Qué se hizo:** se consolidó el resultado de las etapas de almacenes, punto de venta y navegación contable, junto con investigación de productos del mercado, verificaciones y límites de alcance.
+- **Cómo se hizo:** se creó `documentacion/tdd/plan-ui-ux-comercio.tdd.md`; frontend `./docker-node.sh npm run test:coverage` → 24 archivos y 316 pruebas, 97.29% sentencias, 90.9% ramas, 98.46% funciones, 99.48% líneas; `./docker-node.sh npm run build` correcto; `./docker-node.sh npm run lint` sin advertencias ni errores; backend `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → `BUILD SUCCESS`, 644 pruebas, 0 fallas, 0 errores, 14 omitidas. `curl http://localhost:5173/` respondió HTTP 200.
+- **Afectaciones:** queda documentada la limitación de borradores/plano locales y que automatización de pólizas, corte de caja, conciliación bancaria y exportación requieren contratos y reglas aún inexistentes; PAC/CFDI no forma parte del alcance. Se conservó sin reiniciar el backend con H2 en memoria.
+
 ### BIT-273 · Encabezados por sección contable
 
 - **Qué se hizo:** cada página contable ahora nombra la tarea principal en su título y describe su objetivo con lenguaje de negocio.
