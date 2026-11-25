@@ -67,7 +67,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-068 | La navegación principal requiere desplazamiento horizontal a 375 px | ABIERTO (BIT-115) |
 | ERR-100 | Un manejador de errores acotado a su módulo deja sin atender las rutas inexistentes y los métodos no permitidos | RESUELTO (BIT-205) |
 | ERR-101 | Con un origen de navegador que la aplicación no conoce, entrar muestra un aviso que no dice el motivo | ABIERTO (BIT-210) |
-| ERR-102 | La cuenta dueña no puede activar su propia empresa desde la sesión de cuenta | ABIERTO (BIT-211) |
+| ERR-102 | La cuenta dueña no podía activar su propia empresa desde la sesión de cuenta | RESUELTO (BIT-211, BIT-212) |
 
 ---
 
@@ -2273,9 +2273,15 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `RestOwnershipIntegrationTest` comprueba activación del dueño y denegación al apuntar a una empresa ajena. **ROJO:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl company-management/company-management-infra -am -Dtest=RestOwnershipIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 18 pruebas, 2 fallidas con 404. La ruta nueva valida cuenta y empresa por separado y el servicio comprueba que `Company.publicAccountId` coincida. **VERDE:** el mismo comando → 18 pruebas, BUILD SUCCESS.
 - **Afectaciones:** API: nueva ruta `POST /api/v1/accounts/{publicAccountId}/companies/{targetCompanyId}/activation`, protegida por sesión y permiso de cuenta; la ruta de empresa no cambia. Eventos: la activación sigue escribiendo el mismo evento `company.activated`. Datos: no hay migración. ERR-102 queda resuelto.
 
+### BIT-212 · El selector deja activar la empresa propia (fase 2)
+
+- **Qué se hizo:** el selector ofrece «Activar empresa» al dueño, vuelve a cargar su estado y explica al personal que debe pedir a la persona dueña que active la empresa. El alta inicial también usa la ruta de activación por cuenta.
+- **Cómo se hizo:** prueba ROJA con `npm exec vitest run src/auth/CompanyPickerView.test.tsx src/api/companyManagement.test.ts` → 34 pruebas, 3 fallidas por CTA/mensaje/ruta ausentes. VERDE con el mismo comando → 34 de 34. `npm run build` → BUILD SUCCESS.
+- **Afectaciones:** interfaz y API frontend para sesiones de cuenta. No cambia la selección de empresa activa ni las rutas del staff; el botón solo existe para una empresa `OWNER` no activa. ERR-102 queda resuelto de extremo a extremo.
+
 ### ERR-102 · La cuenta dueña no puede activar su propia empresa desde la sesión de cuenta
 
 - **De qué trata:** la activación existente exige sesión de empresa, pero la cuenta dueña aún está en sesión de cuenta al terminar de crearla. El selector deja la empresa inactiva y la instrucción actual pide a un administrador que el dueño no tiene.
 - **Cuándo se manifiesta:** al crear una empresa desde una cuenta titular y tratar de activarla antes de entrar con sesión de empresa; la API no ofrece una activación bajo la cuenta.
-- **Cómo mitigarlo:** se agregó `POST /api/v1/accounts/{publicAccountId}/companies/{targetCompanyId}/activation`; comprueba que la cuenta de la sesión sea la ruta y que la empresa pertenezca a esa cuenta.
-- **Estado:** RESUELTO (BIT-211; pruebas de integración de propiedad: 18 de 18).
+- **Cómo mitigarlo:** se agregó `POST /api/v1/accounts/{publicAccountId}/companies/{targetCompanyId}/activation` y la acción «Activar empresa» aparece al dueño en el selector. Se comprueba que la cuenta de la sesión y la dueña de la empresa coincidan.
+- **Estado:** RESUELTO (BIT-211 y BIT-212; integración: 18 de 18; frontend dirigido: 34 de 34).

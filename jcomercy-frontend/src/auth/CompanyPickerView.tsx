@@ -9,6 +9,7 @@ export interface CompanyPickerViewProps {
   enter: (companyId: string, password?: string) => Promise<void>
   signOut: () => void | Promise<void>
   createCompany?: (request: CreateCompanyRequest) => Promise<void>
+  activateCompany?: (companyId: string) => Promise<void>
 }
 
 const roleLabels: Record<string, string> = {
@@ -65,10 +66,13 @@ type CompanyTileProps = {
   entering: boolean
   blocked: boolean
   onPick: (company: CompanyAccess) => void
+  onActivate?: () => void
+  activating: boolean
+  activationError: string
 }
 
 /** Un negocio: el círculo con su logo (o sus iniciales) y debajo el nombre. */
-function CompanyTile({ company, selected, entering, blocked, onPick }: CompanyTileProps) {
+function CompanyTile({ company, selected, entering, blocked, onPick, onActivate, activating, activationError }: CompanyTileProps) {
   const [logoFailed, setLogoFailed] = useState(false)
   const isActive = company.status === 'ACTIVE'
   const showLogo = Boolean(company.logoUrl) && !logoFailed
@@ -97,12 +101,28 @@ function CompanyTile({ company, selected, entering, blocked, onPick }: CompanyTi
         <span className="company-role">{entering ? 'Entrando…' : relationshipLabel(company)}</span>
         {!isActive && <span className="status-pill inactive">Inactiva</span>}
       </button>
-      {!isActive && <p className="company-inactive-note">Esta empresa no está activa. Pide a tu administrador que revise el acceso.</p>}
+      {!isActive && onActivate ? (
+        <>
+          <p className="company-inactive-note">Activa tu empresa para poder entrar.</p>
+          <button
+            aria-busy={activating || undefined}
+            className="button button-primary auth-submit company-activate"
+            disabled={blocked || activating}
+            onClick={onActivate}
+            type="button"
+          >
+            {activating ? 'Activando…' : 'Activar empresa'}
+          </button>
+        </>
+      ) : !isActive ? (
+        <p className="company-inactive-note">Esta empresa no está activa. Pide a la persona dueña que la active.</p>
+      ) : null}
+      {activationError && <p className="inline-error company-entry-error" role="alert">{activationError}</p>}
     </li>
   )
 }
 
-export function CompanyPickerView({ loadCompanies, enter, signOut, createCompany }: CompanyPickerViewProps) {
+export function CompanyPickerView({ loadCompanies, enter, signOut, createCompany, activateCompany }: CompanyPickerViewProps) {
   const [companies, setCompanies] = useState<CompanyAccess[] | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -112,6 +132,9 @@ export function CompanyPickerView({ loadCompanies, enter, signOut, createCompany
   const [password, setPassword] = useState('')
   const [passwordError, setPasswordError] = useState(false)
   const [entryError, setEntryError] = useState('')
+  const [activatingId, setActivatingId] = useState('')
+  const [activationErrors, setActivationErrors] = useState<Record<string, string>>({})
+  const [activationNotice, setActivationNotice] = useState('')
   const [creatingCompany, setCreatingCompany] = useState(false)
   const [companyCreated, setCompanyCreated] = useState(false)
   const panelId = useId()
@@ -194,6 +217,28 @@ export function CompanyPickerView({ loadCompanies, enter, signOut, createCompany
     void runEnter(selected, password)
   }
 
+  async function activate(company: CompanyAccess) {
+    if (!activateCompany || company.relationship !== 'OWNER' || activatingId) return
+    setActivatingId(company.publicCompanyId)
+    setActivationNotice('')
+    setActivationErrors((errors) => ({ ...errors, [company.publicCompanyId]: '' }))
+    try {
+      await activateCompany(company.publicCompanyId)
+      setActivationNotice(`${company.tradeName} activada.`)
+      setLoading(true)
+      setLoadAttempt((attempt) => attempt + 1)
+    } catch (failure) {
+      const message = failure instanceof NetworkError
+        ? 'No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.'
+        : failure instanceof ApiError && failure.status === 403
+          ? 'Solo la persona dueña de esta empresa puede activarla.'
+          : 'No pudimos activar la empresa. Inténtalo de nuevo.'
+      setActivationErrors((errors) => ({ ...errors, [company.publicCompanyId]: message }))
+    } finally {
+      setActivatingId('')
+    }
+  }
+
   const passwordErrorId = `${panelId}-password-error`
   const passwordFieldId = `${panelId}-password`
 
@@ -255,14 +300,21 @@ export function CompanyPickerView({ loadCompanies, enter, signOut, createCompany
               <CompanyTile
                 blocked={Boolean(enteringId)}
                 company={company}
+                activationError={activationErrors[company.publicCompanyId] ?? ''}
+                activating={activatingId === company.publicCompanyId}
                 entering={enteringId === company.publicCompanyId}
                 key={company.publicCompanyId}
                 onPick={pick}
+                onActivate={activateCompany && company.relationship === 'OWNER' && company.status !== 'ACTIVE'
+                  ? () => void activate(company)
+                  : undefined}
                 selected={company.publicCompanyId === selected?.publicCompanyId}
               />
             ))}
           </ul>
         )}
+
+        {activationNotice && <p className="auth-success" role="status">{activationNotice}</p>}
 
         {selected && (
           <form className="company-password-panel" onSubmit={submitPassword}>

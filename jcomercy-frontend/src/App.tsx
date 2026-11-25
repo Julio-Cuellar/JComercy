@@ -135,8 +135,13 @@ function App() {
       const created = await createCompany(fetcher, session.accountId, session.accountToken, request, pending.idempotencyKey)
       pending.companyId = created.data.publicCompanyId
     }
-    await activateCompany(fetcher, pending.companyId, session.accountToken, `${pending.idempotencyKey}-activation`)
+    await activateCompany(fetcher, session.accountId, pending.companyId, session.accountToken, `${pending.idempotencyKey}-activation`)
     pendingCompanyCreation.current = null
+  }
+
+  async function handleActivateCompany(companyId: string) {
+    if (session.state !== 'account') throw new Error('Inicia sesión en tu cuenta para activar la empresa.')
+    await activateCompany(fetcher, session.accountId, companyId, session.accountToken, window.crypto.randomUUID())
   }
 
   async function handleEnter(companyId: string, password?: string) {
@@ -184,7 +189,7 @@ function App() {
   }
 
   if (session.state === 'account') {
-    return <CompanyPickerView createCompany={handleCreateCompany} enter={handleEnter} loadCompanies={() => loadCompanies(fetcher, session)} signOut={closeSession} />
+    return <CompanyPickerView activateCompany={handleActivateCompany} createCompany={handleCreateCompany} enter={handleEnter} loadCompanies={() => loadCompanies(fetcher, session)} signOut={closeSession} />
   }
 
   const canChooseBranch = session.branchIds.length > 1

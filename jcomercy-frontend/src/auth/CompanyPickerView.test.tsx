@@ -157,6 +157,39 @@ describe('CompanyPickerView', () => {
     expect(screen.getByText('Inactiva')).toBeVisible()
   })
 
+  it('permite al dueño activar su empresa desde el selector y vuelve a cargar el estado', async () => {
+    const user = userEvent.setup()
+    let status = 'CONFIGURING'
+    const owned = () => [company({ status })]
+    const loadCompanies = vi.fn(async () => owned())
+    const activateCompany = vi.fn(async () => { status = 'ACTIVE' })
+    render(<CompanyPickerView
+      activateCompany={activateCompany}
+      enter={vi.fn()}
+      loadCompanies={loadCompanies}
+      signOut={vi.fn()}
+    />)
+
+    await screen.findByText('Café Laurel')
+    await user.click(screen.getByRole('button', { name: 'Activar empresa' }))
+
+    expect(activateCompany).toHaveBeenCalledWith('empresa-1')
+    expect(await screen.findByRole('button', { name: 'Entrar a Café Laurel' })).toBeEnabled()
+    expect(loadCompanies).toHaveBeenCalledTimes(2)
+  })
+
+  it('no ofrece activar empresas al personal y explica quién puede hacerlo', async () => {
+    render(<CompanyPickerView
+      enter={vi.fn()}
+      loadCompanies={() => Promise.resolve([company({ status: 'CONFIGURING', relationship: 'MEMBER' })])}
+      signOut={vi.fn()}
+    />)
+
+    await screen.findByText('Café Laurel')
+    expect(screen.queryByRole('button', { name: 'Activar empresa' })).not.toBeInTheDocument()
+    expect(screen.getByText('Esta empresa no está activa. Pide a la persona dueña que la active.')).toBeVisible()
+  })
+
   it('muestra cada empresa como un círculo con su logo y el nombre debajo', async () => {
     renderPicker([
       company({ logoUrl: 'https://cdn.ejemplo.mx/laurel.png' }),

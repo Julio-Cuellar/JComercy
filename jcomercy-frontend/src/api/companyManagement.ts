@@ -43,11 +43,12 @@ export function createCompany(
 
 export function activateCompany(
   fetcher: Fetcher,
+  accountId: string,
   companyId: string,
   accountToken: string,
   idempotencyKey: string,
 ): Promise<JsonResponse<RegisteredCompany>> {
-  return requestJson(fetcher, 'cm', `/api/v1/companies/${encodeURIComponent(companyId)}/activation`, {
+  return requestJson(fetcher, 'cm', `/api/v1/accounts/${encodeURIComponent(accountId)}/companies/${encodeURIComponent(companyId)}/activation`, {
     method: 'POST', token: accountToken, idempotencyKey,
   })
 }

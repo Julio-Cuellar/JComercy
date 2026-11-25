@@ -46,9 +46,9 @@ describe('company-management endpoints', () => {
 
     const active = { ...company, status: 'ACTIVE' }
     const activateFetcher = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => jsonResponse(active))
-    await activateCompany(activateFetcher, 'com_1', 'account-jwt', 'activar-empresa-1')
+    await activateCompany(activateFetcher, 'acct_1', 'com_1', 'account-jwt', 'activar-empresa-1')
     const [activateUrl, activateInit] = activateFetcher.mock.calls[0]
-    expect(activateUrl).toBe('/api/v1/companies/com_1/activation')
+    expect(activateUrl).toBe('/api/v1/accounts/acct_1/companies/com_1/activation')
     expect(activateInit?.method).toBe('POST')
     expect(headers(activateInit).get('authorization')).toBe('Bearer account-jwt')
     expect(headers(activateInit).get('idempotency-key')).toBe('activar-empresa-1')
