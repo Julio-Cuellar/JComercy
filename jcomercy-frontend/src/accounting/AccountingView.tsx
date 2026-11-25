@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/http'
-import { closePeriod, createAccount, createPeriod, getAccountMappings, getBalanceSheet, getGeneralLedger, getIncomeStatement, getTrialBalance, listAccounts, listEntries, listPeriods, postEntry, saveAccountMapping, type AccountType, type AccountingAccount, type AccountingPeriod, type BalanceSheet, type GeneralLedgerRow, type IncomeStatement, type JournalEntry, type TrialBalanceRow } from '../api/accounting'
+import { closePeriod, createAccount, createPeriod, getAccountMappings, getBalanceSheet, getGeneralLedger, getIncomeStatement, getTrialBalance, listAccounts, listEntries, listPeriods, postEntry, reverseEntry, saveAccountMapping, type AccountType, type AccountingAccount, type AccountingPeriod, type BalanceSheet, type GeneralLedgerRow, type IncomeStatement, type JournalEntry, type TrialBalanceRow } from '../api/accounting'
 import type { CompanySession } from '../auth/session'
 import type { AppRoute } from '../app/routes'
 import './accounting.css'
@@ -38,6 +38,9 @@ export function AccountingView({ session, runCompany, canManage, canRead, sectio
   const [mode, setMode] = useState<Mode>(null)
   const [saving, setSaving] = useState(false)
   const [closingPeriodId, setClosingPeriodId] = useState('')
+  const [confirmReversalId, setConfirmReversalId] = useState('')
+  const [reversingEntryId, setReversingEntryId] = useState('')
+  const reversalKeys = useRef<Record<string, string>>({})
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [type, setType] = useState<AccountType>('ASSET')
@@ -123,6 +126,21 @@ export function AccountingView({ session, runCompany, canManage, canRead, sectio
     finally { setClosingPeriodId('') }
   }
 
+  async function reverseJournalEntry(entry: JournalEntry) {
+    if (reversingEntryId) return
+    const key = reversalKeys.current[entry.id] ?? crypto.randomUUID()
+    reversalKeys.current[entry.id] = key
+    setReversingEntryId(entry.id); setError(''); setFeedback('')
+    try {
+      await runCompany((current) => reverseEntry(window.fetch.bind(window), current.companyId, current.companyToken, entry.id, today(), key))
+      reversalKeys.current[entry.id] = ''
+      setConfirmReversalId('')
+      setFeedback(`Asiento ${entry.folio} revertido.`)
+      await load()
+    } catch (reason) { setError(reason instanceof ApiError ? reason.message : 'No pudimos revertir el asiento. Revisa su período y vuelve a intentarlo.') }
+    finally { setReversingEntryId('') }
+  }
+
   const totalDebit = balance.reduce((sum, row) => sum + Number(row.debit), 0)
   const totalCredit = balance.reduce((sum, row) => sum + Number(row.credit), 0)
   const openPeriods = periods.filter((period) => !period.closed)
@@ -157,7 +175,7 @@ export function AccountingView({ session, runCompany, canManage, canRead, sectio
       </section>}
       {is('contabilidad','contabilidadEstados') && <><section className="accounting-section"><h2>Balance general al {to}</h2><dl className="accounting-summary"><div><dt>Activos</dt><dd>{Number(balanceSheet.assets).toFixed(2)} MXN</dd></div><div><dt>Pasivos</dt><dd>{Number(balanceSheet.liabilities).toFixed(2)} MXN</dd></div><div><dt>Capital</dt><dd>{Number(balanceSheet.equity).toFixed(2)} MXN</dd></div><div><dt>Pasivo y capital</dt><dd>{Number(balanceSheet.liabilitiesAndEquity).toFixed(2)} MXN</dd></div></dl></section>
       <section className="accounting-section"><h2>Estado de resultados</h2><dl className="accounting-summary"><div><dt>Ingresos</dt><dd>{Number(incomeStatement.income).toFixed(2)} MXN</dd></div><div><dt>Gastos</dt><dd>{Number(incomeStatement.expenses).toFixed(2)} MXN</dd></div><div><dt>Resultado</dt><dd>{Number(incomeStatement.netResult).toFixed(2)} MXN</dd></div></dl></section></>}
-      {is('contabilidad','contabilidadAsientos') && <section className="accounting-section"><h2>Asientos recientes</h2>{entries.length ? <ul className="accounting-entries">{entries.slice(0,10).map((entry) => <li key={entry.id}><div><code>{entry.folio}</code><strong>{entry.description}</strong></div><span>{entry.date} · {entry.currency}</span></li>)}</ul> : <p>Aún no hay asientos registrados.</p>}</section>}
+      {is('contabilidad','contabilidadAsientos') && <section className="accounting-section"><h2>Asientos recientes</h2>{entries.length ? <ul className="accounting-entries">{entries.slice(0,10).map((entry) => <li key={entry.id}><div><code>{entry.folio}</code><strong>{entry.description}</strong></div><span>{entry.date} · {entry.currency}</span>{canManage && entry.status === 'POSTED' && <div className="accounting-reversal">{confirmReversalId === entry.id ? <><p>Se agregará un contraasiento y el original quedará en el historial.</p><button className="button button-secondary" disabled={Boolean(reversingEntryId)} onClick={() => void reverseJournalEntry(entry)} type="button">{reversingEntryId === entry.id ? 'Revirtiendo…' : `Confirmar reversa ${entry.folio}`}</button><button className="text-button" onClick={() => setConfirmReversalId('')} type="button">Cancelar</button></> : <button className="text-button" onClick={() => setConfirmReversalId(entry.id)} type="button">Revertir asiento {entry.folio}</button>}</div>}</li>)}</ul> : <p>Aún no hay asientos registrados.</p>}</section>}
       {is('contabilidadMayor') && <section className="accounting-section"><h2>Libro mayor</h2><div className="accounting-ledger-filters"><label><span>Cuenta</span><select aria-label="Cuenta del libro mayor" onChange={(event) => setLedgerAccountCode(event.target.value)} value={ledgerAccountCode}><option value="">Elige una cuenta</option>{accounts.map((account) => <option key={account.code} value={account.code}>{account.code} · {account.name}</option>)}</select></label><label><span>Desde</span><input aria-label="Desde" type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label><span>Hasta</span><input aria-label="Hasta" type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label></div>{!ledgerAccountCode ? <p>Elige una cuenta para consultar sus movimientos y saldo acumulado.</p> : ledgerRows.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Fecha y folio</th><th>Movimiento</th><th>Debe</th><th>Haber</th><th>Saldo</th></tr></thead><tbody>{ledgerRows.map((row,index) => <tr key={`${row.folio}-${index}`}><td>{row.date}<br /><code>{row.folio}</code></td><td>{row.description}</td><td>{Number(row.debit).toFixed(2)}</td><td>{Number(row.credit).toFixed(2)}</td><td>Saldo: ${Number(row.balance).toFixed(2)} MXN</td></tr>)}</tbody></table></div> : <p>Aún no hay movimientos en esta cuenta para el período elegido.</p>}</section>}
       {is('contabilidadEstados') && <section aria-label="Gráficas de estados financieros" className="accounting-charts"><figure aria-label="Composición del balance general" role="img"><div className="accounting-chart-track"><span style={{ width: `${balanceSheet.liabilitiesAndEquity ? Math.min(100, Number(balanceSheet.liabilities) / Number(balanceSheet.liabilitiesAndEquity) * 100) : 0}%` }} /><span style={{ width: `${balanceSheet.liabilitiesAndEquity ? Math.min(100, Number(balanceSheet.equity) / Number(balanceSheet.liabilitiesAndEquity) * 100) : 0}%` }} /></div></figure><ul className="accounting-chart-values"><li>Activos: ${Number(balanceSheet.assets).toFixed(2)} MXN</li><li>Pasivos: ${Number(balanceSheet.liabilities).toFixed(2)} MXN</li><li>Capital: ${Number(balanceSheet.equity).toFixed(2)} MXN</li></ul><figure aria-label="Ingresos, gastos y resultado del período" role="img" className="accounting-bar-chart">{[['Ingresos',incomeStatement.income],['Gastos',incomeStatement.expenses],['Resultado',incomeStatement.netResult]].map(([label,value]) => <div key={label as string}><span>{label}</span><i style={{ width: `${Math.min(100, Math.abs(Number(value)) / Math.max(1, Number(incomeStatement.income), Number(incomeStatement.expenses), Math.abs(Number(incomeStatement.netResult))) * 100)}%` }} /></div>)}</figure><ul className="accounting-chart-values"><li>Ingresos: ${Number(incomeStatement.income).toFixed(2)} MXN</li><li>Gastos: ${Number(incomeStatement.expenses).toFixed(2)} MXN</li><li>Resultado: ${Number(incomeStatement.netResult).toFixed(2)} MXN</li></ul></section>}
     </>}

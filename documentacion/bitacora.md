@@ -135,6 +135,12 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 4 pruebas pasan y 1 falla porque no existe el control «Revertir asiento ASI-0001».
 - **Afectaciones:** test solamente; el backend ya crea el asiento de reversa e impide borrar el historial contable.
 
+### BIT-271 · Reversa trazable de asientos
+
+- **Qué se hizo:** personal autorizado puede iniciar y confirmar la reversa de un asiento; la interfaz explica que conservará el original y generará un contraasiento.
+- **Cómo se hizo:** RED en BIT-270; GREEN: prueba contable dirigida → 5/5; build exitoso; lint → 0 advertencias y 0 errores. La operación usa una clave de idempotencia estable durante reintentos y `POST /entries/{entryId}/reverse`.
+- **Afectaciones:** aprovecha la API existente que mantiene historial y revierte en el backend; no borra movimientos ni afecta otras cuentas.
+
 ---
 
 ## 2026-11-02

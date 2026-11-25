@@ -110,6 +110,7 @@ describe('AccountingView', () => {
     const user = userEvent.setup()
     render(<AccountingView session={session} runCompany={runCompany} canManage canRead section="contabilidadAsientos" />)
     await user.click(await screen.findByRole('button', { name: 'Revertir asiento ASI-0001' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar reversa ASI-0001' }))
 
     expect(await screen.findByText('Asiento ASI-0001 revertido.')).toBeVisible()
     const reverseCall = fetcher.mock.calls.find(([url, init]) => String(url).endsWith('/entries/entry-1/reverse') && init?.method === 'POST')
