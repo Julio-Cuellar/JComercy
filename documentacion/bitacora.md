@@ -2478,6 +2478,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `JournalLine` y `JournalEntry` quedan en accounting-domain; `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl accounting/accounting-domain -am -Dtest=JournalEntryTest -Dsurefire.failIfNoSpecifiedTests=false test` → 3/3 pasan.
 - **Afectaciones:** la base de reglas contables no depende de Spring ni de infraestructura. La fecha no valida aún el período; se agrega en la aplicación.
 
+### BIT-241 · Períodos contables (ROJO)
+
+- **Qué se hizo:** se añadió una prueba que impide crear un período cuya fecha final anteceda a su inicio.
+- **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl accounting/accounting-domain -am -Dtest=AccountingPeriodTest -Dsurefire.failIfNoSpecifiedTests=false test` → ROJO de compilación: aún no existe `AccountingPeriod`.
+- **Afectaciones:** será una regla del dominio contable y la aplicación evitará publicar asientos fuera de períodos abiertos.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
