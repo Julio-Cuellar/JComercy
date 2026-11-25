@@ -2584,6 +2584,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `static/openapi-accounting-v1.yaml` declara permisos, esquemas de solicitud, rutas de reportes y el límite sin CFDI/SAT/PAC. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest='MonolithSmokeIntegrationTest,ContractAcrossTheMonolithIntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false test` → BUILD SUCCESS.
 - **Afectaciones:** el contrato central ahora incluye Accounting; el conteo de operaciones API implementadas pasa de 80 a 94, con una cadena de seguridad compartida.
 
+### BIT-257 · Verificación integral del plan TDD
+
+- **Qué se hizo:** se cerró la verificación integral de la organización física de almacenes y del módulo operativo de contabilidad. La contabilidad permanece sin CFDI, timbrado ni integración PAC, según el alcance aprobado.
+- **Cómo se hizo:** backend `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → `BUILD SUCCESS`, 642 pruebas, 0 fallas, 0 errores, 14 omitidas; frontend `./docker-node.sh npm run test:coverage` → 24 archivos y 309 pruebas pasan, 97.29% sentencias, 90.9% ramas, 98.46% funciones y 99.48% líneas; `npm run lint` → cero advertencias/errores; `npm run build` → build de producción exitoso. No se reinició la aplicación local para conservar su base H2 en memoria.
+- **Afectaciones:** evidencia de verificación para los cuatro módulos backend y el frontend. El proceso local que ya estaba activo todavía no carga los cambios de backend; reiniciarlo borraría los datos demo en memoria.
+
 ### ERR-113 · El nuevo API contable no estaba declarado en OpenAPI
 
 - **De qué trata:** las rutas nuevas se servían desde la aplicación, pero no estaban en el conjunto de contratos API versionados.
