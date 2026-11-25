@@ -78,7 +78,7 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-110 | El registro no pregunta si la matriz tiene almacén propio | RESUELTO (BIT-223) |
 | ERR-111 | Los informes contables omitían el asiento original tras revertirlo | RESUELTO (BIT-249) |
 | ERR-112 | La empresa podía crear períodos contables que se solapan en fechas | RESUELTO (BIT-253) |
-| ERR-113 | El nuevo API contable no estaba declarado en OpenAPI | ABIERTO (BIT-255) |
+| ERR-113 | El nuevo API contable no estaba declarado en OpenAPI | RESUELTO (BIT-256) |
 
 ---
 
@@ -2577,6 +2577,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Qué se hizo:** se actualizaron las pruebas arquitectónicas para exigir cuatro esquemas y 14 operaciones contables incluidas en OpenAPI.
 - **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest='MonolithSmokeIntegrationTest,ContractAcrossTheMonolithIntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false test` → Monolith smoke 6/6; contrato falla porque no existe `static/openapi-accounting-v1.yaml`.
 - **Afectaciones:** la implementación contable requiere el mismo contrato verificable que el resto de módulos antes de completar la verificación final.
+
+### BIT-256 · Contrato OpenAPI del módulo contable (VERDE)
+
+- **Qué se hizo:** se publicó el contrato OpenAPI de las 14 operaciones contables y se registraron los cuatro esquemas/migraciones en la prueba de humo del monolito.
+- **Cómo se hizo:** `static/openapi-accounting-v1.yaml` declara permisos, esquemas de solicitud, rutas de reportes y el límite sin CFDI/SAT/PAC. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest='MonolithSmokeIntegrationTest,ContractAcrossTheMonolithIntegrationTest' -Dsurefire.failIfNoSpecifiedTests=false test` → BUILD SUCCESS.
+- **Afectaciones:** el contrato central ahora incluye Accounting; el conteo de operaciones API implementadas pasa de 80 a 94, con una cadena de seguridad compartida.
+
+### ERR-113 · El nuevo API contable no estaba declarado en OpenAPI
+
+- **De qué trata:** las rutas nuevas se servían desde la aplicación, pero no estaban en el conjunto de contratos API versionados.
+- **Cuándo se manifiesta:** la prueba de contratos de monolito detecta rutas servidas que no están documentadas.
+- **Cómo mitigarlo:** no desplegar el módulo hasta declarar rutas, permisos y cuerpos de solicitud. **Resuelto:** contrato `openapi-accounting-v1.yaml` y prueba del monolito de cuatro módulos pasan (BIT-256).
+- **Estado:** RESUELTO (BIT-256).
 
 ### ERR-112 · La empresa podía crear períodos contables que se solapan
 

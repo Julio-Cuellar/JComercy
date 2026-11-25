@@ -1,0 +1,200 @@
+openapi: 3.0.3
+info:
+  title: JComercy Accounting API
+  version: 1.0.0
+  description: Contabilidad operativa de doble partida. No emite CFDI ni se conecta con SAT o un PAC.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/companies/{companyId}/accounting/accounts:
+    get:
+      operationId: listAccountingAccounts
+      x-required-permission: accounting.read
+      parameters: [ { $ref: '#/components/parameters/companyId' } ]
+      responses: { '200': { description: Cuentas de la empresa } }
+    post:
+      operationId: createAccountingAccount
+      x-required-permission: accounting.manage
+      parameters: [ { $ref: '#/components/parameters/companyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Account' }
+      responses: { '201': { description: Cuenta creada }, '409': { description: Código existente } }
+  /api/v1/companies/{companyId}/accounting/account-mappings:
+    get:
+      operationId: listAccountMappings
+      x-required-permission: accounting.read
+      parameters: [ { $ref: '#/components/parameters/companyId' } ]
+      responses: { '200': { description: Equivalencias configuradas } }
+    put:
+      operationId: updateAccountMapping
+      x-required-permission: accounting.manage
+      parameters: [ { $ref: '#/components/parameters/companyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountMapping' }
+      responses: { '204': { description: Equivalencia guardada } }
+  /api/v1/companies/{companyId}/accounting/periods:
+    get:
+      operationId: listAccountingPeriods
+      x-required-permission: accounting.read
+      parameters: [ { $ref: '#/components/parameters/companyId' } ]
+      responses: { '200': { description: Períodos contables } }
+    post:
+      operationId: createAccountingPeriod
+      x-required-permission: accounting.manage
+      parameters: [ { $ref: '#/components/parameters/companyId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Period' }
+      responses: { '201': { description: Período creado }, '400': { description: Fechas no válidas o solapadas } }
+  /api/v1/companies/{companyId}/accounting/periods/{periodId}/close:
+    post:
+      operationId: closeAccountingPeriod
+      x-required-permission: accounting.manage
+      parameters:
+        - { $ref: '#/components/parameters/companyId' }
+        - { name: periodId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses: { '204': { description: Período cerrado } }
+  /api/v1/companies/{companyId}/accounting/entries:
+    get:
+      operationId: listJournalEntries
+      x-required-permission: accounting.read
+      parameters: [ { $ref: '#/components/parameters/companyId' } ]
+      responses: { '200': { description: Asientos publicados } }
+    post:
+      operationId: postJournalEntry
+      x-required-permission: accounting.manage
+      parameters:
+        - { $ref: '#/components/parameters/companyId' }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JournalEntry' }
+      responses: { '201': { description: Asiento publicado }, '400': { description: Asiento desequilibrado o período cerrado } }
+  /api/v1/companies/{companyId}/accounting/entries/{entryId}/reverse:
+    post:
+      operationId: reverseJournalEntry
+      x-required-permission: accounting.manage
+      parameters:
+        - { $ref: '#/components/parameters/companyId' }
+        - { name: entryId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Reverse' }
+      responses: { '201': { description: Contraasiento publicado }, '400': { description: El asiento ya fue revertido o la fecha está cerrada } }
+  /api/v1/companies/{companyId}/accounting/reports/trial-balance:
+    get:
+      operationId: getTrialBalance
+      x-required-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/companyId' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+      responses: { '200': { description: Balanza de comprobación } }
+  /api/v1/companies/{companyId}/accounting/reports/general-ledger:
+    get:
+      operationId: getGeneralLedger
+      x-required-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/companyId' }
+        - { name: accountCode, in: query, required: true, schema: { type: string } }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+      responses: { '200': { description: Mayor de una cuenta } }
+  /api/v1/companies/{companyId}/accounting/reports/balance-sheet:
+    get:
+      operationId: getBalanceSheet
+      x-required-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/companyId' }
+        - { name: asOf, in: query, required: true, schema: { type: string, format: date } }
+      responses: { '200': { description: Balance general operativo } }
+  /api/v1/companies/{companyId}/accounting/reports/income-statement:
+    get:
+      operationId: getIncomeStatement
+      x-required-permission: accounting.read
+      parameters:
+        - { $ref: '#/components/parameters/companyId' }
+        - { $ref: '#/components/parameters/from' }
+        - { $ref: '#/components/parameters/to' }
+      responses: { '200': { description: Estado de resultados operativo } }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    companyId:
+      name: companyId
+      in: path
+      required: true
+      schema: { type: string }
+    from:
+      name: from
+      in: query
+      required: true
+      schema: { type: string, format: date }
+    to:
+      name: to
+      in: query
+      required: true
+      schema: { type: string, format: date }
+  schemas:
+    Account:
+      type: object
+      required: [code, name, type]
+      properties:
+        code: { type: string, maxLength: 20 }
+        name: { type: string, maxLength: 160 }
+        type: { type: string, enum: [ASSET, LIABILITY, EQUITY, INCOME, EXPENSE] }
+    AccountMapping:
+      type: object
+      required: [purpose, accountCode]
+      properties:
+        purpose: { type: string, enum: [CASH, SALES_INCOME, INVENTORY_ASSET, COGS, ACCOUNTS_RECEIVABLE, ACCOUNTS_PAYABLE, EQUITY] }
+        accountCode: { type: string }
+    Period:
+      type: object
+      required: [name, startDate, endDate]
+      properties:
+        name: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+    JournalEntry:
+      type: object
+      required: [description, date, currency, lines]
+      properties:
+        description: { type: string }
+        date: { type: string, format: date }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        lines:
+          type: array
+          minItems: 2
+          items: { $ref: '#/components/schemas/JournalLine' }
+    JournalLine:
+      type: object
+      required: [accountCode, debit, credit]
+      properties:
+        accountCode: { type: string }
+        branchId: { type: string, nullable: true }
+        debit: { type: number, minimum: 0 }
+        credit: { type: number, minimum: 0 }
+    Reverse:
+      type: object
+      required: [date]
+      properties:
+        date: { type: string, format: date }
