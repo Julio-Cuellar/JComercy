@@ -80,6 +80,19 @@ public class CompanyApplicationService {
         return CompanyDto.fromDomain(company);
     }
 
+    @Transactional
+    public CompanyDto updateCompanySettings(String publicCompanyId, String legalName, String tradeName, String rfc,
+                                            String taxRegime, LocalDate incorporationDate, String phone, String email,
+                                            String website, String logoUrl, String calle, String numeroExterior,
+                                            String numeroInterior, String colonia, String codigoPostal,
+                                            String municipioAlcaldia, String estado, String pais) {
+        Company company = companyRepository.findByPublicCompanyIdForUpdate(publicCompanyId)
+            .orElseThrow(() -> new EntityNotFoundException("Company", publicCompanyId));
+        company.updateSettings(legalName, tradeName, rfc, taxRegime, incorporationDate, phone, email, website, logoUrl,
+            new DomicilioFiscal(calle, numeroExterior, numeroInterior, colonia, codigoPostal, municipioAlcaldia, estado, pais));
+        return CompanyDto.fromDomain(companyRepository.save(company));
+    }
+
     public List<CompanyDto> listCompaniesByAccount(String publicAccountId) {
         return companyRepository.findByPublicAccountId(publicAccountId)
             .stream()

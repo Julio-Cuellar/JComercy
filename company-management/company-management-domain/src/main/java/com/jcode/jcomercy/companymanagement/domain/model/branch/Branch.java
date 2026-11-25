@@ -123,6 +123,17 @@ public class Branch {
         this.updatedAt = Instant.now();
     }
 
+    public void updateSettings(String name, String phoneNumber, String timeZone, DomicilioFiscal domicilio) {
+        if (this.status == BranchStatus.DELETED) {
+            throw new DomainRuleViolationException("No se puede actualizar una sucursal eliminada.");
+        }
+        this.name = validateName(name);
+        this.phoneNumber = required(phoneNumber, "El número de contacto");
+        if (timeZone != null && !timeZone.trim().isEmpty()) this.timeZone = timeZone.trim();
+        this.domicilio = Objects.requireNonNull(domicilio, "El domicilio no puede ser nulo");
+        this.updatedAt = Instant.now();
+    }
+
     public void completeConfiguration() {
         if (this.status != BranchStatus.CONFIGURING) {
             throw new DomainRuleViolationException("La sucursal no está en estado CONFIGURING.");

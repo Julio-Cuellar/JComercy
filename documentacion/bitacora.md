@@ -2381,6 +2381,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `CompanyOnboardingIntegrationTest.ownerCanReadAndUpdateCompanyAndHeadOfficeSettings` usa la sesión de empresa con `*`, manda cambios al futuro `PATCH /companies/{id}` y `PATCH /companies/{id}/branches/{branchId}`, y espera el perfil persistido. **ROJO válido:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=CompanyOnboardingIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 3 journeys; el nuevo falla con 405 al intentar editar empresa porque la ruta no existe (2 anteriores pasan).
 - **Afectaciones:** la gestión de perfiles requiere ampliar los métodos de dominio/servicio y las operaciones REST; sin código de producción agregado en esta fase.
 
+### BIT-225 · API permite guardar datos de empresa y matriz (VERDE)
+
+- **Qué se hizo:** se implementaron `PATCH /api/v1/companies/{id}` para los datos fiscales y de contacto de la empresa, y `PATCH /api/v1/companies/{id}/branches/{branchId}` para nombre, contacto, zona horaria y domicilio de la sucursal.
+- **Cómo se hizo:** métodos de actualización en dominio `Company` y `Branch`, guardado por sus servicios de aplicación y rutas protegidas por `companies.update` y `branches.update`; la prueba usa el dueño con permiso `*`. **ROJO:** BIT-224, la primera ruta respondía 405. **VERDE:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=CompanyOnboardingIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 3 pruebas, 0 fallas, `BUILD SUCCESS`; verifica respuesta y valores consultados desde la persistencia.
+- **Afectaciones:** amplía los permisos REST y DTOs de company-management; aún requiere contrato OpenAPI, cliente y pantalla frontend. No requiere migración de base.
+
 ### ERR-110 · El registro no preguntaba si la matriz tenía almacén propio
 
 - **De qué trata:** el formulario de empresa no capturaba decisión sobre almacén propio y no creaba un almacén ligado a la matriz.

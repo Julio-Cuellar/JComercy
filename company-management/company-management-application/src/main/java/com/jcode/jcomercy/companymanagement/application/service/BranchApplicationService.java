@@ -117,6 +117,18 @@ public class BranchApplicationService {
         return BranchDto.fromDomain(branch);
     }
 
+    @Transactional
+    public BranchDto updateBranchSettings(String publicCompanyId, String publicBranchId, String name, String phoneNumber,
+                                          String timeZone, String calle, String numeroExterior, String numeroInterior,
+                                          String colonia, String codigoPostal, String municipioAlcaldia, String estado,
+                                          String pais) {
+        Branch branch = branchRepository.findByPublicCompanyIdAndPublicBranchId(publicCompanyId, publicBranchId)
+            .orElseThrow(() -> new EntityNotFoundException("Branch", publicBranchId));
+        branch.updateSettings(name, phoneNumber, timeZone,
+            new DomicilioFiscal(calle, numeroExterior, numeroInterior, colonia, codigoPostal, municipioAlcaldia, estado, pais));
+        return BranchDto.fromDomain(branchRepository.save(branch));
+    }
+
     public List<BranchDto> listBranchesByCompany(String publicCompanyId) {
         return branchRepository.findByPublicCompanyId(publicCompanyId)
             .stream()

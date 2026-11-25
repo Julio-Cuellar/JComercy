@@ -34,6 +34,7 @@ public class BranchController {
                                       LocalDate fechaApertura, LocalDate fechaCierre) {}
     public record DomicilioRequest(String calle, String numeroExterior, String numeroInterior, String colonia,
                                    String codigoPostal, String municipioAlcaldia, String estado, String pais) {}
+    public record UpdateBranchSettingsRequest(String name, String phoneNumber, String timeZone, DomicilioRequest domicilio) {}
 
     @PostMapping
     @RequiresPermission(value = "branches.create", action = "crear sucursales")
@@ -73,6 +74,19 @@ public class BranchController {
             .ok()
             .header("ETag", "\"" + branch.version() + "\"")
             .body(branch);
+    }
+
+    @PatchMapping("/{publicBranchId}")
+    @RequiresPermission(value = "branches.update", action = "actualizar los datos de la sucursal")
+    public ResponseEntity<BranchDto> updateBranchSettings(@PathVariable String publicCompanyId,
+                                                           @PathVariable String publicBranchId,
+                                                           @RequestBody UpdateBranchSettingsRequest request) {
+        var address = request.domicilio();
+        BranchDto updated = branchApplicationService.updateBranchSettings(publicCompanyId, publicBranchId,
+            request.name(), request.phoneNumber(), request.timeZone(), address.calle(), address.numeroExterior(),
+            address.numeroInterior(), address.colonia(), address.codigoPostal(), address.municipioAlcaldia(),
+            address.estado(), address.pais());
+        return ResponseEntity.ok().header("ETag", "\"" + updated.version() + "\"").body(updated);
     }
 
     @PostMapping("/{publicBranchId}/activation")

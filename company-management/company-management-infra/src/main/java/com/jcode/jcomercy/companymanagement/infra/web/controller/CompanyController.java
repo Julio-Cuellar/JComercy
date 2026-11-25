@@ -30,6 +30,9 @@ public class CompanyController {
                                        FiscalAddressRequest fiscalAddress) {}
     public record FiscalAddressRequest(String calle, String numeroExterior, String numeroInterior, String colonia,
                                        String codigoPostal, String municipioAlcaldia, String estado, String pais) {}
+    public record UpdateCompanySettingsRequest(String legalName, String tradeName, String rfc, String taxRegime,
+                                               LocalDate incorporationDate, String phone, String email, String website,
+                                               String logoUrl, FiscalAddressRequest fiscalAddress) {}
 
     @PostMapping("/accounts/{publicAccountId}/companies")
     @RequiresPermission(value = "companies.create", action = "crear empresas")
@@ -60,6 +63,19 @@ public class CompanyController {
             .ok()
             .header("ETag", "\"" + company.version() + "\"")
             .body(company);
+    }
+
+    @PatchMapping("/companies/{publicCompanyId}")
+    @RequiresPermission(value = "companies.update", action = "actualizar los datos de la empresa")
+    public ResponseEntity<CompanyDto> updateCompanySettings(@PathVariable String publicCompanyId,
+                                                             @RequestBody UpdateCompanySettingsRequest request) {
+        var address = request.fiscalAddress();
+        CompanyDto updated = companyApplicationService.updateCompanySettings(publicCompanyId, request.legalName(),
+            request.tradeName(), request.rfc(), request.taxRegime(), request.incorporationDate(), request.phone(),
+            request.email(), request.website(), request.logoUrl(), address.calle(), address.numeroExterior(),
+            address.numeroInterior(), address.colonia(), address.codigoPostal(), address.municipioAlcaldia(),
+            address.estado(), address.pais());
+        return ResponseEntity.ok().header("ETag", "\"" + updated.version() + "\"").body(updated);
     }
 
     @GetMapping("/accounts/{publicAccountId}/companies")

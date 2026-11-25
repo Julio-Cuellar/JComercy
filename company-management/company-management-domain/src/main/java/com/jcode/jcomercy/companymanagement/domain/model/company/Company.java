@@ -89,6 +89,26 @@ public class Company {
         this.updatedAt = Instant.now();
     }
 
+    public void updateSettings(String legalName, String tradeName, String rfc, String taxRegime,
+                               LocalDate incorporationDate, String phone, String email, String website,
+                               String logoUrl, DomicilioFiscal fiscalAddress) {
+        if (this.status == CompanyStatus.DELETED) {
+            throw new DomainRuleViolationException("No se puede actualizar una empresa eliminada.");
+        }
+        this.legalName = validateLegalName(legalName);
+        this.tradeName = required(tradeName, "El nombre comercial");
+        this.rfc = required(rfc, "El RFC").toUpperCase();
+        this.taxRegime = required(taxRegime, "El régimen fiscal");
+        this.incorporationDate = Objects.requireNonNull(incorporationDate, "La fecha de constitución no puede ser nula");
+        if (incorporationDate.isAfter(LocalDate.now())) throw new DomainRuleViolationException("La fecha de constitución no puede ser futura.");
+        this.phone = required(phone, "El teléfono");
+        this.email = required(email, "El correo electrónico").toLowerCase();
+        this.website = optional(website);
+        this.logoUrl = optional(logoUrl);
+        this.fiscalAddress = Objects.requireNonNull(fiscalAddress, "El domicilio fiscal no puede ser nulo");
+        this.updatedAt = Instant.now();
+    }
+
     public void completeConfiguration() {
         if (this.status != CompanyStatus.CONFIGURING) {
             throw new DomainRuleViolationException("La empresa no está en estado CONFIGURING.");
