@@ -63,6 +63,7 @@ company-management	POST	/api/v1/accounts/registration	accounts.register
 company-management	POST	/api/v1/accounts/{publicAccountId}/companies	companies.create
 company-management	POST	/api/v1/accounts/{publicAccountId}/companies/{targetCompanyId}/activation	companies.activate
 company-management	POST	/api/v1/accounts/{publicAccountId}/company-accesses/{targetCompanyId}/session	accounts.company_accesses.enter
+company-management	POST	/api/v1/accounts/{publicAccountId}/company-onboarding	companies.create
 company-management	POST	/api/v1/accounts/{publicAccountId}/deactivation-requests	accounts.deactivate
 company-management	POST	/api/v1/accounts/{publicAccountId}/invitations	accounts.invitations.create
 company-management	POST	/api/v1/accounts/{publicAccountId}/reactivation	accounts.reactivate

@@ -2421,7 +2421,8 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 
 - **Qué se hizo:** se verificó la línea base arquitectónica tras agregar el endpoint de onboarding; detectaba 148 operaciones y omitía `POST /api/v1/accounts/{publicAccountId}/company-onboarding`.
 - **Cómo se hizo:** **ROJO:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → `BUILD FAILURE` en `ContractBaselineTest` (1 falla): 149 operaciones en OpenAPI frente a 148 esperadas y falta la fila de onboarding. Al elevar la expectativa a 149, la prueba focalizada también falla porque falta esa fila.
-- **Afectaciones:** sincronizar la prueba arquitectónica y `baseline-contratos.tsv` con la operación ya documentada; sin cambios de API ni persistencia.
+- **VERDE:** se ajustaron la expectativa y el nombre de la prueba a 149, y se agregó la fila de onboarding ordenada en la línea base. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-architecture -am -Dtest=ContractBaselineTest -Dsurefire.failIfNoSpecifiedTests=false test` → `BUILD SUCCESS`, 1 prueba aprobada.
+- **Afectaciones:** sincroniza la prueba arquitectónica y `baseline-contratos.tsv` con la operación ya documentada; sin cambios de API ni persistencia.
 
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
