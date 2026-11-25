@@ -14,5 +14,14 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    coverage: {
+      provider: 'v8',
+      include: [
+        'src/api/companyManagement.ts',
+        'src/auth/CompanyPickerView.tsx',
+        'src/auth/EmployeeInvitationView.tsx',
+      ],
+      thresholds: { branches: 80, functions: 80, lines: 80, statements: 80 },
+    },
   },
 })

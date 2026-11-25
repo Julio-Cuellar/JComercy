@@ -190,6 +190,26 @@ describe('CompanyPickerView', () => {
     expect(screen.getByText('Esta empresa no está activa. Pide a la persona dueña que la active.')).toBeVisible()
   })
 
+  it.each([
+    ['sin conexión', new NetworkError(), 'No pudimos conectarnos. Revisa tu conexión e inténtalo de nuevo.'],
+    ['sin permiso', new ApiError(403, 'INSUFFICIENT_PERMISSIONS', 'No autorizado'), 'Solo la persona dueña de esta empresa puede activarla.'],
+    ['fallo inesperado', new Error('interno'), 'No pudimos activar la empresa. Inténtalo de nuevo.'],
+  ])('explica el error de activación por %s y permite volver a intentar', async (_kind, failure, message) => {
+    const user = userEvent.setup()
+    const activateCompany = vi.fn().mockRejectedValueOnce(failure)
+    render(<CompanyPickerView
+      activateCompany={activateCompany}
+      enter={vi.fn()}
+      loadCompanies={() => Promise.resolve([company({ status: 'CONFIGURING' })])}
+      signOut={vi.fn()}
+    />)
+
+    await screen.findByText('Café Laurel')
+    await user.click(screen.getByRole('button', { name: 'Activar empresa' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByRole('button', { name: 'Activar empresa' })).toBeEnabled()
+  })
+
   it('muestra cada empresa como un círculo con su logo y el nombre debajo', async () => {
     renderPicker([
       company({ logoUrl: 'https://cdn.ejemplo.mx/laurel.png' }),

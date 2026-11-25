@@ -2320,6 +2320,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo mitigarlo:** pendiente de actualizar el total esperado a 148 en la misma prueba.
 - **Estado:** ABIERTO.
 
+### BIT-217 · Cobertura frontend para acceso de dueños y personal
+
+- **Qué se hizo:** se añadió `npm run test:coverage` con umbrales de 80% para líneas, sentencias, funciones y ramas sobre la API de company-management y las vistas del selector e invitación. Se completaron pruebas de errores de activación, contraseña corta, cuenta no coincidente, empresa inactiva y fallo de red.
+- **Cómo se hizo:** `npm run test:coverage` → 23 archivos y 303 pruebas, todas pasan. Cobertura reportada de los archivos con brechas: 97.23% sentencias, 90.9% ramas, 98.33% funciones, 99.47% líneas; `companyManagement.ts` aparece 100% en la corrida focalizada `npm run test:coverage -- --coverage.include=src/api/companyManagement.ts`. `npm run lint` y `npm run build` terminaron correctamente.
+- **Afectaciones:** se añade `@vitest/coverage-v8` como dependencia de desarrollo, un script repetible de cobertura y pruebas adicionales. No afecta el bundle de producción.
+
 ### ERR-103 · El enlace de invitación de personal no tenía una pantalla frontend para aceptarse
 
 - **De qué trata:** el backend consulta y acepta invitaciones, pero el frontend no muestra la empresa, no pide autenticación y no crea la cuenta del personal invitado.
