@@ -2375,6 +2375,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** se creó el tipo/payload del onboarding, su cliente HTTP y se conectó el formulario del selector; se agregó foco visual del checkbox con el azul del sistema y una sola acción primaria. **ROJO previo:** BIT-222, 2 fallas de endpoint y casilla. **VERDE:** `./docker-node.sh npm test -- --run src/api/companyManagement.test.ts src/auth/CompanyPickerView.test.tsx` → 2 archivos, 40 pruebas pasan; `./docker-node.sh npm run lint` → 0 advertencias y 0 errores.
 - **Afectaciones:** las altas frontend nuevas llaman `/company-onboarding`; no cambia el inicio de sesión ni el alta de personal.
 
+### BIT-224 · Edición de empresa y matriz (ROJO)
+
+- **Qué se hizo:** se añadió un journey HTTP autenticado que registra a una dueña, activa la empresa y trata de editar razón/nombre comercial y domicilio de la empresa y de la matriz.
+- **Cómo se hizo:** `CompanyOnboardingIntegrationTest.ownerCanReadAndUpdateCompanyAndHeadOfficeSettings` usa la sesión de empresa con `*`, manda cambios al futuro `PATCH /companies/{id}` y `PATCH /companies/{id}/branches/{branchId}`, y espera el perfil persistido. **ROJO válido:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=CompanyOnboardingIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → 3 journeys; el nuevo falla con 405 al intentar editar empresa porque la ruta no existe (2 anteriores pasan).
+- **Afectaciones:** la gestión de perfiles requiere ampliar los métodos de dominio/servicio y las operaciones REST; sin código de producción agregado en esta fase.
+
 ### ERR-110 · El registro no preguntaba si la matriz tenía almacén propio
 
 - **De qué trata:** el formulario de empresa no capturaba decisión sobre almacén propio y no creaba un almacén ligado a la matriz.

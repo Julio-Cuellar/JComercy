@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -29,6 +30,48 @@ class CompanyOnboardingIntegrationTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JwtTokenService jwtTokenService;
+
+    @Test
+    @DisplayName("La dueña puede consultar y actualizar la empresa y la matriz")
+    void ownerCanReadAndUpdateCompanyAndHeadOfficeSettings() throws Exception {
+        Owner owner = registerOwner();
+        JsonNode onboarding = createCompany(owner, false);
+        String companyId = onboarding.path("company").path("publicCompanyId").asText();
+        String branchId = onboarding.path("headOffice").path("publicBranchId").asText();
+        mockMvc.perform(post("/api/v1/accounts/{accountId}/companies/{companyId}/activation", owner.accountId(), companyId)
+                .header("Authorization", bearer(owner.accountToken()))
+                .header("Idempotency-Key", UUID.randomUUID().toString()))
+            .andExpect(status().isOk());
+        String companyToken = enterCompany(owner, companyId);
+
+        mockMvc.perform(patch("/api/v1/companies/{companyId}", companyId)
+                .header("Authorization", bearer(companyToken))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"legalName":"Comercio Editado SA","tradeName":"Comercio Editado","rfc":"EDIT123456AB1",
+                     "taxRegime":"601","incorporationDate":"2020-01-15","phone":"3311112222",
+                     "email":"nuevo@ejemplo.com","website":"https://ejemplo.com","logoUrl":"",
+                     "fiscalAddress":{"calle":"Calle Nueva","numeroExterior":"20","numeroInterior":"",
+                       "colonia":"Centro","codigoPostal":"44100","municipioAlcaldia":"Guadalajara","estado":"Jalisco","pais":"México"}}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.tradeName").value("Comercio Editado"))
+            .andExpect(jsonPath("$.fiscalAddress.calle").value("Calle Nueva"));
+
+        mockMvc.perform(patch("/api/v1/companies/{companyId}/branches/{branchId}", companyId, branchId)
+                .header("Authorization", bearer(companyToken))
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"name":"Matriz Centro","phoneNumber":"3322223333","timeZone":"America/Mexico_City",
+                     "domicilio":{"calle":"Av. Central","numeroExterior":"50","numeroInterior":"",
+                       "colonia":"Centro","codigoPostal":"44100","municipioAlcaldia":"Guadalajara","estado":"Jalisco","pais":"México"}}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value("Matriz Centro"))
+            .andExpect(jsonPath("$.domicilio.calle").value("Av. Central"));
+    }
 
     @Test
     @DisplayName("El alta crea la matriz activa y el dueño entra con su sucursal y todos los permisos")
