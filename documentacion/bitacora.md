@@ -69,7 +69,8 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-101 | Con un origen de navegador que la aplicación no conoce, entrar muestra un aviso que no dice el motivo | ABIERTO (BIT-210) |
 | ERR-102 | La cuenta dueña no podía activar su propia empresa desde la sesión de cuenta | RESUELTO (BIT-211, BIT-212) |
 | ERR-103 | El enlace de invitación de personal no tiene una pantalla frontend para aceptarse | ABIERTO (BIT-214) |
-| ERR-104 | La ruta de activación por cuenta no figura en OpenAPI ni en la línea base de contratos | ABIERTO (BIT-215) |
+| ERR-104 | La ruta de activación por cuenta no figura en OpenAPI ni en la línea base de contratos | RESUELTO (BIT-215) |
+| ERR-105 | El smoke de la aplicación única espera el conteo contractual anterior | ABIERTO (BIT-216) |
 
 ---
 
@@ -2305,6 +2306,19 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cuándo se manifiesta:** al comparar OpenAPI generado con el YAML del repo; también falta una fila en la línea base de las operaciones documentadas.
 - **Cómo mitigarlo:** OpenAPI y la matriz documentan la ruta con `companies.activate`; la línea base la incluye entre las operaciones contractuales.
 - **Estado:** RESUELTO (BIT-215; OpenAPI 3/3 y línea base 1/1).
+
+### BIT-216 · Actualización del conteo de rutas de la aplicación única (ROJO)
+
+- **Qué se hizo:** la suite completa de Maven detectó que el contrato integrado ya contiene 148 operaciones, pero el smoke de `jcomercy-app` aún esperaba 147.
+- **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → BUILD FAILURE tras 2 min 44 s en `ContractAcrossTheMonolithIntegrationTest.everythingServedIsInTheContractsAndNothingWasLost`, con `Expected size: 147 but was: 148`. Las demás pruebas ejecutadas antes en company-management, inventario y ventas no fallaron.
+- **Afectaciones:** solo la expectativa de conteo del smoke integrado; las rutas y permisos permanecen iguales al contrato actualizado. Se registra ERR-105.
+
+### ERR-105 · El smoke de la aplicación única espera el conteo contractual anterior
+
+- **De qué trata:** el recorrido contractual del monolito integrado usa 147 como cantidad fija, pero la activación por cuenta elevó el OpenAPI de 147 a 148 operaciones.
+- **Cuándo se manifiesta:** `ContractAcrossTheMonolithIntegrationTest.everythingServedIsInTheContractsAndNothingWasLost` al comparar rutas implementadas y declaradas.
+- **Cómo mitigarlo:** pendiente de actualizar el total esperado a 148 en la misma prueba.
+- **Estado:** ABIERTO.
 
 ### ERR-103 · El enlace de invitación de personal no tenía una pantalla frontend para aceptarse
 
