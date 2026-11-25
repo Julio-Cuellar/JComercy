@@ -70,7 +70,9 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 | ERR-102 | La cuenta dueña no podía activar su propia empresa desde la sesión de cuenta | RESUELTO (BIT-211, BIT-212) |
 | ERR-103 | El enlace de invitación de personal no tiene una pantalla frontend para aceptarse | ABIERTO (BIT-214) |
 | ERR-104 | La ruta de activación por cuenta no figura en OpenAPI ni en la línea base de contratos | RESUELTO (BIT-215) |
-| ERR-105 | El smoke de la aplicación única espera el conteo contractual anterior | ABIERTO (BIT-216) |
+| ERR-105 | El smoke de la aplicación única esperaba el conteo contractual anterior | RESUELTO (BIT-216, BIT-218) |
+| ERR-106 | Dependencias de desarrollo del frontend con dos avisos de severidad alta | ABIERTO (BIT-218) |
+| ERR-107 | El OpenAPI describía una respuesta de ciclo de vida distinta a la empresa que devuelve la activación | ABIERTO (BIT-219) |
 
 ---
 
@@ -2313,12 +2315,38 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → BUILD FAILURE tras 2 min 44 s en `ContractAcrossTheMonolithIntegrationTest.everythingServedIsInTheContractsAndNothingWasLost`, con `Expected size: 147 but was: 148`. Las demás pruebas ejecutadas antes en company-management, inventario y ventas no fallaron.
 - **Afectaciones:** solo la expectativa de conteo del smoke integrado; las rutas y permisos permanecen iguales al contrato actualizado. Se registra ERR-105.
 
+### BIT-218 · Validación final del flujo de dueños, personal y contratos
+
+- **Qué se hizo:** se actualizó el smoke del monolito a 148 operaciones contractuales y 77 implementadas (44 company-management, 27 inventario, 6 ventas), y se sincronizó la ADR. Se cerró ERR-105. El informe TDD documenta journeys, checkpoints y resultados.
+- **Cómo se hizo:** **ROJO:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → BUILD FAILURE en `ContractAcrossTheMonolithIntegrationTest`: 147 esperadas, 148 reales. **VERDE focalizado:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-app -am -Dtest=ContractAcrossTheMonolithIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → BUILD SUCCESS. **Suite completa repetida:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → BUILD SUCCESS, 628 pruebas, 0 fallas, 0 errores, 14 omitidas. Frontend: `npm run test:coverage` → 23 archivos, 303 pruebas, 97.23% sentencias, 90.9% ramas, 98.33% funciones y 99.47% líneas en las rutas incluidas; `npm run lint` y `npm run build` terminaron correctamente. `npm audit --omit=dev --audit-level=high` reportó 0 vulnerabilidades; la auditoría completa encontró dos avisos altos en dependencias de desarrollo (ERR-106).
+- **Afectaciones:** prueba integrada de contrato, ADR, configuración de cobertura y documentación de validación. El proceso local que conserva la base H2 sigue sin reiniciarse.
+
 ### ERR-105 · El smoke de la aplicación única espera el conteo contractual anterior
 
 - **De qué trata:** el recorrido contractual del monolito integrado usa 147 como cantidad fija, pero la activación por cuenta elevó el OpenAPI de 147 a 148 operaciones.
 - **Cuándo se manifiesta:** `ContractAcrossTheMonolithIntegrationTest.everythingServedIsInTheContractsAndNothingWasLost` al comparar rutas implementadas y declaradas.
-- **Cómo mitigarlo:** pendiente de actualizar el total esperado a 148 en la misma prueba.
+- **Cómo mitigarlo:** el smoke ahora espera 148 operaciones en los contratos y 77 rutas implementadas.
+- **Estado:** RESUELTO (BIT-218; suite Maven completa: 628 pruebas, sin fallas).
+
+### ERR-106 · Dependencias de desarrollo del frontend con dos avisos de severidad alta
+
+- **De qué trata:** `npm audit` reporta vulnerabilidades altas en `vite` y `source-map-js`, ambas dentro de dependencias de desarrollo; la auditoría de dependencias de producción no reporta vulnerabilidades.
+- **Cuándo se manifiesta:** al revisar todas las dependencias del frontend con `npm audit --audit-level=high`; afecta herramientas de desarrollo y no el bundle/runtime de producción.
+- **Cómo mitigarlo:** mantener Vite fuera de redes no confiables y planificar la actualización compatible de dependencias de desarrollo.
 - **Estado:** ABIERTO.
+
+### BIT-219 · Forma real de respuesta para la activación de empresa
+
+- **Qué se hizo:** OpenAPI ahora declara `Company` para las dos rutas de activación de empresa; el documento Markdown muestra el cuerpo que devuelve `CompanyDto`.
+- **Cómo se hizo:** **ROJO:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl company-management/company-management-infra -am -Dtest=OpenApiContractTest -Dsurefire.failIfNoSpecifiedTests=false test` → falla porque esperaba `#/components/schemas/Company` y encontró `LifecycleResponse`. **VERDE:** pendiente de ejecutar.
+- **Afectaciones:** solo contrato/documentación; no cambia el código de ejecución ni la persistencia.
+
+### ERR-107 · El OpenAPI describía una respuesta de activación distinta a la real
+
+- **De qué trata:** ambos controladores devuelven `CompanyDto`, mientras que las dos operaciones de activación declaraban `LifecycleResponse`.
+- **Cuándo se manifiesta:** al comparar la respuesta 200 generada por Spring y el contrato versionado.
+- **Cómo mitigarlo:** se actualizan ambas respuestas documentadas a `Company` y se valida el `$ref` con una prueba de contrato.
+- **Estado:** ABIERTO (BIT-219; verificación pendiente).
 
 ### BIT-217 · Cobertura frontend para acceso de dueños y personal
 

@@ -60,6 +60,12 @@ class OpenApiContractTest {
         assertThat(implemented).containsKey(operation);
         assertThat(documented).containsKey(operation);
         assertThat(documented.get(operation).get("x-required-permission")).isEqualTo("companies.activate");
+        Map<?, ?> responses = (Map<?, ?>) documented.get(operation).get("responses");
+        Map<?, ?> response = (Map<?, ?>) responses.get("200");
+        Map<?, ?> content = (Map<?, ?>) response.get("content");
+        Map<?, ?> json = (Map<?, ?>) content.get("application/json");
+        Map<?, ?> schema = (Map<?, ?>) json.get("schema");
+        assertThat(schema.get("$ref")).isEqualTo("#/components/schemas/Company");
     }
 
     @Test
