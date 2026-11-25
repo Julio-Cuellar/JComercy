@@ -36,4 +36,41 @@ describe('AccountingView', () => {
     expect(await screen.findByText('Cuenta agregada.')).toBeVisible()
     expect(fetcher.mock.calls.find(([, init]) => init?.method === 'POST')?.[0]).toContain('/accounting/accounts')
   })
+
+  it('consulta el libro mayor de una cuenta con saldo progresivo y período', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/accounts')) return Response.json([{ code: '1100', name: 'Caja', type: 'ASSET', active: true }])
+      if (url.endsWith('/periods') || url.endsWith('/entries') || url.includes('/trial-balance') || url.endsWith('/account-mappings')) return Response.json([])
+      if (url.includes('/balance-sheet')) return Response.json({ assets: 10, liabilities: 0, equity: 10, liabilitiesAndEquity: 10 })
+      if (url.includes('/income-statement')) return Response.json({ income: 0, expenses: 0, netResult: 0 })
+      if (url.includes('/reports/general-ledger')) return Response.json([{ date: '2026-11-25', folio: 'ASI-1', description: 'Venta', branchId: 'branch-1', debit: 10, credit: 0, balance: 10 }])
+      throw new Error(`Ruta inesperada: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const runCompany = <T,>(request: (current: CompanySession) => Promise<T>) => request(session)
+    const user = userEvent.setup()
+    render(<AccountingView session={session} runCompany={runCompany} canManage canRead section="contabilidadMayor" />)
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Cuenta del libro mayor' }), '1100')
+
+    expect(await screen.findByText('Saldo: $10.00 MXN')).toBeVisible()
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes('/reports/general-ledger?accountCode=1100'))).toBe(true)
+  })
+
+  it('presenta un gráfico accesible con cifras reales del estado financiero', async () => {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.endsWith('/accounts') || url.endsWith('/periods') || url.endsWith('/entries') || url.includes('/trial-balance') || url.endsWith('/account-mappings')) return Response.json([])
+      if (url.includes('/balance-sheet')) return Response.json({ assets: 80, liabilities: 20, equity: 60, liabilitiesAndEquity: 80 })
+      if (url.includes('/income-statement')) return Response.json({ income: 100, expenses: 40, netResult: 60 })
+      throw new Error(`Ruta inesperada: ${url}`)
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const runCompany = <T,>(request: (current: CompanySession) => Promise<T>) => request(session)
+    render(<AccountingView session={session} runCompany={runCompany} canManage={false} canRead section="contabilidadEstados" />)
+
+    expect(await screen.findByRole('img', { name: 'Composición del balance general' })).toBeVisible()
+    expect(screen.getByText('Activos: $80.00 MXN')).toBeVisible()
+    expect(screen.getByText('Pasivos: $20.00 MXN')).toBeVisible()
+  })
 })
