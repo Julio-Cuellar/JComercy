@@ -2424,6 +2424,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **VERDE:** se ajustaron la expectativa y el nombre de la prueba a 149, y se agregó la fila de onboarding ordenada en la línea base. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl jcomercy-architecture -am -Dtest=ContractBaselineTest -Dsurefire.failIfNoSpecifiedTests=false test` → `BUILD SUCCESS`, 1 prueba aprobada.
 - **Afectaciones:** sincroniza la prueba arquitectónica y `baseline-contratos.tsv` con la operación ya documentada; sin cambios de API ni persistencia.
 
+### BIT-232 · Verificación integral del plan TDD
+
+- **Qué se hizo:** se repitieron las verificaciones de todo el monorepo y se dejó el informe de etapas, commits, contratos y límites de E2E en `documentacion/informe-tdd-alta-matriz-y-configuracion.md`.
+- **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp test` → `BUILD SUCCESS`; 2,375 pruebas Surefire, 0 fallas, 0 errores y 14 omitidas. `./docker-node.sh npm run test:coverage` → 23 archivos, 307 pruebas; 97.29% sentencias, 90.9% ramas, 98.46% funciones, 99.48% líneas. `./docker-node.sh npm run lint` → sin errores/avisos; `./docker-node.sh npm run build` → correcto. No existe runner browser E2E configurado para este flujo; se usaron pruebas Vitest de aplicación/componentes y pruebas de integración Spring.
+- **Afectaciones:** solo documentación de verificación. El servidor local en uso no se reinició, por lo que su backend aún necesita reinicio para cargar el código actualizado; sus datos H2 en memoria se conservaron.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.
