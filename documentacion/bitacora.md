@@ -2442,6 +2442,12 @@ Contexto: las ventas en línea necesitan apartar stock al recibir el pedido, des
 - **Cómo se hizo:** se creó `LocationKind` y se integró al agregado conservando el constructor anterior. `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl inventory/inventory-domain -am -Dtest=LocationKindTest -Dsurefire.failIfNoSpecifiedTests=false test` → 2 pruebas pasan.
 - **Afectaciones:** cambios de dominio compatibles con datos/clientes previos; persistencia y validación jerárquica quedan para ciclos TDD siguientes.
 
+### BIT-235 · Persistencia de tipo físico de ubicación (ROJO)
+
+- **Qué se hizo:** se añadió un journey de integración que solicita una sección y espera recuperarla como tal, además de comprobar que solicitudes anteriores sigan clasificándose como almacenamiento.
+- **Cómo se hizo:** `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 mvn -B -ntp -pl inventory/inventory-infra -am -Dtest=WarehouseLocationListIntegrationTest -Dsurefire.failIfNoSpecifiedTests=false test` → ROJO: el API devuelve `STORAGE` para una sección solicitada como `SECTION`.
+- **Afectaciones:** contrato REST y persistencia de `warehouse_location`; la migración debe asignar `STORAGE` a datos previos.
+
 ### ERR-109 · No existía configuración visible de empresa ni sucursales
 
 - **De qué trata:** no había ruta frontend ni endpoints de actualización del perfil de empresa o sucursal.

@@ -96,6 +96,20 @@ class WarehouseLocationListIntegrationTest {
     }
 
     @Test
+    @DisplayName("Guarda el tipo físico y mantiene las ubicaciones previas como almacenamiento")
+    void storesLocationKindAndDefaultsLegacyRequestsToStorage() throws Exception {
+        int n = SEQ.incrementAndGet();
+        String section = JsonPath.read(create(owner, "/api/v1/warehouses/" + warehouse + "/locations",
+            "{\"code\":\"SEC-%d\",\"name\":\"Sección\",\"type\":\"INTERNAL\",\"kind\":\"SECTION\"}".formatted(n)), "$.id");
+        String storage = location(warehouse, "ALM-" + n, "Espacio de guardado");
+
+        mockMvc.perform(get("/api/v1/warehouses/{id}/locations", warehouse).header("Authorization", owner))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id == '%s')].kind".formatted(section)).value("SECTION"))
+            .andExpect(jsonPath("$[?(@.id == '%s')].kind".formatted(storage)).value("STORAGE"));
+    }
+
+    @Test
     @DisplayName("Quien puede leer o administrar almacenes las ve")
     void whoCanReadOrManageWarehousesSeesThem() throws Exception {
         list(tokenWith("inventory.warehouses.read", COMPANY, BRANCH)).andExpect(status().isOk());
