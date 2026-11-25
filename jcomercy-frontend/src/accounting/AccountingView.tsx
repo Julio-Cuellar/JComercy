@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/http'
-import { createAccount, createPeriod, getAccountMappings, getBalanceSheet, getIncomeStatement, getTrialBalance, listAccounts, listEntries, listPeriods, postEntry, saveAccountMapping, type AccountType, type AccountingAccount, type AccountingPeriod, type BalanceSheet, type IncomeStatement, type JournalEntry, type TrialBalanceRow } from '../api/accounting'
+import { createAccount, createPeriod, getAccountMappings, getBalanceSheet, getGeneralLedger, getIncomeStatement, getTrialBalance, listAccounts, listEntries, listPeriods, postEntry, saveAccountMapping, type AccountType, type AccountingAccount, type AccountingPeriod, type BalanceSheet, type GeneralLedgerRow, type IncomeStatement, type JournalEntry, type TrialBalanceRow } from '../api/accounting'
 import type { CompanySession } from '../auth/session'
 import type { AppRoute } from '../app/routes'
 import './accounting.css'
@@ -28,6 +28,8 @@ export function AccountingView({ session, runCompany, canManage, canRead, sectio
   const [mappingSelections, setMappingSelections] = useState<Record<string,string>>({})
   const [balanceSheet, setBalanceSheet] = useState<BalanceSheet>({ assets: 0, liabilities: 0, equity: 0, liabilitiesAndEquity: 0 })
   const [incomeStatement, setIncomeStatement] = useState<IncomeStatement>({ income: 0, expenses: 0, netResult: 0 })
+  const [ledgerAccountCode, setLedgerAccountCode] = useState('')
+  const [ledgerRows, setLedgerRows] = useState<GeneralLedgerRow[]>([])
   const [from, setFrom] = useState(startOfYear)
   const [to, setTo] = useState(today)
   const [loading, setLoading] = useState(true)
@@ -70,6 +72,15 @@ export function AccountingView({ session, runCompany, canManage, canRead, sectio
   const loadRef = useRef(load)
   useEffect(() => { loadRef.current = load }, [load])
   useEffect(() => { void loadRef.current() }, [session.companyId,from,to])
+
+  useEffect(() => {
+    if (section !== 'contabilidadMayor' || !ledgerAccountCode) return
+    let active = true
+    void runCompany(async (current) => getGeneralLedger(window.fetch.bind(window), current.companyId, current.companyToken, ledgerAccountCode, from, to))
+      .then((response) => { if (active) setLedgerRows(response.data) })
+      .catch(() => { if (active) setError('No pudimos consultar el libro mayor. Revisa el período y vuelve a intentarlo.') })
+    return () => { active = false }
+  }, [section, ledgerAccountCode, from, to, runCompany])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (saving || !mode) return
@@ -135,7 +146,8 @@ export function AccountingView({ session, runCompany, canManage, canRead, sectio
       {is('contabilidad','contabilidadEstados') && <><section className="accounting-section"><h2>Balance general al {to}</h2><dl className="accounting-summary"><div><dt>Activos</dt><dd>{Number(balanceSheet.assets).toFixed(2)} MXN</dd></div><div><dt>Pasivos</dt><dd>{Number(balanceSheet.liabilities).toFixed(2)} MXN</dd></div><div><dt>Capital</dt><dd>{Number(balanceSheet.equity).toFixed(2)} MXN</dd></div><div><dt>Pasivo y capital</dt><dd>{Number(balanceSheet.liabilitiesAndEquity).toFixed(2)} MXN</dd></div></dl></section>
       <section className="accounting-section"><h2>Estado de resultados</h2><dl className="accounting-summary"><div><dt>Ingresos</dt><dd>{Number(incomeStatement.income).toFixed(2)} MXN</dd></div><div><dt>Gastos</dt><dd>{Number(incomeStatement.expenses).toFixed(2)} MXN</dd></div><div><dt>Resultado</dt><dd>{Number(incomeStatement.netResult).toFixed(2)} MXN</dd></div></dl></section></>}
       {is('contabilidad','contabilidadAsientos') && <section className="accounting-section"><h2>Asientos recientes</h2>{entries.length ? <ul className="accounting-entries">{entries.slice(0,10).map((entry) => <li key={entry.id}><div><code>{entry.folio}</code><strong>{entry.description}</strong></div><span>{entry.date} · {entry.currency}</span></li>)}</ul> : <p>Aún no hay asientos registrados.</p>}</section>}
-      {is('contabilidadMayor') && <section className="accounting-section"><h2>Libro mayor</h2><label className="accounting-ledger-filter"><span>Cuenta</span><select aria-label="Cuenta del libro mayor" onChange={(event) => setCode(event.target.value)} value={code}><option value="">Todas las cuentas</option>{accounts.map((account) => <option key={account.code} value={account.code}>{account.code} · {account.name}</option>)}</select></label>{entries.flatMap((entry) => entry.lines.filter((line) => !code || line.accountCode === code).map((line, index) => <p className="accounting-ledger-row" key={`${entry.id}-${index}`}><code>{entry.folio}</code> {entry.date} · {entry.description} · {line.accountCode} · Debe {Number(line.debit).toFixed(2)} / Haber {Number(line.credit).toFixed(2)}</p>))}</section>}
+      {is('contabilidadMayor') && <section className="accounting-section"><h2>Libro mayor</h2><div className="accounting-ledger-filters"><label><span>Cuenta</span><select aria-label="Cuenta del libro mayor" onChange={(event) => setLedgerAccountCode(event.target.value)} value={ledgerAccountCode}><option value="">Elige una cuenta</option>{accounts.map((account) => <option key={account.code} value={account.code}>{account.code} · {account.name}</option>)}</select></label><label><span>Desde</span><input aria-label="Desde" type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></label><label><span>Hasta</span><input aria-label="Hasta" type="date" value={to} onChange={(event) => setTo(event.target.value)} /></label></div>{!ledgerAccountCode ? <p>Elige una cuenta para consultar sus movimientos y saldo acumulado.</p> : ledgerRows.length ? <div className="accounting-table-wrap"><table><thead><tr><th>Fecha y folio</th><th>Movimiento</th><th>Debe</th><th>Haber</th><th>Saldo</th></tr></thead><tbody>{ledgerRows.map((row,index) => <tr key={`${row.folio}-${index}`}><td>{row.date}<br /><code>{row.folio}</code></td><td>{row.description}</td><td>{Number(row.debit).toFixed(2)}</td><td>{Number(row.credit).toFixed(2)}</td><td>Saldo: ${Number(row.balance).toFixed(2)} MXN</td></tr>)}</tbody></table></div> : <p>Aún no hay movimientos en esta cuenta para el período elegido.</p>}</section>}
+      {is('contabilidadEstados') && <section aria-label="Gráficas de estados financieros" className="accounting-charts"><figure aria-label="Composición del balance general" role="img"><div className="accounting-chart-track"><span style={{ width: `${balanceSheet.liabilitiesAndEquity ? Math.min(100, Number(balanceSheet.liabilities) / Number(balanceSheet.liabilitiesAndEquity) * 100) : 0}%` }} /><span style={{ width: `${balanceSheet.liabilitiesAndEquity ? Math.min(100, Number(balanceSheet.equity) / Number(balanceSheet.liabilitiesAndEquity) * 100) : 0}%` }} /></div></figure><ul className="accounting-chart-values"><li>Activos: ${Number(balanceSheet.assets).toFixed(2)} MXN</li><li>Pasivos: ${Number(balanceSheet.liabilities).toFixed(2)} MXN</li><li>Capital: ${Number(balanceSheet.equity).toFixed(2)} MXN</li></ul><figure aria-label="Ingresos, gastos y resultado del período" role="img" className="accounting-bar-chart">{[['Ingresos',incomeStatement.income],['Gastos',incomeStatement.expenses],['Resultado',incomeStatement.netResult]].map(([label,value]) => <div key={label as string}><span>{label}</span><i style={{ width: `${Math.min(100, Math.abs(Number(value)) / Math.max(1, Number(incomeStatement.income), Number(incomeStatement.expenses), Math.abs(Number(incomeStatement.netResult))) * 100)}%` }} /></div>)}</figure><ul className="accounting-chart-values"><li>Ingresos: ${Number(incomeStatement.income).toFixed(2)} MXN</li><li>Gastos: ${Number(incomeStatement.expenses).toFixed(2)} MXN</li><li>Resultado: ${Number(incomeStatement.netResult).toFixed(2)} MXN</li></ul></section>}
     </>}
   </section>
 }

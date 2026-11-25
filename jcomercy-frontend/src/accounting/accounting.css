@@ -42,6 +42,23 @@
 .accounting-summary div { padding: 9px 0; border-top: 1px solid var(--linea-fuerte); }
 .accounting-summary dt { color: var(--color-text-2); font-size: 13px; }
 .accounting-summary dd { margin: 5px 0 0; color: var(--tinta); font-weight: 700; }
+.accounting-section-nav { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 5px; border-bottom: 1px solid var(--linea); }
+.accounting-section-nav button { flex: 0 0 auto; min-height: 36px; padding: 6px 11px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--tinta); cursor: pointer; font: inherit; font-size: 13px; }
+.accounting-section-nav button.is-active { border-color: var(--linea-fuerte); background: var(--azul-suave); color: var(--tinta); font-weight: 700; }
+.accounting-section-nav button:focus-visible { outline: 2px solid var(--azul); outline-offset: 2px; }
+.accounting-ledger-filters { display: grid; grid-template-columns: minmax(220px, 1.3fr) repeat(2, minmax(150px, .7fr)); gap: 12px; max-width: 800px; margin-bottom: 14px; }
+.accounting-ledger-filters label { display: grid; gap: 4px; color: var(--color-text-2); font-size: 13px; }
+.accounting-ledger-filters select, .accounting-ledger-filters input { min-height: 39px; padding: 6px 9px; border: 2px solid var(--linea-fuerte); border-radius: var(--radio-chico); background: var(--papel-alto); color: var(--tinta); font: inherit; }
+.accounting-ledger-filters select:focus, .accounting-ledger-filters input:focus { border-color: var(--azul); outline: none; }
+.accounting-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; padding-top: 14px; border-top: 1px solid var(--linea); }
+.accounting-charts figure { min-height: 20px; margin: 0; }
+.accounting-chart-track { display: flex; width: 100%; height: 22px; overflow: hidden; border-radius: var(--radio-chico); background: var(--papel); }
+.accounting-chart-track span:first-child { background: var(--azul); }
+.accounting-chart-track span:last-child { background: var(--tinta); }
+.accounting-chart-values { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0; margin: -8px 0 6px; color: var(--color-text-2); font-size: 13px; list-style: none; }
+.accounting-bar-chart { display: grid; gap: 7px; }
+.accounting-bar-chart > div { display: grid; grid-template-columns: 85px 1fr; align-items: center; gap: 9px; font-size: 13px; }
+.accounting-bar-chart i { display: block; min-width: 2px; height: 14px; border-radius: 3px; background: var(--azul); }
 @media (max-width: 700px) {
  .accounting-header { align-items: start; flex-direction: column; }
  .accounting-form, .accounting-line-form { grid-template-columns: 1fr; }
@@ -51,4 +68,5 @@
  .accounting-mapping-row { grid-template-columns: 1fr auto; }
  .accounting-mapping-row select { grid-column: 1 / -1; grid-row: 2; }
  .accounting-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .accounting-ledger-filters, .accounting-charts { grid-template-columns: 1fr; }
 }

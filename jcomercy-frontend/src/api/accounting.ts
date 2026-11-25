@@ -10,6 +10,7 @@ export interface TrialBalanceRow { accountCode: string; name: string; type: Acco
 export interface AccountingMapping { purpose: string; accountCode: string; accountName: string; updatedAt: string }
 export interface BalanceSheet { assets: number; liabilities: number; equity: number; liabilitiesAndEquity: number }
 export interface IncomeStatement { income: number; expenses: number; netResult: number }
+export interface GeneralLedgerRow { date: string; folio: string; description: string; branchId: string | null; debit: number; credit: number; balance: number }
 
 export const listAccounts = (fetcher: Fetcher, companyId: string, token: string) => requestJson<AccountingAccount[]>(fetcher, 'accounting', `${root(companyId)}/accounts`, { token })
 export const createAccount = (fetcher: Fetcher, companyId: string, token: string, body: Omit<AccountingAccount, 'active'>) => requestJson<AccountingAccount>(fetcher, 'accounting', `${root(companyId)}/accounts`, { method: 'POST', token, body })
@@ -22,3 +23,4 @@ export const getAccountMappings = (fetcher: Fetcher, companyId: string, token: s
 export const saveAccountMapping = (fetcher: Fetcher, companyId: string, token: string, purpose: string, accountCode: string) => requestJson<void>(fetcher, 'accounting', `${root(companyId)}/account-mappings`, { method: 'PUT', token, body: { purpose, accountCode } })
 export const getBalanceSheet = (fetcher: Fetcher, companyId: string, token: string, asOf: string) => requestJson<BalanceSheet>(fetcher, 'accounting', `${root(companyId)}/reports/balance-sheet?asOf=${asOf}`, { token })
 export const getIncomeStatement = (fetcher: Fetcher, companyId: string, token: string, from: string, to: string) => requestJson<IncomeStatement>(fetcher, 'accounting', `${root(companyId)}/reports/income-statement?from=${from}&to=${to}`, { token })
+export const getGeneralLedger = (fetcher: Fetcher, companyId: string, token: string, accountCode: string, from: string, to: string) => requestJson<GeneralLedgerRow[]>(fetcher, 'accounting', `${root(companyId)}/reports/general-ledger?accountCode=${encodeURIComponent(accountCode)}&from=${from}&to=${to}`, { token })

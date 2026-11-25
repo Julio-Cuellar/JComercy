@@ -111,6 +111,12 @@ Los errores se numeran `ERR-001`, `ERR-002`… y las entradas de trabajo, `BIT-0
 - **Cómo se hizo:** `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 1 prueba pasa y 2 fallan; no se carga `/reports/general-ledger` y falta la gráfica «Composición del balance general».
 - **Afectaciones:** no cambia código de producción; establece que ambas funciones consuman datos contables reales y mantengan representación textual accesible.
 
+### BIT-267 · Libro mayor y gráficas de estados financieros
+
+- **Qué se hizo:** el Libro mayor ya consulta el endpoint existente por cuenta y rango de fechas, mostrando debe, haber y saldo progresivo. Estados financieros añade gráficas comparativas con etiquetas y cifras como alternativa textual accesible.
+- **Cómo se hizo:** RED en BIT-266; GREEN: `./docker-node.sh npm test -- --run src/accounting/AccountingView.test.tsx` → 3/3 pasan; `./docker-node.sh npm run build` exitoso; `./docker-node.sh npm run lint` → 0 advertencias y 0 errores.
+- **Afectaciones:** se consume `GET /reports/general-ledger`; no se agregaron dependencias ni cambió el contrato backend. Las gráficas representan los mismos valores contables del período consultado.
+
 ---
 
 ## 2026-11-02
